@@ -1,0 +1,32 @@
+{
+  "name": "@wesang/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "We Sang design system",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./dist/tokens.css"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build:tokens": "style-dictionary build --config ./style-dictionary.config.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "react-aria-components": "^1.22.1"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "style-dictionary": "^4.4.0"
+  }
+}

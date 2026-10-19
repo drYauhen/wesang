@@ -1,0 +1,68 @@
+{
+  "color": {
+    "$type": "color",
+    "black": { "$value": "#07060b" },
+    "white": { "$value": "#ffffff" },
+    "ink": {
+      "900": { "$value": "#0d0b14" },
+      "800": { "$value": "#16131f" },
+      "700": { "$value": "#221d30" },
+      "500": { "$value": "#4a4260" },
+      "300": { "$value": "#a59cbd" },
+      "100": { "$value": "#ece8f5" }
+    },
+    "magenta": {
+      "500": { "$value": "#ff3d9a" },
+      "400": { "$value": "#ff6db3" }
+    },
+    "cyan": {
+      "500": { "$value": "#2de2e6" }
+    },
+    "gold": {
+      "500": { "$value": "#ffd166" }
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "0": { "$value": "0px" },
+    "1": { "$value": "4px" },
+    "2": { "$value": "8px" },
+    "3": { "$value": "12px" },
+    "4": { "$value": "16px" },
+    "6": { "$value": "24px" },
+    "8": { "$value": "32px" },
+    "12": { "$value": "48px" }
+  },
+  "radius": {
+    "$type": "dimension",
+    "sm": { "$value": "4px" },
+    "md": { "$value": "8px" },
+    "pill": { "$value": "999px" }
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "sans": { "$value": ["system-ui", "Segoe UI", "Roboto", "sans-serif"] },
+      "mono": { "$value": ["ui-monospace", "Consolas", "monospace"] }
+    },
+    "size": {
+      "$type": "dimension",
+      "sm": { "$value": "14px" },
+      "md": { "$value": "16px" },
+      "lg": { "$value": "20px" },
+      "xl": { "$value": "32px" },
+      "display": { "$value": "56px" }
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "regular": { "$value": 400 },
+      "medium": { "$value": 500 },
+      "bold": { "$value": 700 }
+    }
+  },
+  "duration": {
+    "$type": "duration",
+    "fast": { "$value": "120ms" },
+    "base": { "$value": "200ms" }
+  }
+}

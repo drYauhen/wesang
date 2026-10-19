@@ -3,9 +3,13 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "tokens": "npm run build:tokens -w @wesang/ui",
+    "dev": "npm run tokens && vite",
+    "build": "npm run tokens && tsc -b && npm run typecheck -w @wesang/ui && vite build",
     "lint": "oxlint",
     "preview": "npm run build && vite preview",
     "deploy": "npm run build && wrangler deploy",
@@ -13,7 +17,8 @@
   },
   "dependencies": {
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "@wesang/ui": "*"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.64.0",
