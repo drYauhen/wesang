@@ -37,7 +37,8 @@ Only Eugene uses it. Must allow:
 ## Stack
 
 - **Cloudflare Workers with static assets** (created with `create-cloudflare`, React + Vite template)
-- **React + TypeScript + Vite**
+- **Node 24 LTS** (`.nvmrc`), npm workspaces
+- **React + TypeScript 7 + Vite**
 - **D1** (SQLite) — data
 - **R2** — images
 - **Worker API** — `/api/*` public read, `/api/admin/*` write
@@ -70,7 +71,7 @@ Hard rules:
 2. `packages/ui` **never** imports anything from the app. No app data, no API calls, no project-specific content.
 3. Everything public is exported through `package.json` `"exports"`. Anything not exported is private.
 4. `react` and `react-dom` are `peerDependencies` of `@wesang/ui`, not dependencies.
-5. Tokens are DTCG JSON → built to CSS custom properties (e.g. with Style Dictionary). Components use only token variables, no hardcoded colors / sizes.
+5. Tokens are DTCG JSON (2025.10 object values: colors `{colorSpace, components, hex}`, dimensions/durations `{value, unit}`) → built to CSS custom properties (`--ws-*`) with Style Dictionary 5. Components use only token variables, no hardcoded colors / sizes.
 6. The ui package has its own build-ready setup (TS config, entry points). For now the app may consume source directly through Vite; when extracting, add a library build (Vite library mode or tsup) and publish.
 
 Where things go:
