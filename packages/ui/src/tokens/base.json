@@ -1,43 +1,43 @@
 {
   "color": {
     "$type": "color",
-    "black": { "$value": "#07060b" },
-    "white": { "$value": "#ffffff" },
+    "black": { "$value": { "colorSpace": "srgb", "components": [0.027, 0.024, 0.043], "hex": "#07060b" } },
+    "white": { "$value": { "colorSpace": "srgb", "components": [1, 1, 1], "hex": "#ffffff" } },
     "ink": {
-      "900": { "$value": "#0d0b14" },
-      "800": { "$value": "#16131f" },
-      "700": { "$value": "#221d30" },
-      "500": { "$value": "#4a4260" },
-      "300": { "$value": "#a59cbd" },
-      "100": { "$value": "#ece8f5" }
+      "100": { "$value": { "colorSpace": "srgb", "components": [0.925, 0.91, 0.961], "hex": "#ece8f5" } },
+      "300": { "$value": { "colorSpace": "srgb", "components": [0.647, 0.612, 0.741], "hex": "#a59cbd" } },
+      "500": { "$value": { "colorSpace": "srgb", "components": [0.29, 0.259, 0.376], "hex": "#4a4260" } },
+      "700": { "$value": { "colorSpace": "srgb", "components": [0.133, 0.114, 0.188], "hex": "#221d30" } },
+      "800": { "$value": { "colorSpace": "srgb", "components": [0.086, 0.075, 0.122], "hex": "#16131f" } },
+      "900": { "$value": { "colorSpace": "srgb", "components": [0.051, 0.043, 0.078], "hex": "#0d0b14" } }
     },
     "magenta": {
-      "500": { "$value": "#ff3d9a" },
-      "400": { "$value": "#ff6db3" }
+      "400": { "$value": { "colorSpace": "srgb", "components": [1, 0.427, 0.702], "hex": "#ff6db3" } },
+      "500": { "$value": { "colorSpace": "srgb", "components": [1, 0.239, 0.604], "hex": "#ff3d9a" } }
     },
     "cyan": {
-      "500": { "$value": "#2de2e6" }
+      "500": { "$value": { "colorSpace": "srgb", "components": [0.176, 0.886, 0.902], "hex": "#2de2e6" } }
     },
     "gold": {
-      "500": { "$value": "#ffd166" }
+      "500": { "$value": { "colorSpace": "srgb", "components": [1, 0.82, 0.4], "hex": "#ffd166" } }
     }
   },
   "space": {
     "$type": "dimension",
-    "0": { "$value": "0px" },
-    "1": { "$value": "4px" },
-    "2": { "$value": "8px" },
-    "3": { "$value": "12px" },
-    "4": { "$value": "16px" },
-    "6": { "$value": "24px" },
-    "8": { "$value": "32px" },
-    "12": { "$value": "48px" }
+    "0": { "$value": { "value": 0, "unit": "px" } },
+    "1": { "$value": { "value": 4, "unit": "px" } },
+    "2": { "$value": { "value": 8, "unit": "px" } },
+    "3": { "$value": { "value": 12, "unit": "px" } },
+    "4": { "$value": { "value": 16, "unit": "px" } },
+    "6": { "$value": { "value": 24, "unit": "px" } },
+    "8": { "$value": { "value": 32, "unit": "px" } },
+    "12": { "$value": { "value": 48, "unit": "px" } }
   },
   "radius": {
     "$type": "dimension",
-    "sm": { "$value": "4px" },
-    "md": { "$value": "8px" },
-    "pill": { "$value": "999px" }
+    "sm": { "$value": { "value": 4, "unit": "px" } },
+    "md": { "$value": { "value": 8, "unit": "px" } },
+    "pill": { "$value": { "value": 999, "unit": "px" } }
   },
   "font": {
     "family": {
@@ -47,11 +47,11 @@
     },
     "size": {
       "$type": "dimension",
-      "sm": { "$value": "14px" },
-      "md": { "$value": "16px" },
-      "lg": { "$value": "20px" },
-      "xl": { "$value": "32px" },
-      "display": { "$value": "56px" }
+      "sm": { "$value": { "value": 14, "unit": "px" } },
+      "md": { "$value": { "value": 16, "unit": "px" } },
+      "lg": { "$value": { "value": 20, "unit": "px" } },
+      "xl": { "$value": { "value": 32, "unit": "px" } },
+      "display": { "$value": { "value": 56, "unit": "px" } }
     },
     "weight": {
       "$type": "fontWeight",
@@ -62,7 +62,7 @@
   },
   "duration": {
     "$type": "duration",
-    "fast": { "$value": "120ms" },
-    "base": { "$value": "200ms" }
+    "fast": { "$value": { "value": 120, "unit": "ms" } },
+    "base": { "$value": { "value": 200, "unit": "ms" } }
   }
 }
