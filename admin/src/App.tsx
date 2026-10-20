@@ -38,7 +38,14 @@ function App() {
               <ToggleButton id="items">Items</ToggleButton>
               <ToggleButton id="platforms">Platforms</ToggleButton>
             </ToggleButtonGroup>
-            <span className="admin-user">{state.email}</span>
+            <span className="admin-user">
+              {state.email}
+              <span title={`Built ${__BUILD_INFO__.time}`}>
+                {' · '}
+                {__BUILD_INFO__.sha.slice(0, 7)}
+                {__BUILD_INFO__.dirty && '-dirty'}
+              </span>
+            </span>
           </>
         )}
       </header>
