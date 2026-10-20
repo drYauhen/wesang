@@ -87,6 +87,13 @@ Where things go:
 
 Change freely while building — this is a starting point.
 
+Implemented in `migrations/0001_create_items.sql`. The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `shared/item.ts` and is used by both the Worker and the app.
+
+Database workflow:
+- D1 database `wesang`, binding `DB`. Schema changes = new file in `migrations/`.
+- Local: `npm run db:migrate:local`, then `npm run db:seed:local` for test data (`db/seed.sql`, local only).
+- Remote: `npm run db:migrate:remote` **before** pushing code that needs the new schema. Workers Builds does not run migrations.
+
 ## Working notes
 
 - Eugene is a senior UX/UI engineer (design systems, React, React Aria, DTCG tokens). No need to explain basics.
@@ -98,7 +105,7 @@ Change freely while building — this is a starting point.
 
 1. ✅ Workspace setup + `packages/ui` skeleton + tokens pipeline
 2. ✅ First deploy to `hi.wesang.workers.dev` + Workers Builds
-3. D1 schema + public read API
+3. ✅ D1 schema + public read API
 4. Disco ball view with static test data
 5. Admin + R2 uploads + Cloudflare Access
 6. Connect disco ball to real data
