@@ -1,10 +1,11 @@
 import { Environment, Lightformer } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
-import { ToggleButton, Tooltip, VisuallyHidden } from '@wesang/ui'
+import { Popover, ToggleButton, Tooltip, VisuallyHidden } from '@wesang/ui'
 import { BackSide } from 'three'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Item } from '../../../shared/item.ts'
+import { ItemDetails } from '../../components/ItemDetails'
 import { ItemSummary } from '../../components/ItemSummary'
 import type { ViewProps } from '../types'
 import { DiscoBall } from './DiscoBall'
@@ -23,7 +24,8 @@ const SPOTS: Array<{ position: [number, number, number]; tint: Tint }> = Array.f
   return { position: [Math.cos(phi) * r * 5, y * 5, Math.sin(phi) * r * 5], tint: tints[i % tints.length] }
 })
 
-interface Hover {
+/** An item at a point of the stage (where the pointer was). */
+interface Spot {
   item: Item
   x: number
   y: number
@@ -48,29 +50,41 @@ function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function openItem(item: Item) {
-  const [link] = item.links
-  if (link) window.open(link.url, '_blank', 'noopener,noreferrer')
-}
-
 export default function DiscoView({ items }: ViewProps) {
   const clips = useMemo(() => items.filter((item) => item.kind === 'clip'), [items])
   const colors = useTokenColors()
   const [auto, setAuto] = useState(() => !prefersReducedMotion())
-  const [hover, setHover] = useState<Hover | null>(null)
+  const [hover, setHover] = useState<Spot | null>(null)
+  // Kept after closing, so the popover keeps its content during the exit animation.
+  const [selected, setSelected] = useState<Spot | null>(null)
+  const [isPopoverOpen, setPopoverOpen] = useState(false)
   const [settledId, setSettledId] = useState<string | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const anchorRef = useRef<HTMLDivElement>(null)
+  const tooltipAnchorRef = useRef<HTMLDivElement>(null)
+  const popoverAnchorRef = useRef<HTMLDivElement>(null)
+
+  const toStagePoint = useCallback((clientX: number, clientY: number) => {
+    const rect = containerRef.current?.getBoundingClientRect()
+    return { x: clientX - (rect?.left ?? 0), y: clientY - (rect?.top ?? 0) }
+  }, [])
 
   const onHover = useCallback((item: Item | null, clientX = 0, clientY = 0) => {
     if (!item) setSettledId(null)
     setHover((current) => {
       if (!item) return null
       if (current?.item.id === item.id) return current
-      const rect = containerRef.current?.getBoundingClientRect()
-      return { item, x: clientX - (rect?.left ?? 0), y: clientY - (rect?.top ?? 0) }
+      return { item, ...toStagePoint(clientX, clientY) }
     })
-  }, [])
+  }, [toStagePoint])
+
+  // Click / tap: open the details popover at the pointer.
+  const onSelect = useCallback(
+    (item: Item, clientX: number, clientY: number) => {
+      setSelected({ item, ...toStagePoint(clientX, clientY) })
+      setPopoverOpen(true)
+    },
+    [toStagePoint],
+  )
 
   // Show the tooltip only after the pointer rests on a tile.
   const hoveredId = hover?.item.id ?? null
@@ -79,7 +93,7 @@ export default function DiscoView({ items }: ViewProps) {
     const timer = window.setTimeout(() => setSettledId(hoveredId), TOOLTIP_DELAY_MS)
     return () => window.clearTimeout(timer)
   }, [hoveredId])
-  const tooltipOpen = hoveredId !== null && settledId === hoveredId
+  const tooltipOpen = hoveredId !== null && settledId === hoveredId && !isPopoverOpen
 
   return (
     <div className="disco-view">
@@ -95,10 +109,11 @@ export default function DiscoView({ items }: ViewProps) {
             <DiscoBall
               clips={clips}
               auto={auto}
-              hoveredId={hoveredId}
+              activeId={isPopoverOpen ? (selected?.item.id ?? null) : hoveredId}
+              paused={hover !== null || isPopoverOpen}
               fallbackColor={colors.accent}
               onHover={onHover}
-              onOpen={openItem}
+              onSelect={onSelect}
             />
           </Suspense>
 
@@ -127,25 +142,40 @@ export default function DiscoView({ items }: ViewProps) {
           </Environment>
 
           <EffectComposer>
-            <Bloom mipmapBlur radius={0.55} luminanceThreshold={0.75} luminanceSmoothing={0.2} intensity={0.8} />
+            <Bloom mipmapBlur levels={5} radius={0.55} luminanceThreshold={0.75} luminanceSmoothing={0.2} intensity={0.8} />
           </EffectComposer>
         </Canvas>
 
         <div
-          ref={anchorRef}
+          ref={tooltipAnchorRef}
           className="disco-anchor"
           style={hover ? { left: hover.x, top: hover.y } : undefined}
         />
-        <Tooltip triggerRef={anchorRef} isOpen={tooltipOpen} placement="top">
+        <Tooltip triggerRef={tooltipAnchorRef} isOpen={tooltipOpen} placement="top">
           {hover && <ItemSummary item={hover.item} />}
         </Tooltip>
+
+        <div
+          ref={popoverAnchorRef}
+          className="disco-anchor"
+          style={selected ? { left: selected.x, top: selected.y } : undefined}
+        />
+        <Popover
+          triggerRef={popoverAnchorRef}
+          isOpen={isPopoverOpen}
+          onOpenChange={setPopoverOpen}
+          placement="top"
+          aria-label={selected?.item.title}
+        >
+          {selected && <ItemDetails item={selected.item} onLinkOpen={() => setPopoverOpen(false)} />}
+        </Popover>
       </div>
 
       <div className="disco-controls">
         <ToggleButton isSelected={auto} onChange={setAuto}>
           Auto
         </ToggleButton>
-        <span className="disco-hint">Drag to spin · scroll or pinch to zoom · tap a tile to open</span>
+        <span className="disco-hint">Drag to spin · scroll or pinch to zoom · tap a tile for links</span>
       </div>
 
       {/* The canvas is not accessible: the same links for keyboard and screen readers. */}

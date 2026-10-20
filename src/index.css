@@ -109,3 +109,26 @@ body {
 .item-summary-meta {
   font-size: var(--ws-font-size-sm);
 }
+
+.item-details {
+  display: grid;
+  gap: var(--ws-space-2);
+  justify-items: start;
+
+  & p {
+    margin: 0;
+    color: var(--ws-text-muted);
+  }
+
+  & .ws-split-button {
+    margin-block-start: var(--ws-space-2);
+  }
+}
+
+.item-details-title {
+  font-size: var(--ws-font-size-lg);
+}
+
+.item-details-meta {
+  font-size: var(--ws-font-size-sm);
+}

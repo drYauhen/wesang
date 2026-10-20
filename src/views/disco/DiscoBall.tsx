@@ -13,17 +13,20 @@ const HOVER_LIFT = 0.06
 export interface DiscoBallProps {
   clips: Item[]
   auto: boolean
-  hoveredId: string | null
+  /** Stop smoothly (hovered tile, open popover). */
+  paused: boolean
+  /** Highlighted tile. */
+  activeId: string | null
   /** Accent for clips without a thumbnail. */
   fallbackColor: string
   onHover: (item: Item | null, clientX?: number, clientY?: number) => void
-  onOpen: (item: Item) => void
+  onSelect: (item: Item, clientX: number, clientY: number) => void
 }
 
-export function DiscoBall({ clips, auto, hoveredId, fallbackColor, onHover, onOpen }: DiscoBallProps) {
+export function DiscoBall({ clips, auto, paused, activeId, fallbackColor, onHover, onSelect }: DiscoBallProps) {
   const group = useRef<Group>(null)
   const facets = useMemo(() => createFacets(1, 1), [])
-  const isDragging = useBallControls(group, { auto, paused: hoveredId !== null })
+  const isDragging = useBallControls(group, { auto, paused })
 
   const tiles = useMemo(() => {
     const indices = spreadFacetIndices(facets, clips.length)
@@ -50,7 +53,7 @@ export function DiscoBall({ clips, auto, hoveredId, fallbackColor, onHover, onOp
     onPointerOut: () => onHover(null),
     onClick: (event: ThreeEvent<MouseEvent>) => {
       event.stopPropagation()
-      if (event.delta <= CLICK_TOLERANCE) onOpen(item)
+      if (event.delta <= CLICK_TOLERANCE) onSelect(item, event.nativeEvent.clientX, event.nativeEvent.clientY)
     },
   })
 
@@ -72,7 +75,7 @@ export function DiscoBall({ clips, auto, hoveredId, fallbackColor, onHover, onOp
         <ImageTiles
           tiles={tiles.filter((tile) => tile.item?.thumbnailUrl)}
           urls={urls}
-          hoveredId={hoveredId}
+          activeId={activeId}
           events={tileEvents}
         />
       )}
@@ -80,7 +83,7 @@ export function DiscoBall({ clips, auto, hoveredId, fallbackColor, onHover, onOp
       {tiles
         .filter((tile) => tile.item && !tile.item.thumbnailUrl)
         .map(({ facet, item }) => (
-          <Tile key={item!.id} facet={facet} hovered={hoveredId === item!.id} {...tileEvents(item!)}>
+          <Tile key={item!.id} facet={facet} hovered={activeId === item!.id} {...tileEvents(item!)}>
             <meshStandardMaterial color={fallbackColor} metalness={0.6} roughness={0.25} />
           </Tile>
         ))}
@@ -99,17 +102,17 @@ function MirrorTiles({ facets }: { facets: Facet[] }) {
 interface ImageTilesProps {
   tiles: Array<{ facet: Facet; item: Item | null }>
   urls: string[]
-  hoveredId: string | null
+  activeId: string | null
   events: (item: Item) => Partial<TileProps>
 }
 
-function ImageTiles({ tiles, urls, hoveredId, events }: ImageTilesProps) {
+function ImageTiles({ tiles, urls, activeId, events }: ImageTilesProps) {
   const textures = useTexture(urls, (loaded) => {
     for (const texture of loaded as Texture[]) texture.colorSpace = SRGBColorSpace
   })
 
   return tiles.map(({ facet, item }, index) => (
-    <Tile key={item!.id} facet={facet} hovered={hoveredId === item!.id} {...events(item!)}>
+    <Tile key={item!.id} facet={facet} hovered={activeId === item!.id} {...events(item!)}>
       <meshStandardMaterial
         map={textures[index]}
         emissive="#ffffff"
