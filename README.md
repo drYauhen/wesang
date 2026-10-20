@@ -37,6 +37,20 @@ npm run dev                  # public site
 1. `admin/.dev.vars`: `DEV_ADMIN_EMAIL=you@example.com` (bypasses Access on localhost only).
 2. Start the public app first (`npm run dev`), then the admin (`npm run dev -w @wesang/admin`, port 5174). Both share the local D1 state; starting them at the same moment can hit a SQLite lock.
 
+## YouTube API key (optional)
+
+"Fill from link" takes titles and covers from oEmbed without any key, but YouTube descriptions and publish dates need the YouTube Data API v3 (free, 10 000 units a day; one lookup = 1 unit).
+
+1. https://console.cloud.google.com/ → create a project (e.g. `wesang`).
+2. *APIs & Services → Library* → **YouTube Data API v3** → **Enable**.
+3. *APIs & Services → Credentials* → **Create credentials → API key**. Edit it: *API restrictions* → **Restrict key** → only YouTube Data API v3. (No application restriction: the call comes from Cloudflare servers.)
+4. Give it to the admin Worker as a secret — never in code or chat:
+   - `cd admin && npx wrangler secret put YOUTUBE_API_KEY` and paste the key at the prompt, **or**
+   - dashboard: *Workers & Pages → admin → Settings → Variables and Secrets → Add → Secret* `YOUTUBE_API_KEY`.
+5. Local dev: add `YOUTUBE_API_KEY=…` to `admin/.dev.vars`.
+
+Secrets survive deploys, nothing else to change.
+
 ## Deploy
 
 Workers Builds deploys every push to `main`: the public site to https://hi.wesang.workers.dev and the admin to https://admin.wesang.workers.dev, the Storybook to https://ui.wesang.workers.dev (watch paths keep each build to its own changes). Other branches get Preview URLs. Schema changes: run `npm run db:migrate:remote` before pushing. The page footer shows the commit SHA of the build you are looking at.

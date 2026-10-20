@@ -52,9 +52,11 @@ Only Eugene uses it. Must allow:
 - covers live in R2 (`wesang-media`, binding `MEDIA`), key `items/<id>/<uuid>.<ext>`; own copy = no CORS problems for WebGL textures.
   Both Workers serve them at `/media/<key>` (immutable cache; same small handler in `worker/media.ts` and `admin/worker/media.ts`).
   Upload is checked by magic bytes (JPEG/PNG/WebP/GIF/AVIF), max 5 MB. Deleting an item deletes its images.
-- "Fill from link" (admin): oEmbed without API keys — YouTube (incl. Shorts / Music; best still `maxresdefault.jpg`),
-  TikTok, Vimeo → title + preview image; the Worker imports the image only from those platforms' image hosts.
-  Manual upload always overrides it.
+- "Fill from link" (admin) fills empty title / description / date and finds a cover; "Fetch from link" under Description replaces it.
+  Sources: oEmbed (no keys) for titles and images — YouTube (incl. Shorts / Music; best still `maxresdefault.jpg`), Vimeo (also description + `upload_date`);
+  YouTube description + date need the YouTube Data API v3 (`YOUTUBE_API_KEY` secret on the admin Worker, optional — see README).
+  TikTok's oEmbed sends only the player HTML since 2026 (no caption / title / thumbnail).
+  The Worker imports images only from those platforms' image hosts. Manual upload always overrides.
 - covers are shown 3:4 vertical, centered, `object-fit: cover` (YouTube thumbnails are 16:9 — only the centre survives; upload a custom image when that crops badly)
 - platform list = `platforms` table; ids match `@wesang/ui` `BrandIcon` ids (logos from Simple Icons, CC0). Unknown ids get a neutral link icon
 
@@ -171,6 +173,7 @@ Not urgent; technical reminders.
 - **R2 orphans:** if the DB update fails right after an upload, the new object stays unreferenced (rare). A cleanup script could compare `items/` keys with `thumbnail_key`.
 - **Local dev quirks:** start the public dev server before the admin one (shared local state, SQLite lock on simultaneous start). A root `vite build` leaves `.wrangler/deploy/config.json`; a manual `wrangler deploy` in `packages/ui` then refuses to run — delete that generated file (CI is unaffected).
 - **Wall: infinite loading / paging** once there are many clips (today all items load at once).
+- **TikTok details:** oEmbed no longer gives caption / thumbnail. The official route is the TikTok Display API (app registration + TikTok login) — only if TikTok becomes a main platform.
 - **Hover previews on mobile** (no hover): play when the panel is open after a tap, autoplay in view, or not at all — decide.
 - **Cover size from EXIF:** JPEG orientation is ignored when reading the size; a rotated phone photo could get swapped width/height.
 - **Storybook as tests:** `@storybook/addon-vitest` can run every story as a browser test (incl. a11y checks) — a cheap way to get the first automated tests.
