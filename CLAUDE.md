@@ -25,7 +25,7 @@ First view: **disco ball**.
 
 Second view: **wall** — Kling-style masonry (`src/views/wall/`): equal-width columns (min 220px, 2–6 columns, max width 1680px), cards keep the cover's natural proportions (`thumbnailWidth/Height` from the API; measured in the browser when unknown, 3:4 fallback). Title + platform logos over the cover; hover / focus / tap reveals a panel *below* the card (description + link choice) that overlaps the next card instead of pushing it.
 
-Hover preview (wall): the own preview video (`preview_video_key`, MP4/WebM ≤ 20 MB, muted loop) if uploaded, otherwise the item's frames cross-fading (`frame_keys`). Default frames come from YouTube: every video has three unsigned stills `i.ytimg.com/vi/<id>/{maxres,sd,hq}{1,2,3}.jpg` (~25/50/75 %), copied to R2. YouTube's own animated hover previews need signed URLs — not usable. Downloading videos from YouTube is against its terms, so own videos are exported by hand. Mobile behaviour of previews: to be discussed.
+Hover preview (wall): the own preview video (`preview_video_key`, MP4/WebM ≤ 20 MB, muted loop) if uploaded, otherwise the item's frames cross-fading (`frame_keys`). Frames are prefetched when a card nears the viewport; the first change comes 150 ms after the pointer arrives, then every *frame speed* (admin → Settings, 5 presets in `FRAME_SPEEDS`). Default frames come from YouTube: every video has three unsigned stills `i.ytimg.com/vi/<id>/{maxres,sd,hq}{1,2,3}.jpg` (~25/50/75 %), copied to R2. YouTube's own animated hover previews need signed URLs — not usable. Downloading videos from YouTube is against its terms, so own videos are exported by hand. Mobile behaviour of previews: to be discussed.
 
 Third view: **list** (plain, accessible). More views later (ideas only, nothing decided).
 
@@ -120,7 +120,9 @@ Where things go:
 
 Link order rule: links with `item_links.sort_order` first (in that order), then the rest by `platforms.sort_order`. Platforms an item has no link for are skipped. The API returns `item.links` already ordered — `links[0]` is the default everywhere. The admin edits the global priority; per-item override exists in the schema, UI for it is optional/later.
 
-Schema: `migrations/0001`–`0005` (`0004`: `items.cover_width/cover_height`, read from the file header on upload; `0005`: `frame_keys`, `preview_video_key`). `/media` serves byte ranges (video). The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `@wesang/shared` (`packages/shared`) and is used by the Workers and the apps. Import it only as `@wesang/shared`.
+Site settings: `settings` table (key → JSON), defaults in `@wesang/shared` `DEFAULT_SETTINGS`; public `GET /api/settings`, admin `PUT /api/settings`. A new setting = add it to `SiteSettings`, defaults, `settingsFromRows`, `validateSettings` and the admin Settings page — no migration.
+
+Schema: `migrations/0001`–`0006` (`0004`: `items.cover_width/cover_height`, read from the file header on upload; `0005`: `frame_keys`, `preview_video_key`). `/media` serves byte ranges (video). The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `@wesang/shared` (`packages/shared`) and is used by the Workers and the apps. Import it only as `@wesang/shared`.
 
 Database workflow:
 - D1 database `wesang`, binding `DB`. Schema changes = new file in `migrations/`.
@@ -163,7 +165,7 @@ Not urgent; technical reminders.
 - **Remove demo data** (`src/data/demoItems.ts` + the fallback in `App.tsx`) once real clips with covers exist (roadmap 6).
 - **Per-item link order UI** in the admin (schema and API already support `item_links.sort_order`).
 - **Tests.** None automated yet; checks so far were ad-hoc Playwright / curl scripts. Good first candidates: Vitest for `@wesang/shared` validation and the link-order SQL; a Playwright smoke test for the disco popover and the admin editor.
-- **Keep duplicates in sync:** `/media` handler (`worker/media.ts` ↔ `admin/worker/media.ts`), build info in both `vite.config.ts`, devDependency versions in root and `admin/package.json`.
+- **Keep duplicates in sync:** `/media` handler (`worker/media.ts` ↔ `admin/worker/media.ts`), settings reads (`worker/settings.ts` ↔ `admin/worker/settings.ts`), build info in both `vite.config.ts`, devDependency versions in root and `admin/package.json`.
 - **Periodic upkeep:** bump `compatibility_date` (both Workers, now 2026-10-06) after reading the changelog; update dependencies (`npx npm-check-updates --workspaces --root`); move to the next Node LTS when it lands (Node 26 LTS is due late Oct 2026).
 - **Backups:** D1 Time Travel allows point-in-time restore (`wrangler d1 time-travel`); check retention on the current plan before relying on it. R2 has no versioning here.
 - **R2 orphans:** if the DB update fails right after an upload, the new object stays unreferenced (rare). A cleanup script could compare `items/` keys with `thumbnail_key`.
