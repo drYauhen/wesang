@@ -9,11 +9,11 @@ import './SplitButton.css'
 export interface SplitButtonProps {
   /** Label of the main action. */
   children: ReactNode
-  /** Main action as a link... */
+  /** Main action as a link (otherwise a button). */
   href?: string
   target?: string
   rel?: string
-  /** ...or as a button. */
+  /** Called when the main action is used, link or button. */
   onPress?: () => void
   variant?: 'primary' | 'secondary'
   /** Accessible label of the arrow button, e.g. "More platforms". */
@@ -40,7 +40,7 @@ export function SplitButton({
   return (
     <div className={cx('ws-split-button', className)} data-has-menu={menu ? '' : undefined}>
       {href ? (
-        <LinkButton href={href} target={target} rel={rel} variant={variant}>
+        <LinkButton href={href} target={target} rel={rel} variant={variant} onPress={onPress}>
           {children}
         </LinkButton>
       ) : (
