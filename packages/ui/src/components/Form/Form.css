@@ -1,0 +1,64 @@
+.ws-form {
+  display: grid;
+  gap: var(--ws-space-4);
+}
+
+/* Shared field anatomy: label, control, description, error. */
+.ws-field {
+  display: grid;
+  gap: var(--ws-space-1);
+  min-width: 0;
+  font-family: var(--ws-font-family-sans);
+}
+
+.ws-field-label {
+  font-size: var(--ws-font-size-sm);
+  font-weight: var(--ws-font-weight-medium);
+  color: var(--ws-text-primary);
+}
+
+.ws-field-description {
+  font-size: var(--ws-font-size-sm);
+  color: var(--ws-text-muted);
+}
+
+.ws-field-error {
+  font-size: var(--ws-font-size-sm);
+  color: var(--ws-accent-default);
+}
+
+.ws-field-control {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--ws-space-2) var(--ws-space-3);
+  border: 1px solid var(--ws-border-strong);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-bg-surface);
+  color: var(--ws-text-primary);
+  font: inherit;
+  font-size: var(--ws-font-size-md);
+  outline: none;
+
+  &::placeholder {
+    color: var(--ws-text-muted);
+  }
+
+  &[data-focus-visible],
+  &[data-focused] {
+    border-color: var(--ws-focus-ring);
+  }
+
+  &[data-invalid] {
+    border-color: var(--ws-accent-default);
+  }
+
+  &[data-disabled] {
+    opacity: 0.5;
+  }
+}
+
+textarea.ws-field-control {
+  min-height: 5lh;
+  resize: vertical;
+}

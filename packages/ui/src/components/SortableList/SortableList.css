@@ -1,0 +1,56 @@
+.ws-sortable {
+  display: grid;
+  gap: var(--ws-space-1);
+  outline: none;
+}
+
+.ws-sortable-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  padding: var(--ws-space-2) var(--ws-space-3);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-bg-surface);
+  color: var(--ws-text-primary);
+  font-family: var(--ws-font-family-sans);
+  outline: none;
+
+  &[data-focus-visible] {
+    outline: 2px solid var(--ws-focus-ring);
+    outline-offset: -2px;
+  }
+
+  &[data-dragging] {
+    opacity: 0.5;
+  }
+}
+
+.ws-sortable-handle {
+  display: inline-flex;
+  padding: var(--ws-space-1);
+  border: none;
+  border-radius: var(--ws-radius-sm);
+  background: transparent;
+  color: var(--ws-text-muted);
+  cursor: grab;
+  outline: none;
+
+  &[data-focus-visible] {
+    outline: 2px solid var(--ws-focus-ring);
+  }
+}
+
+.ws-sortable-content {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+
+.ws-sortable-drop[data-drop-target] {
+  height: 2px;
+  margin-block: -1px;
+  background: var(--ws-focus-ring);
+}
