@@ -37,3 +37,17 @@ body {
   display: flex;
   gap: var(--ws-space-3);
 }
+
+.build-info {
+  position: fixed;
+  inset-inline: 0;
+  bottom: var(--ws-space-3);
+  text-align: center;
+  font-family: var(--ws-font-family-mono);
+  font-size: var(--ws-font-size-sm);
+  color: var(--ws-text-muted);
+
+  & a {
+    color: inherit;
+  }
+}
