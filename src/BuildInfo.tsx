@@ -1,6 +1,6 @@
 const REPO_URL = 'https://github.com/drYauhen/wesang'
 
-export function BuildInfo() {
+export function BuildInfo({ isDemo = false }: { isDemo?: boolean }) {
   const { sha, branch, dirty, source, time } = __BUILD_INFO__
   const shortSha = sha.slice(0, 7) + (dirty ? '-dirty' : '')
   const hasCommit = /^[0-9a-f]{40}$/.test(sha)
@@ -21,6 +21,7 @@ export function BuildInfo() {
         {new Date(time).toLocaleString()}
       </time>
       {source === 'local' && ' · local'}
+      {isDemo && ' · demo data'}
     </footer>
   )
 }

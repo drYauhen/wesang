@@ -1,65 +1,48 @@
-import { useEffect, useState } from 'react'
+import { Suspense } from 'react'
 import { Button } from '@wesang/ui'
-import type { Item, ItemListResponse } from '../shared/item.ts'
 import { BuildInfo } from './BuildInfo'
-
-type State =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'ready'; items: Item[] }
+import { DEMO_ITEMS } from './data/demoItems'
+import { useItems } from './data/useItems'
+import { getView } from './views/registry'
+import { useViewParam } from './views/useViewParam'
+import { ViewSwitcher } from './views/ViewSwitcher'
 
 function App() {
-  const [state, setState] = useState<State>({ status: 'loading' })
-  const [reloadKey, setReloadKey] = useState(0)
+  const itemsState = useItems()
+  const [viewId, setViewId] = useViewParam()
+  const View = getView(viewId).component
 
-  useEffect(() => {
-    const controller = new AbortController()
-    fetch('/api/items', { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        return res.json() as Promise<ItemListResponse>
-      })
-      .then((data) => setState({ status: 'ready', items: data.items }))
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ status: 'error' })
-      })
-    return () => controller.abort()
-  }, [reloadKey])
+  // Until real clips exist, show demo content (roadmap step 6 removes this).
+  const realItems = itemsState.status === 'ready' ? itemsState.items : []
+  const isDemo = itemsState.status === 'ready' && !realItems.some((item) => item.kind === 'clip')
+  const items = isDemo ? DEMO_ITEMS : realItems
 
   return (
     <>
-      <main className="app">
-        <h1>We Sang</h1>
-        <p>Songs, clips and links. A disco ball is on its way.</p>
+      <div className="app">
+        <header className="app-header">
+          <h1>We Sang</h1>
+          <ViewSwitcher value={viewId} onChange={setViewId} />
+        </header>
 
-        {state.status === 'loading' && <p>Loading…</p>}
-        {state.status === 'error' && (
-          <div className="app-actions">
-            <p>Could not load links.</p>
-            <Button variant="secondary" onPress={() => setReloadKey((key) => key + 1)}>
-              Retry
-            </Button>
-          </div>
-        )}
-        {state.status === 'ready' &&
-          (state.items.length === 0 ? (
-            <p>Nothing here yet.</p>
-          ) : (
-            <ul className="item-list">
-              {state.items.map((item) => (
-                <li key={item.id}>
-                  <a href={item.url} target="_blank" rel="noreferrer">
-                    {item.title}
-                  </a>
-                  <span>
-                    {item.kind} · {item.platform}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ))}
-      </main>
-      <BuildInfo />
+        <main className="app-view">
+          {itemsState.status === 'loading' && <p className="app-status">Loading…</p>}
+          {itemsState.status === 'error' && (
+            <div className="app-status">
+              <p>Could not load links.</p>
+              <Button variant="secondary" onPress={itemsState.reload}>
+                Retry
+              </Button>
+            </div>
+          )}
+          {itemsState.status === 'ready' && (
+            <Suspense fallback={<p className="app-status">Loading view…</p>}>
+              <View items={items} />
+            </Suspense>
+          )}
+        </main>
+      </div>
+      <BuildInfo isDemo={isDemo} />
     </>
   )
 }
