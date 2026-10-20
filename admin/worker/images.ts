@@ -88,3 +88,13 @@ export function imageSize(bytes: Uint8Array, type: string): { width: number; hei
               : null
   return size && size.width > 0 && size.height > 0 ? size : null
 }
+
+/** Hover preview videos browsers play everywhere: MP4 (not QuickTime) and WebM. */
+export function detectVideo(b: Uint8Array): { type: string; ext: string } | { error: string } | null {
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return { type: 'video/webm', ext: 'webm' }
+  if (ascii(b, 4, 8) === 'ftyp') {
+    if (ascii(b, 8, 12) === 'qt  ') return { error: 'QuickTime (.mov) does not play in every browser. Export as MP4 or WebM.' }
+    return { type: 'video/mp4', ext: 'mp4' }
+  }
+  return null
+}

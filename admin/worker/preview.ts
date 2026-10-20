@@ -28,7 +28,7 @@ const PROVIDERS: Array<{ hosts: RegExp; provider: Provider }> = [
   },
 ]
 
-function youtubeVideoId(url: URL): string | null {
+export function youtubeVideoId(url: URL): string | null {
   if (url.hostname === 'youtu.be') return url.pathname.slice(1).split('/')[0] || null
   const shorts = url.pathname.match(/^\/(shorts|embed|live)\/([\w-]{6,})/)
   if (shorts) return shorts[2]
