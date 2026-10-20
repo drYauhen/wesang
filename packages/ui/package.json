@@ -20,7 +20,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "react-aria-components": "^1.22.1"
+    "react-aria-components": "^1.22.1",
+    "simple-icons": "^16.35.0"
   },
   "peerDependencies": {
     "react": "^19.0.0",
