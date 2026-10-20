@@ -1,5 +1,5 @@
 import { BrandIcon, MenuItem, SplitButton } from '@wesang/ui'
-import type { Item } from '../../shared/item.ts'
+import type { Item } from '@wesang/shared'
 
 interface ItemDetailsProps {
   item: Item

@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import type { ErrorResponse } from '../shared/item.ts'
+import type { ErrorResponse } from '@wesang/shared'
 import { items } from './items.ts'
 
 const app = new Hono<{ Bindings: Env }>()

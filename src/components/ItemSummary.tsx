@@ -1,5 +1,5 @@
 import { BrandIcon } from '@wesang/ui'
-import type { Item } from '../../shared/item.ts'
+import type { Item } from '@wesang/shared'
 
 /** Short, non-interactive item description, e.g. tooltip content. */
 export function ItemSummary({ item }: { item: Item }) {

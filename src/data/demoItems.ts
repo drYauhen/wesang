@@ -1,4 +1,4 @@
-import type { Item, ItemLink } from '../../shared/item.ts'
+import type { Item, ItemLink } from '@wesang/shared'
 
 // Placeholder content shown until the API has clips (removed in roadmap step 6).
 // Thumbnails are generated SVG data URLs, so they go through the same

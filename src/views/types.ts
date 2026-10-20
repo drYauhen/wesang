@@ -1,5 +1,5 @@
 import type { ComponentType, LazyExoticComponent } from 'react'
-import type { Item } from '../../shared/item.ts'
+import type { Item } from '@wesang/shared'
 
 /** Every view gets the same data and decides how to show it. */
 export interface ViewProps {

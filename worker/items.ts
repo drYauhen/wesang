@@ -6,7 +6,7 @@ import {
   type ItemLink,
   type ItemListResponse,
   type ItemResponse,
-} from '../shared/item.ts'
+} from '@wesang/shared'
 
 interface ItemRow {
   id: string

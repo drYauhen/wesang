@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Item, ItemListResponse } from '../../shared/item.ts'
+import type { Item, ItemListResponse } from '@wesang/shared'
 
 export type ItemsState =
   | { status: 'loading' }

@@ -73,6 +73,7 @@ Structure (npm workspaces; the app stays at the repo root):
 ```
 /                     app (Worker + React site + admin)
 packages/
+  shared/             @wesang/shared — data contract (types + tiny helpers), used by Workers and apps
   ui/                 @wesang/ui — design system
     package.json      own name, version, "exports", peerDependencies (react, react-dom)
     src/
@@ -105,7 +106,7 @@ Link order rule: links with `item_links.sort_order` first (in that order), then 
 
 Change freely while building — this is a starting point.
 
-Implemented in `migrations/0001_create_items.sql`. The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `shared/item.ts` and is used by both the Worker and the app.
+Implemented in `migrations/0001_create_items.sql`. The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `@wesang/shared` (`packages/shared`) and is used by the Workers and the apps. Import it only as `@wesang/shared`.
 
 Database workflow:
 - D1 database `wesang`, binding `DB`. Schema changes = new file in `migrations/`.

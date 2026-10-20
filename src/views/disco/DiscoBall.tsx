@@ -2,7 +2,7 @@ import { useTexture } from '@react-three/drei'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useMemo, useRef, type ReactNode } from 'react'
 import { MathUtils, SRGBColorSpace, type Group, type Mesh, type MeshStandardMaterial, type Texture } from 'three'
-import type { Item } from '../../../shared/item.ts'
+import type { Item } from '@wesang/shared'
 import { createFacets, spreadFacetIndices, type Facet } from './facets'
 import { useBallControls } from './useBallControls'
 

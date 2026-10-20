@@ -1,0 +1,17 @@
+{
+  "name": "@wesang/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "We Sang data contract shared by Workers and apps (no runtime dependencies)",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
