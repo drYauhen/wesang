@@ -45,12 +45,12 @@ Only Eugene uses it. Must allow:
 - add / edit / delete / reorder links (profiles and clips)
 - title, description, platform, URL, thumbnail, date, tags
 - upload images
-- for YouTube links: fetch the thumbnail automatically and save a copy to R2
-  (own copy = no CORS problems for WebGL textures)
-  - plan: on link paste the Worker calls oEmbed (no API key): YouTube `youtube.com/oembed?url=…&format=json`,
-    TikTok `tiktok.com/oembed?url=…`, Vimeo `vimeo.com/api/oembed.json?url=…` → prefill title + thumbnail.
-    YouTube images: `i.ytimg.com/vi/<id>/maxresdefault.jpg`, fallback `hqdefault.jpg`.
-  - manual upload always overrides the fetched image
+- covers live in R2 (`wesang-media`, binding `MEDIA`), key `items/<id>/<uuid>.<ext>`; own copy = no CORS problems for WebGL textures.
+  Both Workers serve them at `/media/<key>` (immutable cache; same small handler in `worker/media.ts` and `admin/worker/media.ts`).
+  Upload is checked by magic bytes (JPEG/PNG/WebP/GIF/AVIF), max 5 MB. Deleting an item deletes its images.
+- "Fill from link" (admin): oEmbed without API keys — YouTube (incl. Shorts / Music; best still `maxresdefault.jpg`),
+  TikTok, Vimeo → title + preview image; the Worker imports the image only from those platforms' image hosts.
+  Manual upload always overrides it.
 - covers are shown 3:4 vertical, centered, `object-fit: cover` (YouTube thumbnails are 16:9 — only the centre survives; upload a custom image when that crops badly)
 - platform list = `platforms` table; ids match `@wesang/ui` `BrandIcon` ids (logos from Simple Icons, CC0). Unknown ids get a neutral link icon
 
@@ -130,8 +130,8 @@ Database workflow:
 2. ✅ First deploy to `hi.wesang.workers.dev` + Workers Builds
 3. ✅ D1 schema + public read API
 4. ✅ Disco ball view with static test data (demo items in `src/data/demoItems.ts`)
-5. Admin + R2 uploads + Cloudflare Access — done: Access, items CRUD, links per platform, global platform priority. Next: R2 uploads + oEmbed thumbnails. Per-item link order: schema ready, no UI
-6. Connect disco ball to real data
+5. ✅ Admin + R2 uploads + Cloudflare Access: items CRUD, links per platform, global platform priority, covers (upload / oEmbed import). Per-item link order: schema ready, no UI
+6. Connect disco ball to real data — mostly automatic: demo data shows only while no clip has a cover. Remove the demo fallback once real content exists
 7. More views, polish
 
 ## Open questions
