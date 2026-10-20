@@ -37,6 +37,10 @@ Interaction rules agreed for the disco ball: auto-rotation on by default (off wi
 
 ## Admin
 
+Separate Worker `admin` (workspace `admin/`) at `admin.wesang.workers.dev`, protected as a whole by Cloudflare Access (Zero Trust team `late-darkness-8fb3`). The Worker also verifies the Access JWT (`admin/worker/access.ts`: signature, issuer, audience + `ADMIN_EMAILS`), fails closed. `ctx.access` is not used: it is not passed to Workers with static assets. Local dev: `DEV_ADMIN_EMAIL` in `admin/.dev.vars`, honoured on localhost only. Same D1 database; migrations stay in the root `migrations/`. The public Worker `hi` has no write endpoints at all.
+
+Login: Cloudflare identity for now; One-time PIN / Google to be added in Zero Trust (policy should be "Emails = 4eugene@gmail.com").
+
 Only Eugene uses it. Must allow:
 - add / edit / delete / reorder links (profiles and clips)
 - title, description, platform, URL, thumbnail, date, tags
@@ -126,7 +130,7 @@ Database workflow:
 2. ✅ First deploy to `hi.wesang.workers.dev` + Workers Builds
 3. ✅ D1 schema + public read API
 4. ✅ Disco ball view with static test data (demo items in `src/data/demoItems.ts`)
-5. Admin + R2 uploads + Cloudflare Access (items, links per platform, global platform priority; per-item link order optional)
+5. Admin + R2 uploads + Cloudflare Access — done: Access, items CRUD, links per platform, global platform priority. Next: R2 uploads + oEmbed thumbnails. Per-item link order: schema ready, no UI
 6. Connect disco ball to real data
 7. More views, polish
 
@@ -134,6 +138,6 @@ Database workflow:
 
 Decisions postponed on purpose. Revisit before the step they block.
 
-- **Preview URLs** (`previews_enabled: true` on Worker `hi`). Public: anyone with the URL can open any uploaded version. Kept on for easy checking. Decide before step 5 (Admin + Access): protect them with Cloudflare Access or turn them off.
+- **Login methods.** Admin login is Cloudflare identity only. Add One-time PIN and/or Google in Zero Trust and switch the Access policy to "Emails = 4eugene@gmail.com".
 - **Custom domain.** Not planned yet. Nothing blocks it as long as the "never hardcode the host" rule holds. When added: route it to Worker `hi` and put Access on it too.
 - **Light theme.** Tokens are dark only. Decide whether to add a light mode (`prefers-color-scheme`, separate semantic token set) before the design system grows.
