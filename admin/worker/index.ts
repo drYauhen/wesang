@@ -4,6 +4,7 @@ import { requireAdmin, type AccessVariables } from './access.ts'
 import { covers, previews } from './covers.ts'
 import { frames, hover } from './hover.ts'
 import { items } from './items.ts'
+import { settings } from './settings.ts'
 import { serveMedia } from './media.ts'
 import { platforms } from './platforms.ts'
 
@@ -20,6 +21,7 @@ app.route('/api/items', hover)
 app.route('/api/frames', frames)
 app.route('/api/link-preview', previews)
 app.route('/api/platforms', platforms)
+app.route('/api/settings', settings)
 
 app.notFound((c) => c.json<ErrorResponse>({ error: 'Not found' }, 404))
 
