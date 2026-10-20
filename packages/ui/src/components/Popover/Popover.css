@@ -1,5 +1,7 @@
 .ws-popover {
-  max-width: min(320px, calc(100vw - 2 * var(--ws-space-4)));
+  box-sizing: border-box;
+  max-width: calc(100vw - 2 * var(--ws-space-4));
+  overflow: auto;
   padding: var(--ws-space-4);
   border: 1px solid var(--ws-border-subtle);
   border-radius: var(--ws-radius-md);
