@@ -10,16 +10,22 @@ const LINKS: Record<string, ItemLink> = {
   youtube: { platform: 'youtube', label: 'YouTube', url: 'https://www.youtube.com/' },
   tiktok: { platform: 'tiktok', label: 'TikTok', url: 'https://www.tiktok.com/' },
   suno: { platform: 'suno', label: 'Suno', url: 'https://suno.com/' },
+  instagram: { platform: 'instagram', label: 'Instagram', url: 'https://www.instagram.com/' },
+  spotify: { platform: 'spotify', label: 'Spotify', url: 'https://open.spotify.com/' },
+  shorts: { platform: 'youtube-shorts', label: 'YouTube Shorts', url: 'https://www.youtube.com/shorts' },
+  facebook: { platform: 'facebook', label: 'Facebook', url: 'https://www.facebook.com/' },
+  x: { platform: 'x', label: 'X', url: 'https://x.com/' },
 }
 
 // Already in default priority order, like the API returns them. Varied on purpose:
 // some clips are everywhere, some miss YouTube, some have a single link.
 const LINK_SETS: ItemLink[][] = [
-  [LINKS.youtube, LINKS.tiktok, LINKS.suno],
+  [LINKS.youtube, LINKS.tiktok, LINKS.suno, LINKS.instagram, LINKS.spotify],
   [LINKS.youtube],
-  [LINKS.tiktok, LINKS.suno],
-  [LINKS.youtube, LINKS.suno],
+  [LINKS.tiktok, LINKS.suno, LINKS.shorts],
+  [LINKS.youtube, LINKS.suno, LINKS.facebook, LINKS.x],
   [LINKS.suno],
+  [LINKS.instagram, LINKS.x],
 ]
 
 function thumbnail(index: number): string {

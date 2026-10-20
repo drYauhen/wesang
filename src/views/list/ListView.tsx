@@ -1,3 +1,4 @@
+import { BrandIcon } from '@wesang/ui'
 import type { ViewProps } from '../types'
 
 export default function ListView({ items }: ViewProps) {
@@ -9,6 +10,7 @@ export default function ListView({ items }: ViewProps) {
           <span className="item-list-links">
             {item.links.map((link) => (
               <a key={link.platform} href={link.url} target="_blank" rel="noreferrer">
+                <BrandIcon brand={link.platform} />
                 {link.label}
               </a>
             ))}
