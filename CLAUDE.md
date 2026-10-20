@@ -43,6 +43,12 @@ Only Eugene uses it. Must allow:
 - upload images
 - for YouTube links: fetch the thumbnail automatically and save a copy to R2
   (own copy = no CORS problems for WebGL textures)
+  - plan: on link paste the Worker calls oEmbed (no API key): YouTube `youtube.com/oembed?url=…&format=json`,
+    TikTok `tiktok.com/oembed?url=…`, Vimeo `vimeo.com/api/oembed.json?url=…` → prefill title + thumbnail.
+    YouTube images: `i.ytimg.com/vi/<id>/maxresdefault.jpg`, fallback `hqdefault.jpg`.
+  - manual upload always overrides the fetched image
+- covers are shown 3:4 vertical, centered, `object-fit: cover` (YouTube thumbnails are 16:9 — only the centre survives; upload a custom image when that crops badly)
+- platform list = `platforms` table; ids match `@wesang/ui` `BrandIcon` ids (logos from Simple Icons, CC0). Unknown ids get a neutral link icon
 
 ## Stack
 
