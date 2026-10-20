@@ -1,0 +1,38 @@
+/**
+ * Admin Worker: admin.wesang.workers.dev, protected as a whole by Cloudflare Access.
+ * Wrangler configuration: https://developers.cloudflare.com/workers/wrangler/configuration/
+ */
+{
+	"$schema": "../node_modules/wrangler/config-schema.json",
+	"name": "admin",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-10-06",
+	"assets": {
+		"not_found_handling": "single-page-application",
+		"run_worker_first": ["/api/*"]
+	},
+	"observability": {
+		"enabled": true,
+		"traces": {
+			"enabled": true
+		}
+	},
+	"upload_source_maps": true,
+	"vars": {
+		// Cloudflare Access: https://<team>.cloudflareaccess.com and the application AUD tag.
+		// Empty = every API request is rejected (fail closed).
+		"ACCESS_TEAM_DOMAIN": "",
+		"ACCESS_AUD": "",
+		// Comma-separated; checked in addition to the Access policy.
+		"ADMIN_EMAILS": "4eugene@gmail.com"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "wesang",
+			"database_id": "289f0b56-c5cd-4362-98a4-e1f2bb020b01",
+			// Single source of schema for both Workers.
+			"migrations_dir": "../migrations"
+		}
+	]
+}

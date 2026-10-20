@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "admin"
   ],
   "scripts": {
     "tokens": "npm run build:tokens -w @wesang/ui",

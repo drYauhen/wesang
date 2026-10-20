@@ -1,0 +1,23 @@
+{
+  "name": "@wesang/admin",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build:tokens -w @wesang/ui && vite",
+    "build": "npm run build:tokens -w @wesang/ui && tsc -b && vite build",
+    "deploy": "npm run build && wrangler deploy",
+    "cf-typegen": "wrangler types --strict-vars=false"
+  },
+  "dependencies": {
+    "@wesang/shared": "*",
+    "@wesang/ui": "*",
+    "hono": "^4.13.13",
+    "jose": "^6.2.12",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
