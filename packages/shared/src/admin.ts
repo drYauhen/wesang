@@ -34,6 +34,8 @@ export interface AdminItem extends ItemInput {
   thumbnailKey: string | null
   thumbnailWidth: number | null
   thumbnailHeight: number | null
+  frameKeys: string[]
+  previewVideoKey: string | null
   sortOrder: number
   createdAt: string
   updatedAt: string
@@ -53,6 +55,7 @@ export interface LinkPreviewResponse {
 }
 
 export const COVER_MAX_BYTES = 5 * 1024 * 1024
+export const PREVIEW_VIDEO_MAX_BYTES = 20 * 1024 * 1024
 
 export interface Platform {
   id: string

@@ -30,6 +30,10 @@ export interface Item {
   /** Natural pixel size of the thumbnail, when known (lets layouts reserve space). */
   thumbnailWidth: number | null
   thumbnailHeight: number | null
+  /** Hover preview: still frames shown in turn (relative URLs, may be empty). */
+  previewFrames: string[]
+  /** Hover preview video (muted loop); overrides the frames when set. */
+  previewVideoUrl: string | null
   /** ISO 8601 */
   publishedAt: string | null
   tags: string[]

@@ -41,14 +41,14 @@ function demoSize(index: number): [number, number] {
   return SIZES[(index * 7) % SIZES.length]
 }
 
-function thumbnail(index: number): string {
+function thumbnail(index: number, frame = 0): string {
   const [w, h] = demoSize(index)
   const a = PALETTE[index % PALETTE.length]
   const b = PALETTE[(index * 3 + 1) % PALETTE.length]
   const c = PALETTE[(index * 5 + 2) % PALETTE.length]
-  const angle = (index * 47) % 360
-  const cx = w * (0.25 + ((index * 83) % 50) / 100)
-  const cy = h * (0.25 + ((index * 59) % 50) / 100)
+  const angle = (index * 47 + frame * 120) % 360
+  const cx = w * (0.25 + ((index * 83 + frame * 17) % 50) / 100)
+  const cy = h * (0.25 + ((index * 59 + frame * 23) % 50) / 100)
   const r = Math.min(w, h) * (0.18 + ((index * 37) % 18) / 100)
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
 <defs><linearGradient id="g" gradientTransform="rotate(${angle} .5 .5)"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="#0d0b14"/></linearGradient></defs>
@@ -71,6 +71,8 @@ export const DEMO_ITEMS: Item[] = [
       thumbnailUrl: null,
       thumbnailWidth: null,
       thumbnailHeight: null,
+      previewFrames: [],
+      previewVideoUrl: null,
       publishedAt: null,
       tags: [],
       sortOrder: index,
@@ -87,6 +89,9 @@ export const DEMO_ITEMS: Item[] = [
       thumbnailUrl: thumbnail(index),
       thumbnailWidth: demoSize(index)[0],
       thumbnailHeight: demoSize(index)[1],
+      // Three variations of the cover stand in for frames from the video.
+      previewFrames: [1, 2, 3].map((frame) => thumbnail(index, frame)),
+      previewVideoUrl: null,
       publishedAt: new Date(Date.UTC(2026, 0, 1 + index * 9)).toISOString(),
       tags: ['demo'],
       sortOrder: index,

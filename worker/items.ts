@@ -17,6 +17,8 @@ interface ItemRow {
   thumbnail_key: string | null
   cover_width: number | null
   cover_height: number | null
+  frame_keys: string
+  preview_video_key: string | null
   published_at: string | null
   tags: string
   sort_order: number
@@ -30,7 +32,7 @@ interface LinkRow {
 }
 
 const ITEM_COLUMNS =
-  'id, kind, title, description, thumbnail_key, cover_width, cover_height, published_at, tags, sort_order'
+  'id, kind, title, description, thumbnail_key, cover_width, cover_height, frame_keys, preview_video_key, published_at, tags, sort_order'
 
 // Per-item override (item_links.sort_order) first, then global platform priority.
 const linksSql = (where: string) => `
@@ -49,6 +51,8 @@ function toItem(row: ItemRow, links: ItemLink[]): Item {
     thumbnailUrl: row.thumbnail_key ? mediaUrl(row.thumbnail_key) : null,
     thumbnailWidth: row.thumbnail_key ? row.cover_width : null,
     thumbnailHeight: row.thumbnail_key ? row.cover_height : null,
+    previewFrames: (JSON.parse(row.frame_keys) as string[]).map(mediaUrl),
+    previewVideoUrl: row.preview_video_key ? mediaUrl(row.preview_video_key) : null,
     publishedAt: row.published_at,
     tags: JSON.parse(row.tags) as string[],
     sortOrder: row.sort_order,
