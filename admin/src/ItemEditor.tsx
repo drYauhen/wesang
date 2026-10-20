@@ -1,14 +1,18 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { BrandIcon, Button, Form, Select, TextField } from '@wesang/ui'
 import { validateItemInput, type FieldErrors, type ItemInput, type ItemKind, type LinkInput } from '@wesang/shared'
-import { api, ApiError, type AdminItem, type Platform } from './api'
+import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type Platform } from './api'
+import { CoverField } from './CoverField'
 
 interface ItemEditorProps {
   /** Existing item, or null to create one. */
   item: AdminItem | null
   defaultKind: ItemKind
   platforms: Platform[]
+  /** Form saved (created or updated). */
   onSaved: (item: AdminItem) => void
+  /** Item changed outside the form, e.g. its cover. */
+  onItemChange: (item: AdminItem) => void
   onCancel: () => void
 }
 
@@ -34,17 +38,21 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
     : { kind, title: '', description: null, publishedAt: null, tags: [], links: [{ platform: '', url: '', sortOrder: null }] }
 }
 
-export function ItemEditor({ item, defaultKind, platforms, onSaved, onCancel }: ItemEditorProps) {
+export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange, onCancel }: ItemEditorProps) {
   const [draft, setDraft] = useState(() => toDraft(item, defaultKind))
   const [tagsText, setTagsText] = useState(() => draft.tags.join(', '))
   const [errors, setErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [isSaving, setSaving] = useState(false)
+  // Remote preview image found via "Fill from link"; imported after the first save of a new item.
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null)
+  const [previewStatus, setPreviewStatus] = useState<string | null>(null)
 
   const platformOptions = useMemo(
     () => platforms.map((p) => ({ id: p.id, label: p.label, icon: <BrandIcon brand={p.id} /> })),
     [platforms],
   )
+  const previewableLink = draft.links.find((link) => PREVIEWABLE_PLATFORMS.includes(link.platform) && link.url)
 
   // Editing a field clears its error; the rest stay until the next submit.
   const clearErrors = (...fields: string[]) =>
@@ -62,6 +70,25 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onCancel }: 
     clearErrors(...Object.keys(patch).map((field) => `links.${index}.${field}`))
   }
 
+  async function fillFromLink() {
+    if (!previewableLink) return
+    setPreviewStatus('Asking the platform…')
+    try {
+      const preview = await api.linkPreview(previewableLink.url)
+      if (!draft.title.trim() && preview.title) update({ title: preview.title })
+      setPreviewImageUrl(preview.thumbnailUrl)
+      setPreviewStatus(
+        preview.thumbnailUrl
+          ? item
+            ? 'Preview found. Use it as the cover below.'
+            : 'Preview found. It becomes the cover when you save.'
+          : 'No preview image for this link.',
+      )
+    } catch (error) {
+      setPreviewStatus(error instanceof Error ? error.message : 'Could not read the link.')
+    }
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     const input = { ...draft, tags: tagsText.split(',') }
@@ -74,7 +101,10 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onCancel }: 
     setSaving(true)
     setFormError(null)
     try {
-      const saved = item ? await api.updateItem(item.id, result.value) : await api.createItem(result.value)
+      let saved = item ? await api.updateItem(item.id, result.value) : await api.createItem(result.value)
+      if (!item && previewImageUrl) {
+        saved = await api.importCover(saved.id, previewImageUrl).catch(() => saved)
+      }
       onSaved(saved)
     } catch (error) {
       if (error instanceof ApiError && Object.keys(error.fields).length > 0) setErrors(error.fields)
@@ -93,16 +123,12 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onCancel }: 
       onSubmit={onSubmit}
       aria-label={item ? `Edit ${item.title}` : 'New item'}
     >
-      <h2>{item ? 'Edit' : 'New'} {draft.kind}</h2>
+      <h2>
+        {item ? 'Edit' : 'New'} {draft.kind}
+      </h2>
 
       <div className="editor-row">
-        <TextField
-          name="title"
-          label="Title"
-          value={draft.title}
-          onChange={(title) => update({ title })}
-          autoFocus
-        />
+        <TextField name="title" label="Title" value={draft.title} onChange={(title) => update({ title })} autoFocus />
         <Select
           name="kind"
           label="Type"
@@ -173,22 +199,40 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onCancel }: 
             </Button>
           </div>
         ))}
-        <Button
-          variant="secondary"
-          onPress={() => update({ links: [...draft.links, { platform: '', url: '', sortOrder: null }] })}
-        >
-          Add link
-        </Button>
+        <div className="editor-actions">
+          <Button
+            variant="secondary"
+            onPress={() => update({ links: [...draft.links, { platform: '', url: '', sortOrder: null }] })}
+          >
+            Add link
+          </Button>
+          <Button variant="secondary" isDisabled={!previewableLink} onPress={fillFromLink}>
+            Fill from link
+          </Button>
+        </div>
+        <p className="editor-hint" role="status">
+          {previewStatus ?? 'Fill from link: title and cover from the first YouTube, TikTok or Vimeo link.'}
+        </p>
       </fieldset>
 
-      {formError && <p className="editor-error" role="alert">{formError}</p>}
+      {item ? (
+        <CoverField item={item} previewImageUrl={previewImageUrl} onChange={onItemChange} />
+      ) : (
+        <p className="editor-hint">Save the item to add a cover image.</p>
+      )}
+
+      {formError && (
+        <p className="editor-error" role="alert">
+          {formError}
+        </p>
+      )}
 
       <div className="editor-actions">
         <Button type="submit" isDisabled={isSaving}>
           {isSaving ? 'Saving…' : 'Save'}
         </Button>
         <Button variant="secondary" onPress={onCancel}>
-          Cancel
+          {item ? 'Close' : 'Cancel'}
         </Button>
       </div>
     </Form>

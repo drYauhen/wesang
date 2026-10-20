@@ -5,6 +5,8 @@ import type {
   ErrorResponse,
   FieldErrors,
   ItemInput,
+  LinkPreview,
+  LinkPreviewResponse,
   Platform,
   PlatformListResponse,
 } from '@wesang/shared'
@@ -23,7 +25,7 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
     ...init,
-    headers: init?.body ? { 'content-type': 'application/json' } : undefined,
+    headers: typeof init?.body === 'string' ? { 'content-type': 'application/json' } : init?.headers,
   })
   if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null))
   return (res.status === 204 ? undefined : await res.json()) as T
@@ -42,8 +44,25 @@ export const api = {
   deleteItem: (id: string) => request<void>(`/items/${id}`, { method: 'DELETE' }),
   reorderItems: (ids: string[]) => request<void>('/items/order', { method: 'PUT', body: json({ ids }) }),
 
+  uploadCover: async (id: string, file: File) =>
+    (await request<AdminItemResponse>(`/items/${id}/cover`, { method: 'PUT', body: file, headers: { 'content-type': file.type } }))
+      .item,
+  importCover: async (id: string, url: string) =>
+    (await request<AdminItemResponse>(`/items/${id}/cover/import`, { method: 'POST', body: json({ url }) })).item,
+  deleteCover: async (id: string) => (await request<AdminItemResponse>(`/items/${id}/cover`, { method: 'DELETE' })).item,
+  linkPreview: async (url: string) =>
+    (await request<LinkPreviewResponse>('/link-preview', { method: 'POST', body: json({ url }) })).preview,
+
   platforms: async () => (await request<PlatformListResponse>('/platforms')).platforms,
   reorderPlatforms: (ids: string[]) => request<void>('/platforms/order', { method: 'PUT', body: json({ ids }) }),
 }
 
-export type { AdminItem, Platform }
+/** `/media/<key>` URL for an R2 key (same rule as the Workers). */
+export function mediaUrl(key: string): string {
+  return `/media/${key.split('/').map(encodeURIComponent).join('/')}`
+}
+
+/** Platforms whose links can describe themselves (oEmbed). */
+export const PREVIEWABLE_PLATFORMS = ['youtube', 'youtube-shorts', 'youtube-music', 'tiktok', 'vimeo']
+
+export type { AdminItem, LinkPreview, Platform }

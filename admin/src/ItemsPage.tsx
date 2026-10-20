@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { BrandIcon, Button, DialogTrigger, Popover, SortableList, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import type { ItemKind } from '@wesang/shared'
-import { api, type AdminItem, type Platform } from './api'
+import { api, mediaUrl, type AdminItem, type Platform } from './api'
 import { ItemEditor } from './ItemEditor'
 
 interface ItemsPageProps {
@@ -10,7 +10,8 @@ interface ItemsPageProps {
   onItemsChange: (items: AdminItem[]) => void
 }
 
-type Editing = { item: AdminItem | null } | null
+/** `session` keeps the editor mounted when a new item becomes an existing one. */
+type Editing = { item: AdminItem | null; session: number } | null
 
 export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
   const [kind, setKind] = useState<ItemKind>('clip')
@@ -18,19 +19,28 @@ export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
   const [error, setError] = useState<string | null>(null)
   const visible = items.filter((item) => item.kind === kind)
 
+  const upsert = (saved: AdminItem) => {
+    const exists = items.some((item) => item.id === saved.id)
+    onItemsChange(exists ? items.map((item) => (item.id === saved.id ? saved : item)) : [...items, saved])
+  }
+
   if (editing) {
     return (
       <ItemEditor
-        key={editing.item?.id ?? 'new'}
+        key={editing.session}
         item={editing.item}
         defaultKind={kind}
         platforms={platforms}
         onCancel={() => setEditing(null)}
+        onItemChange={(changed) => {
+          upsert(changed)
+          setEditing({ ...editing, item: changed })
+        }}
         onSaved={(saved) => {
-          const exists = items.some((item) => item.id === saved.id)
-          onItemsChange(exists ? items.map((item) => (item.id === saved.id ? saved : item)) : [...items, saved])
+          upsert(saved)
           setKind(saved.kind)
-          setEditing(null)
+          // A new item stays open so a cover can be added; edits close the form.
+          setEditing(editing.item ? null : { ...editing, item: saved })
         }}
       />
     )
@@ -70,7 +80,7 @@ export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
           <ToggleButton id="clip">Clips</ToggleButton>
           <ToggleButton id="profile">Profiles</ToggleButton>
         </ToggleButtonGroup>
-        <Button onPress={() => setEditing({ item: null })}>New {kind}</Button>
+        <Button onPress={() => setEditing({ item: null, session: Date.now() })}>New {kind}</Button>
       </div>
 
       {error && <p className="editor-error" role="alert">{error}</p>}
@@ -84,13 +94,18 @@ export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
       >
         {(item) => (
           <>
+            {item.thumbnailKey ? (
+              <img className="row-cover" src={mediaUrl(item.thumbnailKey)} alt="" />
+            ) : (
+              <span className="row-cover" />
+            )}
             <span className="row-title">{item.title}</span>
             <span className="row-links">
               {item.links.map((link) => (
                 <BrandIcon key={link.platform} brand={link.platform} label={link.platform} />
               ))}
             </span>
-            <Button variant="secondary" onPress={() => setEditing({ item })}>
+            <Button variant="secondary" onPress={() => setEditing({ item, session: Date.now() })}>
               Edit
             </Button>
             <DialogTrigger>
