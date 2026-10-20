@@ -65,7 +65,11 @@ Only Eugene uses it. Must allow:
 - **Cloudflare Access** — protects `/admin` and `/api/admin/*`. No custom auth code.
 - **3D:** Three.js via React Three Fiber + drei (`OrbitControls`, raycasting), postprocessing for bloom
 - **Linter:** Oxlint
-- Deploy: Workers Builds — push to `main` builds (`npm run build`) and deploys (`npx wrangler deploy`); other branches get Preview URLs. Local `npm run deploy` still works. Repo: `github.com/drYauhen/wesang`
+- Deploy: Workers Builds — push to `main` builds and deploys both Workers; other branches get Preview URLs. Repo: `github.com/drYauhen/wesang`
+  - `hi`: root directory `/`, build `npm run build`, deploy `npx wrangler deploy`, watch paths include `*`, exclude `admin/*`
+  - `admin`: root directory `admin`, build `npm run build`, deploy `npx wrangler deploy`, watch paths include `admin/*, packages/*, package-lock.json`
+  - a workspace installed on its own gets only its own deps → each app declares its build tools (vite, typescript, wrangler…) in its own `devDependencies`
+  - local `npm run deploy` (root or `-w @wesang/admin`) still works
 - Footer shows build info (commit SHA, branch, build time) baked in at build time — use it to check that a deploy reached the browser
 
 ## Design system — architecture rule

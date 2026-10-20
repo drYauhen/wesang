@@ -29,4 +29,4 @@ Node 24 LTS (`.nvmrc`): run `nvm use` before working.
 
 ## Deploy
 
-Workers Builds deploys every push to `main` to https://hi.wesang.workers.dev. Other branches get Preview URLs. The page footer shows the commit SHA of the build you are looking at.
+Workers Builds deploys every push to `main`: the public site to https://hi.wesang.workers.dev and the admin to https://admin.wesang.workers.dev (watch paths keep each build to its own changes). Other branches get Preview URLs. Schema changes: run `npm run db:migrate:remote` before pushing. The page footer shows the commit SHA of the build you are looking at.
