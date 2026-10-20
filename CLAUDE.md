@@ -27,6 +27,14 @@ Later: other views (ideas only, nothing decided).
 
 Rule: **data is view-agnostic**. A view is just a component that receives the list of items.
 
+How views are built (`src/views/`):
+- `registry.ts` lists views (`id`, `label`, lazy component). Add a view = new folder `src/views/<id>/` with a default-exported component taking `ViewProps { items }`, then register it. Views are code-split (Three.js loads only for the disco view).
+- The current view lives in `?view=<id>` (default view has no param). `ViewSwitcher` hides itself while only one view exists.
+- Shared, view-independent item UI (e.g. `ItemSummary` for tooltips) lives in `src/components/`.
+- Every view must stay usable without a mouse: the disco view has a keyboard / screen reader fallback list.
+
+Interaction rules agreed for the disco ball: auto-rotation on by default (off with `prefers-reduced-motion`), stops while a tile is hovered; tooltip after ~400 ms; click opens the link in a new tab; drags never count as clicks.
+
 ## Admin
 
 Only Eugene uses it. Must allow:
@@ -106,7 +114,7 @@ Database workflow:
 1. ✅ Workspace setup + `packages/ui` skeleton + tokens pipeline
 2. ✅ First deploy to `hi.wesang.workers.dev` + Workers Builds
 3. ✅ D1 schema + public read API
-4. Disco ball view with static test data
+4. ✅ Disco ball view with static test data (demo items in `src/data/demoItems.ts`)
 5. Admin + R2 uploads + Cloudflare Access
 6. Connect disco ball to real data
 7. More views, polish
@@ -118,3 +126,5 @@ Decisions postponed on purpose. Revisit before the step they block.
 - **Preview URLs** (`previews_enabled: true` on Worker `hi`). Public: anyone with the URL can open any uploaded version. Kept on for easy checking. Decide before step 5 (Admin + Access): protect them with Cloudflare Access or turn them off.
 - **Custom domain.** Not planned yet. Nothing blocks it as long as the "never hardcode the host" rule holds. When added: route it to Worker `hi` and put Access on it too.
 - **Light theme.** Tokens are dark only. Decide whether to add a light mode (`prefers-color-scheme`, separate semantic token set) before the design system grows.
+- **One clip, several platforms.** A clip may be on YouTube, TikTok, Suno… Today an item has one `url`/`platform`. Proposal: `links: [{ platform, url }]` via an `item_links` table (migration 0002) — do it before step 5 so the admin is built on the final model.
+- **Choosing a link.** Tooltips must not contain interactive content (ARIA). Plan: hover = Tooltip (info only); click on a tile with several links = Popover with platform choices; one link = open directly. Popover goes to `@wesang/ui` when needed.
