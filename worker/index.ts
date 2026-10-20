@@ -1,10 +1,12 @@
 import { Hono } from 'hono'
 import type { ErrorResponse } from '@wesang/shared'
 import { items } from './items.ts'
+import { serveMedia } from './media.ts'
 
 const app = new Hono<{ Bindings: Env }>()
 
 app.route('/api/items', items)
+app.get('/media/*', serveMedia)
 
 app.notFound((c) => c.json<ErrorResponse>({ error: 'Not found' }, 404))
 

@@ -7,6 +7,7 @@ import {
   type ItemListResponse,
   type ItemResponse,
 } from '@wesang/shared'
+import { mediaUrl } from './media.ts'
 
 interface ItemRow {
   id: string
@@ -42,7 +43,7 @@ function toItem(row: ItemRow, links: ItemLink[]): Item {
     title: row.title,
     description: row.description,
     links,
-    thumbnailUrl: row.thumbnail_key ? `/media/${encodeURIComponent(row.thumbnail_key)}` : null,
+    thumbnailUrl: row.thumbnail_key ? mediaUrl(row.thumbnail_key) : null,
     publishedAt: row.published_at,
     tags: JSON.parse(row.tags) as string[],
     sortOrder: row.sort_order,
