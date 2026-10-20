@@ -1,25 +1,78 @@
 import { useEffect, useState } from 'react'
+import { Button, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
+import { api, type AdminItem, type Platform } from './api'
+import { ItemsPage } from './ItemsPage'
+import { PlatformsPage } from './PlatformsPage'
 
-type Me = { status: 'loading' } | { status: 'unauthorized' } | { status: 'ready'; email: string }
+type State =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; email: string; items: AdminItem[]; platforms: Platform[] }
+
+type Page = 'items' | 'platforms'
 
 function App() {
-  const [me, setMe] = useState<Me>({ status: 'loading' })
+  const [state, setState] = useState<State>({ status: 'loading' })
+  const [page, setPage] = useState<Page>('items')
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
-    fetch('/api/me')
-      .then(async (res) => (res.ok ? setMe({ status: 'ready', ...(await res.json()) }) : setMe({ status: 'unauthorized' })))
-      .catch(() => setMe({ status: 'unauthorized' }))
-  }, [])
+    Promise.all([api.me(), api.items(), api.platforms()])
+      .then(([me, items, platforms]) => setState({ status: 'ready', email: me.email, items, platforms }))
+      .catch((error: Error) => setState({ status: 'error', message: error.message }))
+  }, [reloadKey])
 
   return (
     <main className="admin">
       <header className="admin-header">
         <h1>We Sang · Admin</h1>
-        {me.status === 'ready' && <span className="admin-user">{me.email}</span>}
+        {state.status === 'ready' && (
+          <>
+            <ToggleButtonGroup
+              aria-label="Section"
+              selectionMode="single"
+              disallowEmptySelection
+              selectedKeys={[page]}
+              onSelectionChange={(keys) => setPage([...keys][0] as Page)}
+            >
+              <ToggleButton id="items">Items</ToggleButton>
+              <ToggleButton id="platforms">Platforms</ToggleButton>
+            </ToggleButtonGroup>
+            <span className="admin-user">{state.email}</span>
+          </>
+        )}
       </header>
-      {me.status === 'loading' && <p>Loading…</p>}
-      {me.status === 'unauthorized' && <p>Not signed in.</p>}
-      {me.status === 'ready' && <p>Items editor comes next.</p>}
+
+      {state.status === 'loading' && <p>Loading…</p>}
+      {state.status === 'error' && (
+        <div className="page">
+          <p className="editor-error" role="alert">
+            {state.message === 'Unauthorized' ? 'Not signed in.' : state.message}
+          </p>
+          <Button
+            variant="secondary"
+            onPress={() => {
+              setState({ status: 'loading' })
+              setReloadKey((key) => key + 1)
+            }}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+      {state.status === 'ready' && page === 'items' && (
+        <ItemsPage
+          items={state.items}
+          platforms={state.platforms}
+          onItemsChange={(items) => setState({ ...state, items })}
+        />
+      )}
+      {state.status === 'ready' && page === 'platforms' && (
+        <PlatformsPage
+          platforms={state.platforms}
+          onPlatformsChange={(platforms) => setState({ ...state, platforms })}
+        />
+      )}
     </main>
   )
 }

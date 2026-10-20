@@ -1,0 +1,196 @@
+import { useMemo, useState, type FormEvent } from 'react'
+import { BrandIcon, Button, Form, Select, TextField } from '@wesang/ui'
+import { validateItemInput, type FieldErrors, type ItemInput, type ItemKind, type LinkInput } from '@wesang/shared'
+import { api, ApiError, type AdminItem, type Platform } from './api'
+
+interface ItemEditorProps {
+  /** Existing item, or null to create one. */
+  item: AdminItem | null
+  defaultKind: ItemKind
+  platforms: Platform[]
+  onSaved: (item: AdminItem) => void
+  onCancel: () => void
+}
+
+const KIND_OPTIONS = [
+  { id: 'clip', label: 'Clip' },
+  { id: 'profile', label: 'Profile' },
+]
+
+function omit(errors: FieldErrors, fields: string[]): FieldErrors {
+  return Object.fromEntries(Object.entries(errors).filter(([field]) => !fields.includes(field)))
+}
+
+function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
+  return item
+    ? {
+        kind: item.kind,
+        title: item.title,
+        description: item.description,
+        publishedAt: item.publishedAt,
+        tags: item.tags,
+        links: item.links,
+      }
+    : { kind, title: '', description: null, publishedAt: null, tags: [], links: [{ platform: '', url: '', sortOrder: null }] }
+}
+
+export function ItemEditor({ item, defaultKind, platforms, onSaved, onCancel }: ItemEditorProps) {
+  const [draft, setDraft] = useState(() => toDraft(item, defaultKind))
+  const [tagsText, setTagsText] = useState(() => draft.tags.join(', '))
+  const [errors, setErrors] = useState<FieldErrors>({})
+  const [formError, setFormError] = useState<string | null>(null)
+  const [isSaving, setSaving] = useState(false)
+
+  const platformOptions = useMemo(
+    () => platforms.map((p) => ({ id: p.id, label: p.label, icon: <BrandIcon brand={p.id} /> })),
+    [platforms],
+  )
+
+  // Editing a field clears its error; the rest stay until the next submit.
+  const clearErrors = (...fields: string[]) =>
+    setErrors((current) => (fields.some((field) => field in current) ? omit(current, fields) : current))
+
+  const update = (patch: Partial<ItemInput>) => {
+    setDraft((current) => ({ ...current, ...patch }))
+    clearErrors(...Object.keys(patch))
+  }
+  const updateLink = (index: number, patch: Partial<LinkInput>) => {
+    setDraft((current) => ({
+      ...current,
+      links: current.links.map((link, i) => (i === index ? { ...link, ...patch } : link)),
+    }))
+    clearErrors(...Object.keys(patch).map((field) => `links.${index}.${field}`))
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    const input = { ...draft, tags: tagsText.split(',') }
+    const result = validateItemInput(input)
+    if (!result.ok) {
+      setErrors(result.errors)
+      return
+    }
+
+    setSaving(true)
+    setFormError(null)
+    try {
+      const saved = item ? await api.updateItem(item.id, result.value) : await api.createItem(result.value)
+      onSaved(saved)
+    } catch (error) {
+      if (error instanceof ApiError && Object.keys(error.fields).length > 0) setErrors(error.fields)
+      else setFormError(error instanceof Error ? error.message : 'Could not save.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Form
+      className="editor"
+      // One set of rules: the shared validation, not native browser checks.
+      validationBehavior="aria"
+      validationErrors={errors as Record<string, string>}
+      onSubmit={onSubmit}
+      aria-label={item ? `Edit ${item.title}` : 'New item'}
+    >
+      <h2>{item ? 'Edit' : 'New'} {draft.kind}</h2>
+
+      <div className="editor-row">
+        <TextField
+          name="title"
+          label="Title"
+          value={draft.title}
+          onChange={(title) => update({ title })}
+          autoFocus
+        />
+        <Select
+          name="kind"
+          label="Type"
+          options={KIND_OPTIONS}
+          value={draft.kind}
+          onChange={(kind) => update({ kind: kind as ItemKind })}
+        />
+      </div>
+
+      <TextField
+        name="description"
+        label="Description"
+        multiline
+        value={draft.description ?? ''}
+        onChange={(description) => update({ description })}
+      />
+
+      <div className="editor-row">
+        <TextField
+          name="publishedAt"
+          label="Published"
+          type="date"
+          value={draft.publishedAt ?? ''}
+          onChange={(publishedAt) => update({ publishedAt })}
+        />
+        <TextField
+          name="tags"
+          label="Tags"
+          description="Comma separated"
+          value={tagsText}
+          onChange={(text) => {
+            setTagsText(text)
+            clearErrors('tags')
+          }}
+        />
+      </div>
+
+      <fieldset className="editor-links">
+        <legend>Links</legend>
+        <p className="editor-hint">Order on the site follows the global platform priority.</p>
+        {draft.links.map((link, index) => (
+          <div className="editor-link" key={index}>
+            <Select
+              name={`links.${index}.platform`}
+              label="Platform"
+              options={platformOptions}
+              value={link.platform || null}
+              onChange={(platform) => updateLink(index, { platform })}
+            />
+            <TextField
+              name={`links.${index}.url`}
+              label="URL"
+              type="url"
+              placeholder="https://"
+              value={link.url}
+              onChange={(url) => updateLink(index, { url })}
+            />
+            <Button
+              variant="secondary"
+              aria-label={`Remove link ${index + 1}`}
+              onPress={() => {
+                update({ links: draft.links.filter((_, i) => i !== index) })
+                // Indexes shift: link errors no longer point at the right rows.
+                setErrors((current) => omit(current, Object.keys(current).filter((field) => field.startsWith('links.'))))
+              }}
+            >
+              Remove
+            </Button>
+          </div>
+        ))}
+        <Button
+          variant="secondary"
+          onPress={() => update({ links: [...draft.links, { platform: '', url: '', sortOrder: null }] })}
+        >
+          Add link
+        </Button>
+      </fieldset>
+
+      {formError && <p className="editor-error" role="alert">{formError}</p>}
+
+      <div className="editor-actions">
+        <Button type="submit" isDisabled={isSaving}>
+          {isSaving ? 'Saving…' : 'Save'}
+        </Button>
+        <Button variant="secondary" onPress={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </Form>
+  )
+}
