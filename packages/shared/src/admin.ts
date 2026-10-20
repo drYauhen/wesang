@@ -32,6 +32,8 @@ export interface ItemInput {
 export interface AdminItem extends ItemInput {
   id: string
   thumbnailKey: string | null
+  thumbnailWidth: number | null
+  thumbnailHeight: number | null
   sortOrder: number
   createdAt: string
   updatedAt: string

@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { COVER_MAX_BYTES, type AdminItemResponse, type ErrorResponse, type LinkPreviewResponse } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
-import { detectImage, isImportableImageUrl } from './images.ts'
+import { detectImage, imageSize, isImportableImageUrl } from './images.ts'
 import { loadItem } from './items.ts'
 import { linkPreview, PreviewError } from './preview.ts'
 
@@ -23,11 +23,15 @@ async function setCover(c: Context<AdminEnv>, id: string, bytes: Uint8Array) {
   if (!current) return fail(c, 404, 'Item not found')
 
   const key = `items/${id}/${crypto.randomUUID()}.${image.ext}`
+  const size = imageSize(bytes, image.type)
   await c.env.MEDIA.put(key, bytes, { httpMetadata: { contentType: image.type } })
-  await db.prepare(`UPDATE items SET thumbnail_key = ?, updated_at = ${NOW} WHERE id = ?`).bind(key, id).run()
+  await db
+    .prepare(`UPDATE items SET thumbnail_key = ?, cover_width = ?, cover_height = ?, updated_at = ${NOW} WHERE id = ?`)
+    .bind(key, size?.width ?? null, size?.height ?? null, id)
+    .run()
   if (current.thumbnail_key) await c.env.MEDIA.delete(current.thumbnail_key)
 
-  console.log(JSON.stringify({ message: 'Cover set', id, key, bytes: bytes.byteLength, by: c.get('email') }))
+  console.log(JSON.stringify({ message: 'Cover set', id, key, bytes: bytes.byteLength, size, by: c.get('email') }))
   return c.json<AdminItemResponse>({ item: (await loadItem(db, id))! })
 }
 
@@ -58,7 +62,10 @@ covers.delete('/:id/cover', async (c) => {
   const current = await db.prepare('SELECT thumbnail_key FROM items WHERE id = ?').bind(id).first<{ thumbnail_key: string | null }>()
   if (!current) return fail(c, 404, 'Item not found')
 
-  await db.prepare(`UPDATE items SET thumbnail_key = NULL, updated_at = ${NOW} WHERE id = ?`).bind(id).run()
+  await db
+    .prepare(`UPDATE items SET thumbnail_key = NULL, cover_width = NULL, cover_height = NULL, updated_at = ${NOW} WHERE id = ?`)
+    .bind(id)
+    .run()
   if (current.thumbnail_key) await c.env.MEDIA.delete(current.thumbnail_key)
   return c.json<AdminItemResponse>({ item: (await loadItem(db, id))! })
 })

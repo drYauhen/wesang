@@ -27,3 +27,64 @@ export function isImportableImageUrl(value: string): boolean {
     return false
   }
 }
+
+const u16be = (b: Uint8Array, i: number) => (b[i] << 8) | b[i + 1]
+const u32be = (b: Uint8Array, i: number) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0
+const u16le = (b: Uint8Array, i: number) => b[i] | (b[i + 1] << 8)
+const u24le = (b: Uint8Array, i: number) => b[i] | (b[i + 1] << 8) | (b[i + 2] << 16)
+
+function jpegSize(b: Uint8Array) {
+  let i = 2
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) return null
+    const marker = b[i + 1]
+    // SOF0–SOF15 carry the frame size (C4, C8, CC are other markers).
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      return { width: u16be(b, i + 7), height: u16be(b, i + 5) }
+    }
+    i += 2 + u16be(b, i + 2)
+  }
+  return null
+}
+
+function webpSize(b: Uint8Array) {
+  const chunk = ascii(b, 12, 16)
+  if (chunk === 'VP8 ') return { width: u16le(b, 26) & 0x3fff, height: u16le(b, 28) & 0x3fff }
+  if (chunk === 'VP8L') {
+    return {
+      width: 1 + (((b[22] & 0x3f) << 8) | b[21]),
+      height: 1 + (((b[24] & 0x0f) << 10) | (b[23] << 2) | ((b[22] & 0xc0) >> 6)),
+    }
+  }
+  if (chunk === 'VP8X') return { width: 1 + u24le(b, 24), height: 1 + u24le(b, 27) }
+  return null
+}
+
+function avifSize(b: Uint8Array) {
+  // 'ispe' boxes: size, 'ispe', version/flags, width, height. Grid tiles, thumbnails and
+  // alpha planes have their own; the full image is the largest one.
+  let best: { width: number; height: number } | null = null
+  for (let i = 4; i + 16 < Math.min(b.length, 65536); i++) {
+    if (b[i] !== 0x69 || ascii(b, i, i + 4) !== 'ispe') continue
+    const size = { width: u32be(b, i + 8), height: u32be(b, i + 12) }
+    if (!best || size.width * size.height > best.width * best.height) best = size
+  }
+  return best
+}
+
+/** Pixel size from the file header, or null if it cannot be read. */
+export function imageSize(bytes: Uint8Array, type: string): { width: number; height: number } | null {
+  const size =
+    type === 'image/png'
+      ? { width: u32be(bytes, 16), height: u32be(bytes, 20) }
+      : type === 'image/gif'
+        ? { width: u16le(bytes, 6), height: u16le(bytes, 8) }
+        : type === 'image/jpeg'
+          ? jpegSize(bytes)
+          : type === 'image/webp'
+            ? webpSize(bytes)
+            : type === 'image/avif'
+              ? avifSize(bytes)
+              : null
+  return size && size.width > 0 && size.height > 0 ? size : null
+}

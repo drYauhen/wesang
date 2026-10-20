@@ -27,6 +27,9 @@ export interface Item {
   links: ItemLink[]
   /** Relative URL, served by the Worker. */
   thumbnailUrl: string | null
+  /** Natural pixel size of the thumbnail, when known (lets layouts reserve space). */
+  thumbnailWidth: number | null
+  thumbnailHeight: number | null
   /** ISO 8601 */
   publishedAt: string | null
   tags: string[]

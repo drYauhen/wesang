@@ -20,6 +20,8 @@ interface ItemRow {
   title: string
   description: string | null
   thumbnail_key: string | null
+  cover_width: number | null
+  cover_height: number | null
   published_at: string | null
   tags: string
   sort_order: number
@@ -35,7 +37,7 @@ interface LinkRow {
 }
 
 const ITEM_COLUMNS =
-  'id, kind, title, description, thumbnail_key, published_at, tags, sort_order, created_at, updated_at'
+  'id, kind, title, description, thumbnail_key, cover_width, cover_height, published_at, tags, sort_order, created_at, updated_at'
 
 // Same effective order as the public API: per-item override, then global priority.
 const linksSql = (where: string) => `
@@ -56,6 +58,8 @@ function toAdminItem(row: ItemRow, links: LinkRow[]): AdminItem {
     tags: JSON.parse(row.tags) as string[],
     links: links.map(({ platform, url, sort_order }) => ({ platform, url, sortOrder: sort_order })),
     thumbnailKey: row.thumbnail_key,
+    thumbnailWidth: row.cover_width,
+    thumbnailHeight: row.cover_height,
     sortOrder: row.sort_order,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
