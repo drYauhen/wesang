@@ -6,7 +6,7 @@ Links hub for the We Sang music project. Cloudflare Workers + React + Vite.
 
 - `/` — app (Worker in `worker/`, site in `src/`)
 - `admin/` — admin app + Worker at admin.wesang.workers.dev (behind Cloudflare Access)
-- `packages/ui` — `@wesang/ui` design system (DTCG tokens → CSS variables via Style Dictionary, React Aria components)
+- `packages/ui` — `@wesang/ui` design system (DTCG tokens → CSS variables via Style Dictionary, React Aria components); Storybook catalogue at https://ui.wesang.workers.dev
 - `packages/shared` — `@wesang/shared` data contract and validation
 - `migrations/` — D1 schema, shared by both Workers
 
@@ -29,6 +29,7 @@ npm run dev                  # public site
 - `npm run db:migrate:local` / `db:migrate:remote` — apply `migrations/` to local / production D1
 - `npm run db:seed:local` — reset local test data (`db/seed.sql`)
 - `npm run dev -w @wesang/admin` / `npm run build -w @wesang/admin` — the admin app
+- `npm run storybook -w @wesang/ui` — design system catalogue on http://localhost:6006 (`build-storybook` for the static build)
 - `npm run deploy` — build and `wrangler deploy` (manual; normally Workers Builds deploys)
 
 ## Admin locally
@@ -38,4 +39,4 @@ npm run dev                  # public site
 
 ## Deploy
 
-Workers Builds deploys every push to `main`: the public site to https://hi.wesang.workers.dev and the admin to https://admin.wesang.workers.dev (watch paths keep each build to its own changes). Other branches get Preview URLs. Schema changes: run `npm run db:migrate:remote` before pushing. The page footer shows the commit SHA of the build you are looking at.
+Workers Builds deploys every push to `main`: the public site to https://hi.wesang.workers.dev and the admin to https://admin.wesang.workers.dev, the Storybook to https://ui.wesang.workers.dev (watch paths keep each build to its own changes). Other branches get Preview URLs. Schema changes: run `npm run db:migrate:remote` before pushing. The page footer shows the commit SHA of the build you are looking at.
