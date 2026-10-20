@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react'
-import { Dialog, Popover as AriaPopover, type PopoverProps as AriaPopoverProps } from 'react-aria-components'
+import { Dialog, Popover as AriaPopover, type DialogProps, type PopoverProps as AriaPopoverProps } from 'react-aria-components'
 import { cx } from '../../utils/cx'
 import './Popover.css'
 
@@ -7,7 +6,8 @@ export interface PopoverProps extends Omit<AriaPopoverProps, 'className' | 'chil
   className?: string
   /** Accessible name of the dialog (required unless it has a visible heading with slot="title"). */
   'aria-label'?: string
-  children: ReactNode
+  /** Content, or a function receiving `{ close }`. */
+  children: DialogProps['children']
 }
 
 /**
