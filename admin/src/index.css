@@ -260,3 +260,12 @@ body {
 .settings-field {
   max-width: 420px;
 }
+
+.editor-field-with-action {
+  display: grid;
+  gap: var(--ws-space-2);
+
+  & .editor-actions {
+    align-items: center;
+  }
+}

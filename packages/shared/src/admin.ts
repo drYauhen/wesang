@@ -46,8 +46,17 @@ export interface LinkPreview {
   /** Our platform id, e.g. 'youtube' or 'youtube-shorts'. */
   platform: string
   title: string | null
+  /** Long text: YouTube (with an API key), TikTok caption, Vimeo description. */
+  description: string | null
+  /** YYYY-MM-DD (YouTube with an API key). */
+  publishedAt: string | null
   /** Remote image URL, can be imported as the cover. */
   thumbnailUrl: string | null
+  /**
+   * Why YouTube gave no description / date: no YOUTUBE_API_KEY on the admin Worker,
+   * or the YouTube Data API refused (e.g. a wrong key). Null otherwise.
+   */
+  youtubeApi: null | 'no-key' | 'error'
 }
 
 export interface LinkPreviewResponse {

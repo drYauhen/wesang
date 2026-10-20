@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { BrandIcon, Button, Form, Select, TextField } from '@wesang/ui'
 import { validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, type ItemKind, type LinkInput } from '@wesang/shared'
-import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type Platform } from './api'
+import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview, type Platform } from './api'
 import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
 
@@ -21,6 +21,14 @@ const KIND_OPTIONS = [
   { id: 'clip', label: 'Clip' },
   { id: 'profile', label: 'Profile' },
 ]
+
+function youtubeHint(preview: LinkPreview): string | null {
+  if (preview.youtubeApi === 'no-key') return 'YouTube descriptions and dates need a YouTube API key (see README).'
+  if (preview.youtubeApi === 'error') return 'The YouTube Data API refused the request: check YOUTUBE_API_KEY.'
+  return null
+}
+
+const nothingShared = (preview: LinkPreview) => !preview.title && !preview.description && !preview.thumbnailUrl
 
 function omit(errors: FieldErrors, fields: string[]): FieldErrors {
   return Object.fromEntries(Object.entries(errors).filter(([field]) => !fields.includes(field)))
@@ -72,22 +80,65 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
     clearErrors(...Object.keys(patch).map((field) => `links.${index}.${field}`))
   }
 
+  /** Fills the empty fields (title, description, date) and finds a cover. */
   async function fillFromLink() {
     if (!previewableLink) return
     setPreviewStatus('Asking the platform…')
     try {
       const preview = await api.linkPreview(previewableLink.url)
-      if (!draft.title.trim() && preview.title) update({ title: preview.title })
+      const filled: string[] = []
+      const patch: Partial<ItemInput> = {}
+      if (!draft.title.trim() && preview.title) {
+        patch.title = preview.title
+        filled.push('title')
+      }
+      if (!draft.description?.trim() && preview.description) {
+        patch.description = preview.description
+        filled.push('description')
+      }
+      if (!draft.publishedAt && preview.publishedAt) {
+        patch.publishedAt = preview.publishedAt
+        filled.push('date')
+      }
+      if (filled.length > 0) update(patch)
       setPreviewImageUrl(preview.thumbnailUrl)
+
+      const cover = preview.thumbnailUrl
+        ? item
+          ? 'Cover preview found: use it below.'
+          : 'Cover preview found: it becomes the cover when you save.'
+        : 'No cover preview for this link.'
       setPreviewStatus(
-        preview.thumbnailUrl
-          ? item
-            ? 'Preview found. Use it as the cover below.'
-            : 'Preview found. It becomes the cover when you save.'
-          : 'No preview image for this link.',
+        nothingShared(preview)
+          ? 'The platform shared no details for this link (TikTok no longer does).'
+          : [filled.length > 0 ? `Filled ${filled.join(', ')}.` : 'No empty fields to fill.', cover, youtubeHint(preview)]
+              .filter(Boolean)
+              .join(' '),
       )
     } catch (error) {
       setPreviewStatus(error instanceof Error ? error.message : 'Could not read the link.')
+    }
+  }
+
+  const [descriptionStatus, setDescriptionStatus] = useState<string | null>(null)
+
+  /** Replaces the description with the link's one. */
+  async function fetchDescription() {
+    if (!previewableLink) return
+    setDescriptionStatus('Asking the platform…')
+    try {
+      const preview = await api.linkPreview(previewableLink.url)
+      if (preview.description) {
+        update({ description: preview.description })
+        setDescriptionStatus(`Description taken from ${previewableLink.url}. Save to keep it.`)
+      } else {
+        setDescriptionStatus(
+          youtubeHint(preview) ??
+            (nothingShared(preview) ? 'The platform shared no details for this link (TikTok no longer does).' : 'This link has no description.'),
+        )
+      }
+    } catch (error) {
+      setDescriptionStatus(error instanceof Error ? error.message : 'Could not read the link.')
     }
   }
 
@@ -145,13 +196,23 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
         />
       </div>
 
-      <TextField
-        name="description"
-        label="Description"
-        multiline
-        value={draft.description ?? ''}
-        onChange={(description) => update({ description })}
-      />
+      <div className="editor-field-with-action">
+        <TextField
+          name="description"
+          label="Description"
+          multiline
+          value={draft.description ?? ''}
+          onChange={(description) => update({ description })}
+        />
+        <div className="editor-actions">
+          <Button variant="secondary" isDisabled={!previewableLink} onPress={fetchDescription}>
+            Fetch from link
+          </Button>
+          <span className="editor-hint" role="status">
+            {descriptionStatus ?? (previewableLink ? 'Replaces the text with the link’s description.' : 'Add a YouTube, TikTok or Vimeo link first.')}
+          </span>
+        </div>
+      </div>
 
       <div className="editor-row">
         <TextField
@@ -218,7 +279,7 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
           </Button>
         </div>
         <p className="editor-hint" role="status">
-          {previewStatus ?? 'Fill from link: title and cover from the first YouTube, TikTok or Vimeo link.'}
+          {previewStatus ?? 'Fill from link: empty title, description and date, plus the cover, from the first YouTube, TikTok or Vimeo link.'}
         </p>
       </fieldset>
 

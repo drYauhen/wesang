@@ -77,7 +77,9 @@ previews.post('/', async (c) => {
   const { url } = ((await c.req.json().catch(() => null)) ?? {}) as { url?: unknown }
   if (typeof url !== 'string') return fail(c, 422, 'Expected { url }.')
   try {
-    return c.json<LinkPreviewResponse>({ preview: await linkPreview(url) })
+    // Optional secret: without it YouTube gives no description / date.
+    const youtubeApiKey = (c.env as { YOUTUBE_API_KEY?: string }).YOUTUBE_API_KEY
+    return c.json<LinkPreviewResponse>({ preview: await linkPreview(url, { youtubeApiKey }) })
   } catch (error) {
     if (error instanceof PreviewError) return fail(c, 422, error.message)
     throw error
