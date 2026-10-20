@@ -1,12 +1,16 @@
-export default {
-  fetch(request) {
-    const url = new URL(request.url);
+import { Hono } from 'hono'
+import type { ErrorResponse } from '../shared/item.ts'
+import { items } from './items.ts'
 
-    if (url.pathname.startsWith("/api/")) {
-      return Response.json({
-        name: "Cloudflare",
-      });
-    }
-		return new Response(null, { status: 404 });
-  },
-} satisfies ExportedHandler<Env>;
+const app = new Hono<{ Bindings: Env }>()
+
+app.route('/api/items', items)
+
+app.notFound((c) => c.json<ErrorResponse>({ error: 'Not found' }, 404))
+
+app.onError((error, c) => {
+  console.error(JSON.stringify({ message: 'Unhandled error', path: c.req.path, error: String(error) }))
+  return c.json<ErrorResponse>({ error: 'Internal error' }, 500)
+})
+
+export default app
