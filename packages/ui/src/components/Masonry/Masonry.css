@@ -1,0 +1,15 @@
+.ws-masonry {
+  position: relative;
+  width: 100%;
+}
+
+.ws-masonry-item {
+  position: absolute;
+  box-sizing: border-box;
+
+  /* An item that grows (e.g. a hover panel) overlaps the ones below it. */
+  &:hover,
+  &:focus-within {
+    z-index: 1;
+  }
+}
