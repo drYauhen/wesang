@@ -13,11 +13,17 @@
   },
   "files": [
     "dist",
-    "src"
+    "src",
+    "!src/**/*.stories.tsx",
+    "!src/**/*.mdx",
+    "!src/stories"
   ],
   "scripts": {
     "build:tokens": "style-dictionary build --config ./style-dictionary.config.js",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "storybook": "npm run build:tokens && storybook dev -p 6006",
+    "build-storybook": "npm run build:tokens && storybook build -o storybook-static --quiet",
+    "deploy": "npm run build-storybook && wrangler deploy"
   },
   "dependencies": {
     "react-aria-components": "^1.22.1",
@@ -28,7 +34,19 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "style-dictionary": "^5.7.0"
+    "@storybook/addon-a11y": "^10.6.3",
+    "@storybook/addon-docs": "^10.6.3",
+    "@storybook/react-vite": "^10.6.3",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "storybook": "^10.6.3",
+    "style-dictionary": "^5.7.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.3.4",
+    "wrangler": "^4.151.3"
   },
   "engines": {
     "node": ">=24"

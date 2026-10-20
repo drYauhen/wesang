@@ -1,0 +1,16 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+<Meta title="Introduction" />
+
+# @wesang/ui
+
+Design system of [We Sang](https://hi.wesang.workers.dev). Lives in the project repo for now and is built to be extracted into its own npm package.
+
+- **Tokens** — DTCG JSON in `src/tokens/` → CSS custom properties `--ws-*` (Style Dictionary). See *Foundations / Tokens*.
+- **Components** — React Aria based, styled only with tokens. Keyboard and screen reader behaviour comes from React Aria; the *Accessibility* panel runs axe on every story.
+- **Rules** — the package never imports app code; everything public is exported from `src/index.ts`.
+
+```tsx
+import '@wesang/ui/tokens.css'
+import { Button } from '@wesang/ui'
+```

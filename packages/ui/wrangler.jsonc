@@ -1,0 +1,12 @@
+/**
+ * Design system catalogue (Storybook): ui.wesang.workers.dev. Static assets only, no Worker code.
+ * Wrangler configuration: https://developers.cloudflare.com/workers/wrangler/configuration/
+ */
+{
+	"$schema": "../../node_modules/wrangler/config-schema.json",
+	"name": "ui",
+	"compatibility_date": "2026-10-06",
+	"assets": {
+		"directory": "./storybook-static"
+	}
+}

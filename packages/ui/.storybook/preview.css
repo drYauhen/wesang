@@ -1,0 +1,17 @@
+/* Stories render on the same canvas as the apps. */
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--ws-bg-canvas);
+  color: var(--ws-text-primary);
+  font-family: var(--ws-font-family-sans);
+  font-size: var(--ws-font-size-md);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Docs pages: keep the story previews on the dark canvas too. */
+.docs-story {
+  background: var(--ws-bg-canvas);
+}
