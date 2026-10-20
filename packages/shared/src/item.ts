@@ -43,4 +43,6 @@ export interface ItemResponse {
 
 export interface ErrorResponse {
   error: string
+  /** Per-field validation messages (422), keyed like `title` or `links.0.url`. */
+  fields?: Partial<Record<string, string>>
 }
