@@ -1,0 +1,79 @@
+.disco-view {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  grid-template-rows: 1fr auto;
+  gap: var(--ws-space-3);
+  min-height: 0;
+}
+
+.disco-stage {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  min-height: 360px;
+  touch-action: none;
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &[data-hovered] {
+    cursor: pointer;
+  }
+
+  /* Fade the edges so bloom never shows the canvas rectangle. */
+  & canvas {
+    mask-image:
+      linear-gradient(to right, transparent, #000 10%, #000 90%, transparent),
+      linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
+    mask-composite: intersect;
+  }
+}
+
+.disco-anchor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.disco-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ws-space-3);
+}
+
+.disco-hint {
+  font-size: var(--ws-font-size-sm);
+  color: var(--ws-text-muted);
+}
+
+/* Keyboard fallback for the canvas: hidden until a link inside gets focus. */
+.disco-links {
+  position: absolute;
+  inset-block-start: var(--ws-space-4);
+  inset-inline-start: var(--ws-space-4);
+  max-block-size: 50%;
+  overflow: auto;
+  padding: var(--ws-space-3) var(--ws-space-4);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-bg-surface);
+  box-shadow: var(--ws-shadow-overlay);
+
+  & ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: var(--ws-space-1);
+  }
+
+  & a {
+    color: var(--ws-text-primary);
+  }
+}

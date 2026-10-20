@@ -15,8 +15,9 @@ body {
   min-height: 100svh;
   display: grid;
   grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
   box-sizing: border-box;
-  padding: var(--ws-space-6) var(--ws-space-4) var(--ws-space-12);
+  padding: var(--ws-space-6) var(--ws-space-4) var(--ws-space-16);
 }
 
 .app-header {
@@ -36,6 +37,7 @@ body {
 
 .app-view {
   display: grid;
+  min-width: 0;
   min-height: 0;
   padding-block-start: var(--ws-space-6);
 }
@@ -92,4 +94,17 @@ body {
     font-size: var(--ws-font-size-sm);
     color: var(--ws-text-muted);
   }
+}
+
+.item-summary {
+  display: grid;
+  gap: var(--ws-space-1);
+
+  & span {
+    color: var(--ws-text-muted);
+  }
+}
+
+.item-summary-meta {
+  font-size: var(--ws-font-size-sm);
 }
