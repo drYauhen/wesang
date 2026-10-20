@@ -33,7 +33,7 @@ How views are built (`src/views/`):
 - Shared, view-independent item UI (e.g. `ItemSummary` for tooltips) lives in `src/components/`.
 - Every view must stay usable without a mouse: the disco view has a keyboard / screen reader fallback list.
 
-Interaction rules agreed for the disco ball: auto-rotation on by default (off with `prefers-reduced-motion`), stops while a tile is hovered; tooltip after ~400 ms; click opens the link in a new tab; drags never count as clicks.
+Interaction rules agreed for the disco ball: auto-rotation on by default (off with `prefers-reduced-motion`), stops while a tile is hovered or a popover is open; hover → Tooltip after ~400 ms (info only, `ItemSummary`); click / tap → Popover (`ItemDetails`) with a SplitButton "Open on <default platform>" + menu of the other platforms. Always a popover, even with one link. Drags never count as clicks. Using a link closes the popover.
 
 ## Admin
 
@@ -91,7 +91,11 @@ Where things go:
 
 ## Data model (draft)
 
-`items`: id, kind (`profile` | `clip`), title, description, platform, url, thumbnail_key (R2), published_at, tags, sort_order, created_at, updated_at.
+`items`: id, kind (`profile` | `clip`), title, description, thumbnail_key (R2), published_at, tags, sort_order, created_at, updated_at.
+`item_links`: item_id, platform, url, sort_order (nullable, per-item override). One link per platform per item.
+`platforms`: id, label, sort_order (global priority).
+
+Link order rule: links with `item_links.sort_order` first (in that order), then the rest by `platforms.sort_order`. Platforms an item has no link for are skipped. The API returns `item.links` already ordered — `links[0]` is the default everywhere. The admin edits the global priority; per-item override exists in the schema, UI for it is optional/later.
 
 Change freely while building — this is a starting point.
 
@@ -115,7 +119,7 @@ Database workflow:
 2. ✅ First deploy to `hi.wesang.workers.dev` + Workers Builds
 3. ✅ D1 schema + public read API
 4. ✅ Disco ball view with static test data (demo items in `src/data/demoItems.ts`)
-5. Admin + R2 uploads + Cloudflare Access
+5. Admin + R2 uploads + Cloudflare Access (items, links per platform, global platform priority; per-item link order optional)
 6. Connect disco ball to real data
 7. More views, polish
 
@@ -126,5 +130,3 @@ Decisions postponed on purpose. Revisit before the step they block.
 - **Preview URLs** (`previews_enabled: true` on Worker `hi`). Public: anyone with the URL can open any uploaded version. Kept on for easy checking. Decide before step 5 (Admin + Access): protect them with Cloudflare Access or turn them off.
 - **Custom domain.** Not planned yet. Nothing blocks it as long as the "never hardcode the host" rule holds. When added: route it to Worker `hi` and put Access on it too.
 - **Light theme.** Tokens are dark only. Decide whether to add a light mode (`prefers-color-scheme`, separate semantic token set) before the design system grows.
-- **One clip, several platforms.** A clip may be on YouTube, TikTok, Suno… Today an item has one `url`/`platform`. Proposal: `links: [{ platform, url }]` via an `item_links` table (migration 0002) — do it before step 5 so the admin is built on the final model.
-- **Choosing a link.** Tooltips must not contain interactive content (ARIA). Plan: hover = Tooltip (info only); click on a tile with several links = Popover with platform choices; one link = open directly. Popover goes to `@wesang/ui` when needed.
