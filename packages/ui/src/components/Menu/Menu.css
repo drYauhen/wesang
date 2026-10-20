@@ -1,0 +1,40 @@
+.ws-menu-popover {
+  min-width: 160px;
+  padding: var(--ws-space-1);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-bg-surface);
+  box-shadow: var(--ws-shadow-overlay);
+}
+
+.ws-menu {
+  outline: none;
+}
+
+.ws-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  padding: var(--ws-space-2) var(--ws-space-3);
+  border-radius: var(--ws-radius-sm);
+  color: var(--ws-text-primary);
+  font-family: var(--ws-font-family-sans);
+  font-size: var(--ws-font-size-sm);
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+
+  &[data-focused] {
+    background: var(--ws-bg-raised);
+  }
+
+  &[data-focus-visible] {
+    outline: 2px solid var(--ws-focus-ring);
+    outline-offset: -2px;
+  }
+
+  &[data-disabled] {
+    opacity: 0.5;
+    cursor: default;
+  }
+}

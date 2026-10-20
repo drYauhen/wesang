@@ -8,6 +8,7 @@
   font-family: var(--ws-font-family-sans);
   font-size: var(--ws-font-size-md);
   font-weight: var(--ws-font-weight-medium);
+  text-decoration: none;
   cursor: pointer;
   outline: none;
   transition:

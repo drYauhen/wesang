@@ -1,0 +1,16 @@
+.ws-split-button {
+  display: inline-flex;
+  align-items: stretch;
+
+  &[data-has-menu] > .ws-button:first-child {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+}
+
+.ws-split-button-toggle {
+  padding-inline: var(--ws-space-2);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-inline-start: 1px solid var(--ws-bg-raised);
+}

@@ -1,5 +1,9 @@
 // Public API of @wesang/ui. Anything not exported here (or in package.json "exports") is private.
 export { Button, type ButtonProps } from './components/Button'
+export { LinkButton, type LinkButtonProps } from './components/LinkButton'
+export { Menu, MenuItem, MenuTrigger, type MenuProps, type MenuItemProps, type MenuTriggerProps } from './components/Menu'
+export { DialogTrigger, Popover, type DialogTriggerProps, type PopoverProps } from './components/Popover'
+export { SplitButton, type SplitButtonProps } from './components/SplitButton'
 export { ToggleButton, type ToggleButtonProps } from './components/ToggleButton'
 export { ToggleButtonGroup, type ToggleButtonGroupProps } from './components/ToggleButtonGroup'
 export { Tooltip, TooltipTrigger, type TooltipProps, type TooltipTriggerProps } from './components/Tooltip'
