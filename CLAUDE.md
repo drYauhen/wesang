@@ -20,10 +20,10 @@ First view: **disco ball**.
 - Low-poly sphere (e.g. icosahedron, ~20–80 big facets), not hundreds of tiny tiles — images must be readable.
 - Each facet shows a thumbnail from a clip. If there are fewer clips than facets, extra facets are plain mirror.
 - Rotate with mouse / touch in any direction, zoom in/out, inertia.
-- Hover highlights a facet and shows its title. Click opens the link (YouTube etc.).
+- Hover highlights a facet and shows a tooltip; click opens a popover with the links (rules below).
 - Mirror look: environment map, light bloom.
 
-Later: other views (ideas only, nothing decided).
+Second view: **list** (plain, accessible). More views later (ideas only, nothing decided).
 
 Rule: **data is view-agnostic**. A view is just a component that receives the list of items.
 
@@ -61,9 +61,9 @@ Only Eugene uses it. Must allow:
 - **React + TypeScript 7 + Vite**
 - **D1** (SQLite) — data
 - **R2** — images
-- **Worker API** — `/api/*` public read, `/api/admin/*` write
-- **Cloudflare Access** — protects `/admin` and `/api/admin/*`. No custom auth code.
-- **3D:** Three.js via React Three Fiber + drei (`OrbitControls`, raycasting), postprocessing for bloom
+- **Workers + Hono** — public Worker `hi`: read-only `/api/*` + `/media/*`; admin Worker `admin`: everything that writes
+- **Cloudflare Access** — protects the whole admin Worker. No custom auth code (only JWT verification).
+- **3D:** Three.js via React Three Fiber + drei (`useTexture`, `Environment` / `Lightformer`), @react-three/postprocessing for bloom; own rotation controls (free rotation, no poles), R3F raycasting for hover/click
 - **Linter:** Oxlint
 - Deploy: Workers Builds — push to `main` builds and deploys both Workers; other branches get Preview URLs. Repo: `github.com/drYauhen/wesang`
   - `hi`: root directory `/`, build `npm run build`, deploy `npx wrangler deploy`, watch paths include `*`, exclude `admin/*`
@@ -79,7 +79,9 @@ The design system lives inside this repo for now, but it must be **ready to extr
 Structure (npm workspaces; the app stays at the repo root):
 
 ```
-/                     app (Worker + React site + admin)
+/                     public app (Worker in worker/, site in src/)
+admin/                admin app + Worker (separate workspace)
+migrations/           D1 schema for both Workers
 packages/
   shared/             @wesang/shared — data contract (types + tiny helpers), used by Workers and apps
   ui/                 @wesang/ui — design system
@@ -90,7 +92,7 @@ packages/
       index.ts        public API
 ```
 
-Root `package.json` has `"workspaces": ["packages/*"]`.
+Root `package.json` has `"workspaces": ["packages/*", "admin"]`.
 
 Hard rules:
 1. The app imports the design system **only** as `@wesang/ui` (and documented subpaths). Never relative paths into `packages/ui`.
@@ -104,7 +106,7 @@ Where things go:
 - Generic, reusable UI (buttons, inputs, cards, layout, typography, theme) → `@wesang/ui`
 - Disco ball and other 3D views → the app (they are product features, not design-system parts). Can become a separate package later if needed.
 
-## Data model (draft)
+## Data model
 
 `items`: id, kind (`profile` | `clip`), title, description, thumbnail_key (R2), published_at, tags, sort_order, created_at, updated_at.
 `item_links`: item_id, platform, url, sort_order (nullable, per-item override). One link per platform per item.
@@ -112,9 +114,7 @@ Where things go:
 
 Link order rule: links with `item_links.sort_order` first (in that order), then the rest by `platforms.sort_order`. Platforms an item has no link for are skipped. The API returns `item.links` already ordered — `links[0]` is the default everywhere. The admin edits the global priority; per-item override exists in the schema, UI for it is optional/later.
 
-Change freely while building — this is a starting point.
-
-Implemented in `migrations/0001_create_items.sql`. The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `@wesang/shared` (`packages/shared`) and is used by the Workers and the apps. Import it only as `@wesang/shared`.
+Schema: `migrations/0001`–`0003`. The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `@wesang/shared` (`packages/shared`) and is used by the Workers and the apps. Import it only as `@wesang/shared`.
 
 Database workflow:
 - D1 database `wesang`, binding `DB`. Schema changes = new file in `migrations/`.
@@ -142,6 +142,23 @@ Database workflow:
 
 Decisions postponed on purpose. Revisit before the step they block.
 
+- **Profiles on the site.** Profiles (channel links) appear only in the list view; the disco ball shows clips only. Where should profiles live — a row of logo buttons in the header, a separate view, tiles on the ball?
+- **Clips without a cover on the ball.** Today they get an accent-coloured tile. Alternatives: hide them from the ball, or render the title on the tile.
+- **More than 80 clips.** The ball has 80 tiles; extra clips are silently not shown. Options: bigger sphere (detail 2 = 180 tiles, smaller images), pick latest 80, or paging / shuffle.
+
 - **Login methods.** Admin login is Cloudflare identity only. Add One-time PIN and/or Google in Zero Trust and switch the Access policy to "Emails = 4eugene@gmail.com".
 - **Custom domain.** Not planned yet. Nothing blocks it as long as the "never hardcode the host" rule holds. When added: route it to Worker `hi` and put Access on it too.
 - **Light theme.** Tokens are dark only. Decide whether to add a light mode (`prefers-color-scheme`, separate semantic token set) before the design system grows.
+
+## Notes for later
+
+Not urgent; technical reminders.
+
+- **Remove demo data** (`src/data/demoItems.ts` + the fallback in `App.tsx`) once real clips with covers exist (roadmap 6).
+- **Per-item link order UI** in the admin (schema and API already support `item_links.sort_order`).
+- **Tests.** None automated yet; checks so far were ad-hoc Playwright / curl scripts. Good first candidates: Vitest for `@wesang/shared` validation and the link-order SQL; a Playwright smoke test for the disco popover and the admin editor.
+- **Keep duplicates in sync:** `/media` handler (`worker/media.ts` ↔ `admin/worker/media.ts`), build info in both `vite.config.ts`, devDependency versions in root and `admin/package.json`.
+- **Periodic upkeep:** bump `compatibility_date` (both Workers, now 2026-10-06) after reading the changelog; update dependencies (`npx npm-check-updates --workspaces --root`); move to the next Node LTS when it lands (Node 26 LTS is due late Oct 2026).
+- **Backups:** D1 Time Travel allows point-in-time restore (`wrangler d1 time-travel`); check retention on the current plan before relying on it. R2 has no versioning here.
+- **R2 orphans:** if the DB update fails right after an upload, the new object stays unreferenced (rare). A cleanup script could compare `items/` keys with `thumbnail_key`.
+- **Local dev quirk:** start the public dev server before the admin one (shared local state, SQLite lock on simultaneous start).

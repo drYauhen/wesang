@@ -10,17 +10,26 @@ Links hub for the We Sang music project. Cloudflare Workers + React + Vite.
 - `packages/shared` — `@wesang/shared` data contract and validation
 - `migrations/` — D1 schema, shared by both Workers
 
-## Requirements
+## First run
 
-Node 24 LTS (`.nvmrc`): run `nvm use` before working.
+```sh
+nvm use                      # Node 24 LTS (.nvmrc)
+npm ci
+npm run db:migrate:local     # local D1 schema
+npm run db:seed:local        # local test data
+npm run dev                  # public site
+```
 
 ## Scripts
 
 - `npm run dev` — build tokens, start Vite dev server (Worker runs in workerd)
 - `npm run build` — build tokens, typecheck app + ui, build
 - `npm run tokens` — rebuild `packages/ui/dist/tokens.css`
-- `npm run lint` — Oxlint
-- `npm run deploy` — build and `wrangler deploy` (manual; normally not needed)
+- `npm run lint` — Oxlint (whole repo)
+- `npm run db:migrate:local` / `db:migrate:remote` — apply `migrations/` to local / production D1
+- `npm run db:seed:local` — reset local test data (`db/seed.sql`)
+- `npm run dev -w @wesang/admin` / `npm run build -w @wesang/admin` — the admin app
+- `npm run deploy` — build and `wrangler deploy` (manual; normally Workers Builds deploys)
 
 ## Admin locally
 
