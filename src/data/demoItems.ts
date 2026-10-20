@@ -28,20 +28,34 @@ const LINK_SETS: ItemLink[][] = [
   [LINKS.instagram, LINKS.x],
 ]
 
+// Mixed proportions, like real video stills: 16:9, 9:16, 3:4, 1:1, 4:5.
+const SIZES: Array<[number, number]> = [
+  [512, 288],
+  [512, 910],
+  [512, 683],
+  [512, 512],
+  [512, 640],
+]
+
+function demoSize(index: number): [number, number] {
+  return SIZES[(index * 7) % SIZES.length]
+}
+
 function thumbnail(index: number): string {
+  const [w, h] = demoSize(index)
   const a = PALETTE[index % PALETTE.length]
   const b = PALETTE[(index * 3 + 1) % PALETTE.length]
   const c = PALETTE[(index * 5 + 2) % PALETTE.length]
   const angle = (index * 47) % 360
-  const cx = 120 + ((index * 83) % 280)
-  const cy = 140 + ((index * 59) % 240)
-  const r = 90 + ((index * 37) % 90)
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  const cx = w * (0.25 + ((index * 83) % 50) / 100)
+  const cy = h * (0.25 + ((index * 59) % 50) / 100)
+  const r = Math.min(w, h) * (0.18 + ((index * 37) % 18) / 100)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
 <defs><linearGradient id="g" gradientTransform="rotate(${angle} .5 .5)"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="#0d0b14"/></linearGradient></defs>
-<rect width="512" height="512" fill="url(#g)"/>
+<rect width="${w}" height="${h}" fill="url(#g)"/>
 <circle cx="${cx}" cy="${cy}" r="${r}" fill="${b}" opacity=".75"/>
-<circle cx="${512 - cx}" cy="${512 - cy / 2}" r="${r * 0.6}" fill="${c}" opacity=".6"/>
-<text x="256" y="380" text-anchor="middle" font-family="system-ui, sans-serif" font-size="120" font-weight="700" fill="#fff">${String(index + 1).padStart(2, '0')}</text>
+<circle cx="${w - cx}" cy="${h - cy / 2}" r="${r * 0.6}" fill="${c}" opacity=".6"/>
+<text x="${w / 2}" y="${h / 2 + 40}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="120" font-weight="700" fill="#fff">${String(index + 1).padStart(2, '0')}</text>
 </svg>`
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
@@ -55,6 +69,8 @@ export const DEMO_ITEMS: Item[] = [
       description: null,
       links: [LINKS[platform]],
       thumbnailUrl: null,
+      thumbnailWidth: null,
+      thumbnailHeight: null,
       publishedAt: null,
       tags: [],
       sortOrder: index,
@@ -69,6 +85,8 @@ export const DEMO_ITEMS: Item[] = [
       description: 'Placeholder clip',
       links: LINK_SETS[index % LINK_SETS.length],
       thumbnailUrl: thumbnail(index),
+      thumbnailWidth: demoSize(index)[0],
+      thumbnailHeight: demoSize(index)[1],
       publishedAt: new Date(Date.UTC(2026, 0, 1 + index * 9)).toISOString(),
       tags: ['demo'],
       sortOrder: index,

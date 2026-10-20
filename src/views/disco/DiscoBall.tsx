@@ -99,6 +99,19 @@ function MirrorTiles({ facets }: { facets: Facet[] }) {
   ))
 }
 
+/** Centre-crops any image to a square, like CSS object-fit: cover. */
+function coverCrop(texture: Texture) {
+  const image = texture.image as { width?: number; height?: number } | undefined
+  const aspect = image?.width && image.height ? image.width / image.height : 1
+  if (aspect > 1) {
+    texture.repeat.set(1 / aspect, 1)
+    texture.offset.set((1 - 1 / aspect) / 2, 0)
+  } else {
+    texture.repeat.set(1, aspect)
+    texture.offset.set(0, (1 - aspect) / 2)
+  }
+}
+
 interface ImageTilesProps {
   tiles: Array<{ facet: Facet; item: Item | null }>
   urls: string[]
@@ -108,7 +121,10 @@ interface ImageTilesProps {
 
 function ImageTiles({ tiles, urls, activeId, events }: ImageTilesProps) {
   const textures = useTexture(urls, (loaded) => {
-    for (const texture of loaded as Texture[]) texture.colorSpace = SRGBColorSpace
+    for (const texture of loaded as Texture[]) {
+      texture.colorSpace = SRGBColorSpace
+      coverCrop(texture)
+    }
   })
 
   return tiles.map(({ facet, item }, index) => (
