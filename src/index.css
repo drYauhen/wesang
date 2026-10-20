@@ -87,13 +87,14 @@ body {
   }
 
   & a {
-    color: var(--ws-text-primary);
-  }
-
-  & span {
-    font-size: var(--ws-font-size-sm);
     color: var(--ws-text-muted);
+    font-size: var(--ws-font-size-sm);
   }
+}
+
+.item-list-links {
+  display: inline-flex;
+  gap: var(--ws-space-2);
 }
 
 .item-summary {

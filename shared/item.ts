@@ -7,13 +7,24 @@ export function isItemKind(value: string): value is ItemKind {
   return (ITEM_KINDS as readonly string[]).includes(value)
 }
 
+export interface ItemLink {
+  /** Platform id, e.g. 'youtube'. */
+  platform: string
+  /** Display name, e.g. 'YouTube'. */
+  label: string
+  url: string
+}
+
 export interface Item {
   id: string
   kind: ItemKind
   title: string
   description: string | null
-  platform: string
-  url: string
+  /**
+   * Already in priority order: per-item override first, then the global
+   * platform priority. `links[0]` is the default link. May be empty.
+   */
+  links: ItemLink[]
   /** Relative URL, served by the Worker. */
   thumbnailUrl: string | null
   /** ISO 8601 */

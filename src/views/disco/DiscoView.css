@@ -74,6 +74,7 @@
   }
 
   & a {
+    margin-inline-end: var(--ws-space-2);
     color: var(--ws-text-primary);
   }
 }

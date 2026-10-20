@@ -1,4 +1,3 @@
-import { platformLabel } from '../../data/platforms'
 import type { ViewProps } from '../types'
 
 export default function ListView({ items }: ViewProps) {
@@ -6,11 +5,13 @@ export default function ListView({ items }: ViewProps) {
     <ul className="item-list">
       {items.map((item) => (
         <li key={item.id}>
-          <a href={item.url} target="_blank" rel="noreferrer">
-            {item.title}
-          </a>
-          <span>
-            {item.kind} · {platformLabel(item.platform)}
+          <span className="item-list-title">{item.title}</span>
+          <span className="item-list-links">
+            {item.links.map((link) => (
+              <a key={link.platform} href={link.url} target="_blank" rel="noreferrer">
+                {link.label}
+              </a>
+            ))}
           </span>
         </li>
       ))}

@@ -49,7 +49,8 @@ function prefersReducedMotion() {
 }
 
 function openItem(item: Item) {
-  window.open(item.url, '_blank', 'noopener,noreferrer')
+  const [link] = item.links
+  if (link) window.open(link.url, '_blank', 'noopener,noreferrer')
 }
 
 export default function DiscoView({ items }: ViewProps) {
@@ -152,9 +153,12 @@ export default function DiscoView({ items }: ViewProps) {
         <ul>
           {clips.map((item) => (
             <li key={item.id}>
-              <a href={item.url} target="_blank" rel="noreferrer">
-                {item.title}
-              </a>
+              {item.title}:{' '}
+              {item.links.map((link) => (
+                <a key={link.platform} href={link.url} target="_blank" rel="noreferrer">
+                  {link.label}
+                </a>
+              ))}
             </li>
           ))}
         </ul>

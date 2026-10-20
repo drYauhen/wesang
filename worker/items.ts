@@ -3,6 +3,7 @@ import {
   isItemKind,
   type ErrorResponse,
   type Item,
+  type ItemLink,
   type ItemListResponse,
   type ItemResponse,
 } from '../shared/item.ts'
@@ -12,30 +13,50 @@ interface ItemRow {
   kind: Item['kind']
   title: string
   description: string | null
-  platform: string
-  url: string
   thumbnail_key: string | null
   published_at: string | null
   tags: string
   sort_order: number
 }
 
-const COLUMNS =
-  'id, kind, title, description, platform, url, thumbnail_key, published_at, tags, sort_order'
+interface LinkRow {
+  item_id: string
+  platform: string
+  label: string
+  url: string
+}
 
-function toItem(row: ItemRow): Item {
+const ITEM_COLUMNS = 'id, kind, title, description, thumbnail_key, published_at, tags, sort_order'
+
+// Per-item override (item_links.sort_order) first, then global platform priority.
+const linksSql = (where: string) => `
+  SELECT l.item_id, l.platform, p.label, l.url
+  FROM item_links l JOIN platforms p ON p.id = l.platform
+  WHERE ${where}
+  ORDER BY l.item_id, l.sort_order IS NULL, l.sort_order, p.sort_order, p.id`
+
+function toItem(row: ItemRow, links: ItemLink[]): Item {
   return {
     id: row.id,
     kind: row.kind,
     title: row.title,
     description: row.description,
-    platform: row.platform,
-    url: row.url,
+    links,
     thumbnailUrl: row.thumbnail_key ? `/media/${encodeURIComponent(row.thumbnail_key)}` : null,
     publishedAt: row.published_at,
     tags: JSON.parse(row.tags) as string[],
     sortOrder: row.sort_order,
   }
+}
+
+function groupLinks(rows: LinkRow[]): Map<string, ItemLink[]> {
+  const byItem = new Map<string, ItemLink[]>()
+  for (const { item_id, platform, label, url } of rows) {
+    const links = byItem.get(item_id) ?? []
+    links.push({ platform, label, url })
+    byItem.set(item_id, links)
+  }
+  return byItem
 }
 
 export const items = new Hono<{ Bindings: Env }>()
@@ -46,21 +67,34 @@ items.get('/', async (c) => {
     return c.json<ErrorResponse>({ error: `Unknown kind: ${kind}` }, 400)
   }
 
-  const statement = kind
-    ? c.env.DB.prepare(
-        `SELECT ${COLUMNS} FROM items WHERE kind = ? ORDER BY sort_order, created_at`,
-      ).bind(kind)
-    : c.env.DB.prepare(`SELECT ${COLUMNS} FROM items ORDER BY kind, sort_order, created_at`)
+  const db = c.env.DB
+  const [itemRows, linkRows] = await db.batch<ItemRow | LinkRow>(
+    kind
+      ? [
+          db.prepare(`SELECT ${ITEM_COLUMNS} FROM items WHERE kind = ? ORDER BY sort_order, created_at`).bind(kind),
+          db.prepare(linksSql('l.item_id IN (SELECT id FROM items WHERE kind = ?)')).bind(kind),
+        ]
+      : [
+          db.prepare(`SELECT ${ITEM_COLUMNS} FROM items ORDER BY kind, sort_order, created_at`),
+          db.prepare(linksSql('1 = 1')),
+        ],
+  )
 
-  const { results } = await statement.all<ItemRow>()
-  return c.json<ItemListResponse>({ items: results.map(toItem) })
+  const links = groupLinks(linkRows.results as LinkRow[])
+  const result = (itemRows.results as ItemRow[]).map((row) => toItem(row, links.get(row.id) ?? []))
+  return c.json<ItemListResponse>({ items: result })
 })
 
 items.get('/:id', async (c) => {
-  const row = await c.env.DB.prepare(`SELECT ${COLUMNS} FROM items WHERE id = ?`)
-    .bind(c.req.param('id'))
-    .first<ItemRow>()
+  const id = c.req.param('id')
+  const db = c.env.DB
+  const [itemRows, linkRows] = await db.batch<ItemRow | LinkRow>([
+    db.prepare(`SELECT ${ITEM_COLUMNS} FROM items WHERE id = ?`).bind(id),
+    db.prepare(linksSql('l.item_id = ?')).bind(id),
+  ])
 
+  const row = (itemRows.results as ItemRow[])[0]
   if (!row) return c.json<ErrorResponse>({ error: 'Item not found' }, 404)
-  return c.json<ItemResponse>({ item: toItem(row) })
+  const links = groupLinks(linkRows.results as LinkRow[]).get(id) ?? []
+  return c.json<ItemResponse>({ item: toItem(row, links) })
 })
