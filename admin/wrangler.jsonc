@@ -21,8 +21,8 @@
 	"vars": {
 		// Cloudflare Access: https://<team>.cloudflareaccess.com and the application AUD tag.
 		// Empty = every API request is rejected (fail closed).
-		"ACCESS_TEAM_DOMAIN": "",
-		"ACCESS_AUD": "",
+		"ACCESS_TEAM_DOMAIN": "https://late-darkness-8fb3.cloudflareaccess.com",
+		"ACCESS_AUD": "43d1f55e0b22d127ea81241d1e72e850cbe037b9ea495510a2796bd640818243",
 		// Comma-separated; checked in addition to the Access policy.
 		"ADMIN_EMAILS": "4eugene@gmail.com"
 	},
