@@ -5,15 +5,18 @@ interface ItemLinksButtonProps {
   item: Item
   /** Called after any link was opened. */
   onLinkOpen?: () => void
+  /** Main action shows just the platform ("YouTube ↗") for narrow places. */
+  compact?: boolean
 }
 
 /** "Open on <default platform>" plus a menu of the item's other platforms. */
-export function ItemLinksButton({ item, onLinkOpen }: ItemLinksButtonProps) {
+export function ItemLinksButton({ item, onLinkOpen, compact = false }: ItemLinksButtonProps) {
   const [main, ...others] = item.links
   if (!main) return <p className="item-details-meta">No links yet.</p>
 
   return (
     <SplitButton
+      className="item-links"
       href={main.url}
       target="_blank"
       rel="noreferrer"
@@ -31,7 +34,9 @@ export function ItemLinksButton({ item, onLinkOpen }: ItemLinksButtonProps) {
       }
     >
       <BrandIcon brand={main.platform} />
-      Open on {main.label} ↗
+      <span className="item-links-label">
+        {compact ? main.label : `Open on ${main.label}`} ↗
+      </span>
     </SplitButton>
   )
 }

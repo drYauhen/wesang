@@ -5,6 +5,7 @@ import type { ViewDefinition } from './types'
 // taking ViewProps, then register it here. Views are code-split.
 export const VIEWS = [
   { id: 'disco', label: 'Disco ball', component: lazy(() => import('./disco/DiscoView')) },
+  { id: 'wall', label: 'Wall', component: lazy(() => import('./wall/WallView')) },
   { id: 'list', label: 'List', component: lazy(() => import('./list/ListView')) },
 ] as const satisfies readonly ViewDefinition[]
 

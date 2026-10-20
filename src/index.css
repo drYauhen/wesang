@@ -11,13 +11,19 @@ body {
   margin: 0;
 }
 
-.app {
+/* Content fills the screen; the footer follows it (at the bottom on short pages). */
+#root {
   min-height: 100svh;
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+
+.app {
   display: grid;
   grid-template-rows: auto 1fr;
   grid-template-columns: minmax(0, 1fr);
   box-sizing: border-box;
-  padding: var(--ws-space-6) var(--ws-space-4) var(--ws-space-16);
+  padding: var(--ws-space-6) var(--ws-space-4) var(--ws-space-4);
 }
 
 .app-header {
@@ -56,18 +62,14 @@ body {
 }
 
 .build-info {
-  position: fixed;
-  inset-inline: 0;
-  bottom: var(--ws-space-3);
+  padding: var(--ws-space-3) var(--ws-space-4);
   text-align: center;
   font-family: var(--ws-font-family-mono);
   font-size: var(--ws-font-size-sm);
   color: var(--ws-text-muted);
-  pointer-events: none;
 
   & a {
     color: inherit;
-    pointer-events: auto;
   }
 }
 
@@ -180,4 +182,19 @@ body {
 
 .item-details-meta {
   font-size: var(--ws-font-size-sm);
+}
+
+/* Link choice never grows wider than its container; long labels get an ellipsis. */
+.item-links {
+  max-width: 100%;
+
+  & > .ws-button:first-child {
+    min-width: 0;
+  }
+}
+
+.item-links-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
