@@ -1,4 +1,4 @@
-import type { LinkPreview } from '@wesang/shared'
+import { youtubeVideoId, type LinkPreview } from '@wesang/shared'
 
 // Link previews via oEmbed (no API keys needed).
 
@@ -28,12 +28,6 @@ const PROVIDERS: Array<{ hosts: RegExp; provider: Provider }> = [
   },
 ]
 
-export function youtubeVideoId(url: URL): string | null {
-  if (url.hostname === 'youtu.be') return url.pathname.slice(1).split('/')[0] || null
-  const shorts = url.pathname.match(/^\/(shorts|embed|live)\/([\w-]{6,})/)
-  if (shorts) return shorts[2]
-  return url.searchParams.get('v')
-}
 
 /** Highest-resolution YouTube still that exists (maxres is missing for some videos). */
 async function bestYoutubeThumbnail(id: string, fallback: string | null): Promise<string | null> {

@@ -1,9 +1,8 @@
 import { Hono, type Context } from 'hono'
-import { PREVIEW_VIDEO_MAX_BYTES, type AdminItemResponse, type ErrorResponse } from '@wesang/shared'
+import { PREVIEW_VIDEO_MAX_BYTES, youtubeVideoId, type AdminItemResponse, type ErrorResponse } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
 import { detectImage, detectVideo } from './images.ts'
 import { loadItem } from './items.ts'
-import { youtubeVideoId } from './preview.ts'
 
 // Hover preview: still frames (default) or an own short video (overrides the frames).
 
@@ -36,37 +35,42 @@ async function fetchYoutubeFrame(videoId: string, n: 1 | 2 | 3): Promise<Uint8Ar
 
 export const hover = new Hono<AdminEnv>()
 
-/** Body: { url } — a YouTube link. Replaces the item's frames. */
-hover.post('/:id/frames/import', async (c) => {
-  const id = c.req.param('id')
-  const { url } = ((await c.req.json().catch(() => null)) ?? {}) as { url?: unknown }
-  let videoId: string | null = null
-  try {
-    videoId = typeof url === 'string' ? youtubeVideoId(new URL(url)) : null
-  } catch {
-    videoId = null
-  }
-  if (!videoId) return fail(c, 422, 'Frames can be taken from YouTube links only.')
+function videoIdOf(url: unknown): string | null {
+  return typeof url === 'string' ? youtubeVideoId(url) : null
+}
 
-  const db = c.env.DB
-  const row = await current(db, id)
-  if (!row) return fail(c, 404, 'Item not found')
-
+/**
+ * Copies a YouTube video's three stills to R2 as the item's frames, replacing
+ * old ones. Returns the number of frames stored (0 = YouTube had none).
+ */
+async function importYoutubeFrames(env: Env, id: string, videoId: string, oldKeys: string[]): Promise<number> {
   const frames = (await Promise.all(([1, 2, 3] as const).map((n) => fetchYoutubeFrame(videoId, n)))).filter(
     (bytes): bytes is Uint8Array => bytes !== null,
   )
-  if (frames.length === 0) return fail(c, 502, 'YouTube has no frames for this video.')
+  if (frames.length === 0) return 0
 
   const batch = crypto.randomUUID()
   const keys = frames.map((_, index) => `items/${id}/frames/${batch}-${index + 1}.jpg`)
-  await Promise.all(keys.map((key, index) => c.env.MEDIA.put(key, frames[index], { httpMetadata: { contentType: 'image/jpeg' } })))
-  await db.prepare(`UPDATE items SET frame_keys = ?, updated_at = ${NOW} WHERE id = ?`).bind(JSON.stringify(keys), id).run()
+  await Promise.all(keys.map((key, index) => env.MEDIA.put(key, frames[index], { httpMetadata: { contentType: 'image/jpeg' } })))
+  await env.DB.prepare(`UPDATE items SET frame_keys = ?, updated_at = ${NOW} WHERE id = ?`).bind(JSON.stringify(keys), id).run()
+  if (oldKeys.length > 0) await env.MEDIA.delete(oldKeys)
+  return keys.length
+}
 
-  const old = JSON.parse(row.frame_keys) as string[]
-  if (old.length > 0) await c.env.MEDIA.delete(old)
+/** Body: { url } — a YouTube link. Replaces the item's frames. */
+hover.post('/:id/frames/import', async (c) => {
+  const id = c.req.param('id')
+  const videoId = videoIdOf(((await c.req.json().catch(() => null)) ?? {}).url)
+  if (!videoId) return fail(c, 422, 'Frames can be taken from YouTube links only.')
 
-  console.log(JSON.stringify({ message: 'Frames imported', id, videoId, frames: keys.length, by: c.get('email') }))
-  return c.json<AdminItemResponse>({ item: (await loadItem(db, id))! })
+  const row = await current(c.env.DB, id)
+  if (!row) return fail(c, 404, 'Item not found')
+
+  const count = await importYoutubeFrames(c.env, id, videoId, JSON.parse(row.frame_keys) as string[])
+  if (count === 0) return fail(c, 502, 'YouTube has no frames for this video.')
+
+  console.log(JSON.stringify({ message: 'Frames imported', id, videoId, frames: count, by: c.get('email') }))
+  return c.json<AdminItemResponse>({ item: (await loadItem(c.env.DB, id))! })
 })
 
 hover.delete('/:id/frames', async (c) => {
@@ -114,4 +118,31 @@ hover.delete('/:id/preview-video', async (c) => {
   await db.prepare(`UPDATE items SET preview_video_key = NULL, updated_at = ${NOW} WHERE id = ?`).bind(id).run()
   if (row.preview_video_key) await c.env.MEDIA.delete(row.preview_video_key)
   return c.json<AdminItemResponse>({ item: (await loadItem(db, id))! })
+})
+
+/**
+ * Fills frames for every item with a YouTube link and no frames yet
+ * (e.g. items created before frames existed). Body: none.
+ */
+export const frames = new Hono<AdminEnv>()
+
+frames.post('/backfill', async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT i.id, l.url FROM items i JOIN item_links l ON l.item_id = i.id
+     WHERE i.frame_keys = '[]' AND l.platform IN ('youtube', 'youtube-shorts', 'youtube-music')
+     GROUP BY i.id`,
+  ).all<{ id: string; url: string }>()
+
+  // Only links to a video count (a channel link has no stills).
+  const candidates = results.flatMap(({ id, url }) => {
+    const videoId = videoIdOf(url)
+    return videoId ? [{ id, videoId }] : []
+  })
+  let filled = 0
+  for (const { id, videoId } of candidates) {
+    if ((await importYoutubeFrames(c.env, id, videoId, [])) > 0) filled++
+  }
+
+  console.log(JSON.stringify({ message: 'Frames backfilled', candidates: candidates.length, filled, by: c.get('email') }))
+  return c.json({ candidates: candidates.length, filled })
 })

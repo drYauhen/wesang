@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import type { ErrorResponse } from '@wesang/shared'
 import { requireAdmin, type AccessVariables } from './access.ts'
 import { covers, previews } from './covers.ts'
-import { hover } from './hover.ts'
+import { frames, hover } from './hover.ts'
 import { items } from './items.ts'
 import { serveMedia } from './media.ts'
 import { platforms } from './platforms.ts'
@@ -17,6 +17,7 @@ app.get('/api/me', (c) => c.json({ email: c.get('email') }))
 app.route('/api/items', items)
 app.route('/api/items', covers)
 app.route('/api/items', hover)
+app.route('/api/frames', frames)
 app.route('/api/link-preview', previews)
 app.route('/api/platforms', platforms)
 

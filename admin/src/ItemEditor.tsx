@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { BrandIcon, Button, Form, Select, TextField } from '@wesang/ui'
-import { validateItemInput, type FieldErrors, type ItemInput, type ItemKind, type LinkInput } from '@wesang/shared'
-import { api, ApiError, FRAME_PLATFORMS, PREVIEWABLE_PLATFORMS, type AdminItem, type Platform } from './api'
+import { validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, type ItemKind, type LinkInput } from '@wesang/shared'
+import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type Platform } from './api'
 import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
 
@@ -54,7 +54,7 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
     [platforms],
   )
   const previewableLink = draft.links.find((link) => PREVIEWABLE_PLATFORMS.includes(link.platform) && link.url)
-  const youtubeLink = draft.links.find((link) => FRAME_PLATFORMS.includes(link.platform) && link.url)
+  const youtubeLink = draft.links.find((link) => youtubeVideoId(link.url))
 
   // Editing a field clears its error; the rest stay until the next submit.
   const clearErrors = (...fields: string[]) =>
@@ -104,11 +104,12 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
     setFormError(null)
     try {
       let saved = item ? await api.updateItem(item.id, result.value) : await api.createItem(result.value)
-      // A new item gets its cover and hover frames right away; failures here are not fatal.
+      // A new item gets its cover right away, and any item with a YouTube link but no frames
+      // gets its hover frames; failures here are not fatal.
       if (!item && previewImageUrl) {
         saved = await api.importCover(saved.id, previewImageUrl).catch(() => saved)
       }
-      if (!item && youtubeLink) {
+      if (youtubeLink && saved.frameKeys.length === 0) {
         saved = await api.importFrames(saved.id, youtubeLink.url).catch(() => saved)
       }
       onSaved(saved)

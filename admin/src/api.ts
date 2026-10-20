@@ -63,6 +63,7 @@ export const api = {
     ).item,
   deletePreviewVideo: async (id: string) =>
     (await request<AdminItemResponse>(`/items/${id}/preview-video`, { method: 'DELETE' })).item,
+  backfillFrames: () => request<{ candidates: number; filled: number }>('/frames/backfill', { method: 'POST' }),
   linkPreview: async (url: string) =>
     (await request<LinkPreviewResponse>('/link-preview', { method: 'POST', body: json({ url }) })).preview,
 
@@ -74,9 +75,6 @@ export const api = {
 export function mediaUrl(key: string): string {
   return `/media/${key.split('/').map(encodeURIComponent).join('/')}`
 }
-
-/** Platforms whose links give hover frames. */
-export const FRAME_PLATFORMS = ['youtube', 'youtube-shorts', 'youtube-music']
 
 /** Platforms whose links can describe themselves (oEmbed). */
 export const PREVIEWABLE_PLATFORMS = ['youtube', 'youtube-shorts', 'youtube-music', 'tiktok', 'vimeo']

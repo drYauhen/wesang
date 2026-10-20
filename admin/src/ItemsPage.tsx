@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { BrandIcon, Button, DialogTrigger, Popover, SortableList, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import type { ItemKind } from '@wesang/shared'
+import { youtubeVideoId } from '@wesang/shared'
 import { api, mediaUrl, type AdminItem, type Platform } from './api'
 import { ItemEditor } from './ItemEditor'
 
@@ -17,7 +18,23 @@ export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
   const [kind, setKind] = useState<ItemKind>('clip')
   const [editing, setEditing] = useState<Editing>(null)
   const [error, setError] = useState<string | null>(null)
+  const [status, setStatus] = useState<string | null>(null)
   const visible = items.filter((item) => item.kind === kind)
+  const missingFrames = items.filter(
+    (item) => item.frameKeys.length === 0 && item.links.some((link) => youtubeVideoId(link.url)),
+  ).length
+
+  async function backfillFrames() {
+    setStatus('Fetching frames from YouTube…')
+    try {
+      const { filled, candidates } = await api.backfillFrames()
+      onItemsChange(await api.items())
+      setStatus(`Frames added to ${filled} of ${candidates} item${candidates === 1 ? '' : 's'}.`)
+    } catch (cause) {
+      setStatus(null)
+      setError(cause instanceof Error ? cause.message : 'Could not fetch frames.')
+    }
+  }
 
   const upsert = (saved: AdminItem) => {
     const exists = items.some((item) => item.id === saved.id)
@@ -80,8 +97,21 @@ export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
           <ToggleButton id="clip">Clips</ToggleButton>
           <ToggleButton id="profile">Profiles</ToggleButton>
         </ToggleButtonGroup>
-        <Button onPress={() => setEditing({ item: null, session: Date.now() })}>New {kind}</Button>
+        <div className="editor-actions">
+          {missingFrames > 0 && (
+            <Button variant="secondary" isDisabled={status?.endsWith('…')} onPress={backfillFrames}>
+              Fetch missing frames ({missingFrames})
+            </Button>
+          )}
+          <Button onPress={() => setEditing({ item: null, session: Date.now() })}>New {kind}</Button>
+        </div>
       </div>
+
+      {status && (
+        <p className="editor-hint" role="status">
+          {status}
+        </p>
+      )}
 
       {error && <p className="editor-error" role="alert">{error}</p>}
 
