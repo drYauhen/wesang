@@ -1,0 +1,16 @@
+.ws-dropzone {
+  border: 1px dashed var(--ws-border-strong);
+  border-radius: var(--ws-radius-md);
+  outline: none;
+  transition: border-color var(--ws-duration-fast), background-color var(--ws-duration-fast);
+
+  &[data-drop-target] {
+    border-color: var(--ws-accent-secondary);
+    background: var(--ws-bg-surface);
+  }
+
+  &[data-focus-visible] {
+    outline: 2px solid var(--ws-focus-ring);
+    outline-offset: 2px;
+  }
+}
