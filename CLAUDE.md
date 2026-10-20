@@ -45,7 +45,8 @@ Only Eugene uses it. Must allow:
 - **Cloudflare Access** — protects `/admin` and `/api/admin/*`. No custom auth code.
 - **3D:** Three.js via React Three Fiber + drei (`OrbitControls`, raycasting), postprocessing for bloom
 - **Linter:** Oxlint
-- Deploy: `wrangler deploy`. Repo: `github.com/drYauhen/wesang`
+- Deploy: Workers Builds — push to `main` builds (`npm run build`) and deploys (`npx wrangler deploy`); other branches get Preview URLs. Local `npm run deploy` still works. Repo: `github.com/drYauhen/wesang`
+- Footer shows build info (commit SHA, branch, build time) baked in at build time — use it to check that a deploy reached the browser
 
 ## Design system — architecture rule
 
