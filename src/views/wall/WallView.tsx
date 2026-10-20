@@ -49,6 +49,8 @@ export default function WallView({ items }: ViewProps) {
             isActive={activeId === item.id}
             onActivate={() => setActiveId((current) => (current === item.id ? null : item.id))}
             onMeasure={(ratio) => setMeasured((current) => ({ ...current, [item.id]: ratio }))}
+            frameIntervalMs={900}
+            frameFadeMs={300}
           />
         )}
       </Masonry>

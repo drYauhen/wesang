@@ -40,7 +40,8 @@
 
 img.wall-card-preview {
   opacity: 0;
-  transition: opacity var(--ws-duration-base) ease-in-out;
+  /* --wall-frame-fade comes from the frame speed setting. */
+  transition: opacity var(--wall-frame-fade, var(--ws-duration-base)) ease-in-out;
 
   &[data-visible] {
     opacity: 1;
