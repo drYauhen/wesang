@@ -1,0 +1,34 @@
+.ws-tooltip {
+  max-width: 280px;
+  padding: var(--ws-space-2) var(--ws-space-3);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-bg-raised);
+  box-shadow: var(--ws-shadow-overlay);
+  color: var(--ws-text-primary);
+  font-family: var(--ws-font-family-sans);
+  font-size: var(--ws-font-size-sm);
+  pointer-events: none;
+
+  &[data-entering] {
+    animation: ws-tooltip-in var(--ws-duration-base) ease-out;
+  }
+
+  &[data-exiting] {
+    animation: ws-tooltip-in var(--ws-duration-fast) ease-in reverse;
+  }
+}
+
+@keyframes ws-tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-tooltip[data-entering],
+  .ws-tooltip[data-exiting] {
+    animation: none;
+  }
+}

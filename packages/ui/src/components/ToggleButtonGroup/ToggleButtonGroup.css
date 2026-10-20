@@ -1,0 +1,17 @@
+.ws-toggle-group {
+  display: inline-flex;
+  gap: var(--ws-space-1);
+  padding: var(--ws-space-1);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-bg-surface);
+
+  & .ws-toggle-button {
+    border-color: transparent;
+
+    &[data-selected] {
+      background: var(--ws-bg-raised);
+      border-color: var(--ws-border-strong);
+    }
+  }
+}

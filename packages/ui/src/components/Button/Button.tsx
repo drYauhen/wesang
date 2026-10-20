@@ -1,4 +1,5 @@
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components'
+import { cx } from '../../utils/cx'
 import './Button.css'
 
 export interface ButtonProps extends Omit<AriaButtonProps, 'className'> {
@@ -7,11 +8,5 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className'> {
 }
 
 export function Button({ variant = 'primary', className, ...props }: ButtonProps) {
-  return (
-    <AriaButton
-      {...props}
-      className={['ws-button', className].filter(Boolean).join(' ')}
-      data-variant={variant}
-    />
-  )
+  return <AriaButton {...props} className={cx('ws-button', className)} data-variant={variant} />
 }
