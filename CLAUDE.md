@@ -8,7 +8,7 @@ One place for all links: YouTube, TikTok, Suno and other profiles, plus individu
 This is a for-fun project to play with technology. Low traffic expected. No deadlines.
 The page should be expressive and playful, not a plain link list.
 
-URL plan: `we.sang.workers.dev` (worker name `we`, account subdomain `sang`). Custom domain maybe later.
+URL: `hi.wesang.workers.dev` (Worker name `hi`, account workers.dev subdomain `wesang` — "hi, we sang"). `sang` is taken by another account. Custom domain maybe later.
 
 ## Main idea: interactive views
 
@@ -94,9 +94,15 @@ Change freely while building — this is a starting point.
 ## Roadmap (rough)
 
 1. Workspace setup + `packages/ui` skeleton + tokens pipeline
-2. First deploy to `we.sang.workers.dev`
+2. First deploy to `hi.wesang.workers.dev`
 3. D1 schema + public read API
 4. Disco ball view with static test data
 5. Admin + R2 uploads + Cloudflare Access
 6. Connect disco ball to real data
 7. More views, polish
+
+## Open questions
+
+Decisions postponed on purpose. Revisit before the step they block.
+
+- **Preview URLs** (`previews_enabled: true` on Worker `hi`). Public: anyone with the URL can open any uploaded version. Kept on for easy checking. Decide before step 5 (Admin + Access): protect them with Cloudflare Access or turn them off.
