@@ -251,3 +251,12 @@ body {
   border-radius: var(--ws-radius-sm);
   background: var(--ws-bg-surface);
 }
+
+.settings-heading {
+  margin: 0;
+  font-size: var(--ws-font-size-lg);
+}
+
+.settings-field {
+  max-width: 420px;
+}

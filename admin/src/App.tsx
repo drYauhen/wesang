@@ -3,13 +3,14 @@ import { Button, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import { api, type AdminItem, type Platform } from './api'
 import { ItemsPage } from './ItemsPage'
 import { PlatformsPage } from './PlatformsPage'
+import { SettingsPage } from './SettingsPage'
 
 type State =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; email: string; items: AdminItem[]; platforms: Platform[] }
 
-type Page = 'items' | 'platforms'
+type Page = 'items' | 'platforms' | 'settings'
 
 function App() {
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -37,6 +38,7 @@ function App() {
             >
               <ToggleButton id="items">Items</ToggleButton>
               <ToggleButton id="platforms">Platforms</ToggleButton>
+              <ToggleButton id="settings">Settings</ToggleButton>
             </ToggleButtonGroup>
             <span className="admin-user">
               {state.email}
@@ -74,6 +76,7 @@ function App() {
           onItemsChange={(items) => setState({ ...state, items })}
         />
       )}
+      {state.status === 'ready' && page === 'settings' && <SettingsPage />}
       {state.status === 'ready' && page === 'platforms' && (
         <PlatformsPage
           platforms={state.platforms}

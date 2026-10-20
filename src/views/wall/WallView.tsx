@@ -1,6 +1,7 @@
 import { Masonry } from '@wesang/ui'
-import type { Item } from '@wesang/shared'
+import { frameSpeed, type Item } from '@wesang/shared'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSettings } from '../../data/useSettings'
 import type { ViewProps } from '../types'
 import { WallCard } from './WallCard'
 import './WallView.css'
@@ -13,6 +14,7 @@ export default function WallView({ items }: ViewProps) {
   // Ratios measured in the browser for covers the API has no size for (older uploads).
   const [measured, setMeasured] = useState<Record<string, number>>({})
   const [activeId, setActiveId] = useState<string | null>(null)
+  const speed = frameSpeed(useSettings().wallFrameSpeed)
 
   const getAspectRatio = useCallback(
     (item: Item) =>
@@ -49,8 +51,8 @@ export default function WallView({ items }: ViewProps) {
             isActive={activeId === item.id}
             onActivate={() => setActiveId((current) => (current === item.id ? null : item.id))}
             onMeasure={(ratio) => setMeasured((current) => ({ ...current, [item.id]: ratio }))}
-            frameIntervalMs={900}
-            frameFadeMs={300}
+            frameIntervalMs={speed.intervalMs}
+            frameFadeMs={speed.fadeMs}
           />
         )}
       </Masonry>

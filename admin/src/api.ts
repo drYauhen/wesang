@@ -9,6 +9,8 @@ import type {
   LinkPreviewResponse,
   Platform,
   PlatformListResponse,
+  SettingsResponse,
+  SiteSettings,
 } from '@wesang/shared'
 
 export class ApiError extends Error {
@@ -66,6 +68,10 @@ export const api = {
   backfillFrames: () => request<{ candidates: number; filled: number }>('/frames/backfill', { method: 'POST' }),
   linkPreview: async (url: string) =>
     (await request<LinkPreviewResponse>('/link-preview', { method: 'POST', body: json({ url }) })).preview,
+
+  settings: async () => (await request<SettingsResponse>('/settings')).settings,
+  updateSettings: async (settings: SiteSettings) =>
+    (await request<SettingsResponse>('/settings', { method: 'PUT', body: json(settings) })).settings,
 
   platforms: async () => (await request<PlatformListResponse>('/platforms')).platforms,
   reorderPlatforms: (ids: string[]) => request<void>('/platforms/order', { method: 'PUT', body: json({ ids }) }),
