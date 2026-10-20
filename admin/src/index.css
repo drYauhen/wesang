@@ -201,3 +201,53 @@ body {
   flex-wrap: wrap;
   gap: var(--ws-space-2);
 }
+
+.hover-field {
+  display: grid;
+  gap: var(--ws-space-4);
+  margin: 0;
+  padding: var(--ws-space-4);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
+
+  & legend {
+    padding-inline: var(--ws-space-1);
+    font-weight: var(--ws-font-weight-medium);
+  }
+}
+
+.hover-part {
+  display: grid;
+  gap: var(--ws-space-2);
+
+  & h3 {
+    margin: 0;
+    font-size: var(--ws-font-size-md);
+    font-weight: var(--ws-font-weight-medium);
+  }
+
+  &[data-overridden] .hover-frames {
+    opacity: 0.4;
+  }
+}
+
+.hover-frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+
+  & img {
+    width: 120px;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: var(--ws-radius-sm);
+  }
+}
+
+.hover-video {
+  width: 150px;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-bg-surface);
+}

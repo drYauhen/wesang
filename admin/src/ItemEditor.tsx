@@ -1,8 +1,9 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { BrandIcon, Button, Form, Select, TextField } from '@wesang/ui'
 import { validateItemInput, type FieldErrors, type ItemInput, type ItemKind, type LinkInput } from '@wesang/shared'
-import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type Platform } from './api'
+import { api, ApiError, FRAME_PLATFORMS, PREVIEWABLE_PLATFORMS, type AdminItem, type Platform } from './api'
 import { CoverField } from './CoverField'
+import { HoverPreviewField } from './HoverPreviewField'
 
 interface ItemEditorProps {
   /** Existing item, or null to create one. */
@@ -53,6 +54,7 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
     [platforms],
   )
   const previewableLink = draft.links.find((link) => PREVIEWABLE_PLATFORMS.includes(link.platform) && link.url)
+  const youtubeLink = draft.links.find((link) => FRAME_PLATFORMS.includes(link.platform) && link.url)
 
   // Editing a field clears its error; the rest stay until the next submit.
   const clearErrors = (...fields: string[]) =>
@@ -102,8 +104,12 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
     setFormError(null)
     try {
       let saved = item ? await api.updateItem(item.id, result.value) : await api.createItem(result.value)
+      // A new item gets its cover and hover frames right away; failures here are not fatal.
       if (!item && previewImageUrl) {
         saved = await api.importCover(saved.id, previewImageUrl).catch(() => saved)
+      }
+      if (!item && youtubeLink) {
+        saved = await api.importFrames(saved.id, youtubeLink.url).catch(() => saved)
       }
       onSaved(saved)
     } catch (error) {
@@ -216,7 +222,10 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
       </fieldset>
 
       {item ? (
-        <CoverField item={item} previewImageUrl={previewImageUrl} onChange={onItemChange} />
+        <>
+          <CoverField item={item} previewImageUrl={previewImageUrl} onChange={onItemChange} />
+          <HoverPreviewField item={item} youtubeUrl={youtubeLink?.url ?? null} onChange={onItemChange} />
+        </>
       ) : (
         <p className="editor-hint">Save the item to add a cover image.</p>
       )}

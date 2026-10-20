@@ -50,6 +50,19 @@ export const api = {
   importCover: async (id: string, url: string) =>
     (await request<AdminItemResponse>(`/items/${id}/cover/import`, { method: 'POST', body: json({ url }) })).item,
   deleteCover: async (id: string) => (await request<AdminItemResponse>(`/items/${id}/cover`, { method: 'DELETE' })).item,
+  importFrames: async (id: string, url: string) =>
+    (await request<AdminItemResponse>(`/items/${id}/frames/import`, { method: 'POST', body: json({ url }) })).item,
+  deleteFrames: async (id: string) => (await request<AdminItemResponse>(`/items/${id}/frames`, { method: 'DELETE' })).item,
+  uploadPreviewVideo: async (id: string, file: File) =>
+    (
+      await request<AdminItemResponse>(`/items/${id}/preview-video`, {
+        method: 'PUT',
+        body: file,
+        headers: { 'content-type': file.type },
+      })
+    ).item,
+  deletePreviewVideo: async (id: string) =>
+    (await request<AdminItemResponse>(`/items/${id}/preview-video`, { method: 'DELETE' })).item,
   linkPreview: async (url: string) =>
     (await request<LinkPreviewResponse>('/link-preview', { method: 'POST', body: json({ url }) })).preview,
 
@@ -61,6 +74,9 @@ export const api = {
 export function mediaUrl(key: string): string {
   return `/media/${key.split('/').map(encodeURIComponent).join('/')}`
 }
+
+/** Platforms whose links give hover frames. */
+export const FRAME_PLATFORMS = ['youtube', 'youtube-shorts', 'youtube-music']
 
 /** Platforms whose links can describe themselves (oEmbed). */
 export const PREVIEWABLE_PLATFORMS = ['youtube', 'youtube-shorts', 'youtube-music', 'tiktok', 'vimeo']
