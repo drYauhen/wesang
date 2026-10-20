@@ -37,6 +37,21 @@ export interface AdminItem extends ItemInput {
   updatedAt: string
 }
 
+/** What a public video link tells about itself (oEmbed). */
+export interface LinkPreview {
+  /** Our platform id, e.g. 'youtube' or 'youtube-shorts'. */
+  platform: string
+  title: string | null
+  /** Remote image URL, can be imported as the cover. */
+  thumbnailUrl: string | null
+}
+
+export interface LinkPreviewResponse {
+  preview: LinkPreview
+}
+
+export const COVER_MAX_BYTES = 5 * 1024 * 1024
+
 export interface Platform {
   id: string
   label: string

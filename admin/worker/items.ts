@@ -62,7 +62,7 @@ function toAdminItem(row: ItemRow, links: LinkRow[]): AdminItem {
   }
 }
 
-async function loadItem(db: D1Database, id: string): Promise<AdminItem | null> {
+export async function loadItem(db: D1Database, id: string): Promise<AdminItem | null> {
   const [items, links] = await db.batch<ItemRow | LinkRow>([
     db.prepare(`SELECT ${ITEM_COLUMNS} FROM items WHERE id = ?`).bind(id),
     db.prepare(linksSql('l.item_id = ?')).bind(id),
@@ -195,6 +195,10 @@ items.delete('/:id', async (c) => {
   const id = c.req.param('id')
   const { meta } = await c.env.DB.prepare('DELETE FROM items WHERE id = ?').bind(id).run()
   if (meta.changes === 0) return c.json<ErrorResponse>({ error: 'Item not found' }, 404)
+
+  // Remove the item's images (covers live under items/<id>/).
+  const { objects } = await c.env.MEDIA.list({ prefix: `items/${id}/` })
+  if (objects.length > 0) await c.env.MEDIA.delete(objects.map((object) => object.key))
 
   console.log(JSON.stringify({ message: 'Item deleted', id, by: c.get('email') }))
   return c.body(null, 204)
