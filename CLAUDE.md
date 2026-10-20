@@ -25,6 +25,8 @@ First view: **disco ball**.
 
 Second view: **wall** — Kling-style masonry (`src/views/wall/`): equal-width columns (min 220px, 2–6 columns, max width 1680px), cards keep the cover's natural proportions (`thumbnailWidth/Height` from the API; measured in the browser when unknown, 3:4 fallback). Title + platform logos over the cover; hover / focus / tap reveals a panel *below* the card (description + link choice) that overlaps the next card instead of pushing it.
 
+Hover preview (wall): the own preview video (`preview_video_key`, MP4/WebM ≤ 20 MB, muted loop) if uploaded, otherwise the item's frames cross-fading (`frame_keys`). Default frames come from YouTube: every video has three unsigned stills `i.ytimg.com/vi/<id>/{maxres,sd,hq}{1,2,3}.jpg` (~25/50/75 %), copied to R2. YouTube's own animated hover previews need signed URLs — not usable. Downloading videos from YouTube is against its terms, so own videos are exported by hand. Mobile behaviour of previews: to be discussed.
+
 Third view: **list** (plain, accessible). More views later (ideas only, nothing decided).
 
 Rule: **data is view-agnostic**. A view is just a component that receives the list of items.
@@ -118,7 +120,7 @@ Where things go:
 
 Link order rule: links with `item_links.sort_order` first (in that order), then the rest by `platforms.sort_order`. Platforms an item has no link for are skipped. The API returns `item.links` already ordered — `links[0]` is the default everywhere. The admin edits the global priority; per-item override exists in the schema, UI for it is optional/later.
 
-Schema: `migrations/0001`–`0004` (`0004`: `items.cover_width/cover_height`, read from the file header on upload). The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `@wesang/shared` (`packages/shared`) and is used by the Workers and the apps. Import it only as `@wesang/shared`.
+Schema: `migrations/0001`–`0005` (`0004`: `items.cover_width/cover_height`, read from the file header on upload; `0005`: `frame_keys`, `preview_video_key`). `/media` serves byte ranges (video). The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `@wesang/shared` (`packages/shared`) and is used by the Workers and the apps. Import it only as `@wesang/shared`.
 
 Database workflow:
 - D1 database `wesang`, binding `DB`. Schema changes = new file in `migrations/`.
@@ -166,6 +168,7 @@ Not urgent; technical reminders.
 - **Backups:** D1 Time Travel allows point-in-time restore (`wrangler d1 time-travel`); check retention on the current plan before relying on it. R2 has no versioning here.
 - **R2 orphans:** if the DB update fails right after an upload, the new object stays unreferenced (rare). A cleanup script could compare `items/` keys with `thumbnail_key`.
 - **Local dev quirks:** start the public dev server before the admin one (shared local state, SQLite lock on simultaneous start). A root `vite build` leaves `.wrangler/deploy/config.json`; a manual `wrangler deploy` in `packages/ui` then refuses to run — delete that generated file (CI is unaffected).
-- **Wall: video on hover** like Kling (needs video files in R2 or platform embeds) and **infinite loading / paging** once there are many clips (today all items load at once).
+- **Wall: infinite loading / paging** once there are many clips (today all items load at once).
+- **Hover previews on mobile** (no hover): play when the panel is open after a tap, autoplay in view, or not at all — decide.
 - **Cover size from EXIF:** JPEG orientation is ignored when reading the size; a rotated phone photo could get swapped width/height.
 - **Storybook as tests:** `@storybook/addon-vitest` can run every story as a browser test (incl. a11y checks) — a cheap way to get the first automated tests.
