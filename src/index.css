@@ -51,3 +51,27 @@ body {
     color: inherit;
   }
 }
+
+.item-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--ws-space-2);
+
+  & li {
+    display: flex;
+    gap: var(--ws-space-3);
+    align-items: baseline;
+    justify-content: center;
+  }
+
+  & a {
+    color: var(--ws-text-primary);
+  }
+
+  & span {
+    font-size: var(--ws-font-size-sm);
+    color: var(--ws-text-muted);
+  }
+}
