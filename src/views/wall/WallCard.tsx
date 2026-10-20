@@ -1,6 +1,8 @@
 import { BrandIcon } from '@wesang/ui'
 import type { Item } from '@wesang/shared'
+import { useState } from 'react'
 import { ItemLinksButton } from '../../components/ItemLinksButton'
+import { HoverPreview } from './HoverPreview'
 
 interface WallCardProps {
   item: Item
@@ -17,12 +19,22 @@ interface WallCardProps {
  */
 export function WallCard({ item, isActive, onActivate, onMeasure }: WallCardProps) {
   const knowsSize = Boolean(item.thumbnailWidth && item.thumbnailHeight)
+  const [isHovered, setHovered] = useState(false)
+  const [hasFocus, setFocus] = useState(false)
+  const isPreviewing = isHovered || hasFocus || isActive
+  const hasPreview = Boolean(item.previewVideoUrl) || item.previewFrames.length > 0
 
   return (
     <article
       className="wall-card"
       data-active={isActive ? '' : undefined}
       aria-label={item.title}
+      onPointerEnter={(event) => event.pointerType === 'mouse' && setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocus(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocus(false)
+      }}
       onPointerUp={(event) => {
         // Touch has no hover: the first tap reveals the panel.
         if (event.pointerType !== 'mouse' && !(event.target as Element).closest('.wall-card-panel')) onActivate()
@@ -45,6 +57,7 @@ export function WallCard({ item, isActive, onActivate, onMeasure }: WallCardProp
             {item.title}
           </span>
         )}
+        {isPreviewing && hasPreview && <HoverPreview frames={item.previewFrames} videoUrl={item.previewVideoUrl} />}
         <div className="wall-card-overlay">
           <span className="wall-card-title">{item.title}</span>
           <span className="wall-card-platforms">
