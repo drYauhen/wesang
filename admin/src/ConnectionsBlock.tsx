@@ -1,0 +1,80 @@
+import { useEffect, useState } from 'react'
+import { BrandIcon, Button, LinkButton } from '@wesang/ui'
+import { DISTRIBUTION_PLATFORMS, type Connection } from '@wesang/shared'
+import { api } from './api'
+
+const RESULT_TEXT: Record<string, string> = {
+  youtube: 'YouTube connected.',
+  'error:access_denied': 'Google sign-in was cancelled.',
+  'error:state': 'The sign-in expired or came from elsewhere. Try again.',
+  'error:no-refresh-token': 'Google gave no long-lived access. Remove the app at myaccount.google.com/permissions and connect again.',
+  'error:missing-client': 'GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET secrets are missing on the admin Worker.',
+  'error:token': 'Google refused the sign-in code. Check the OAuth client settings.',
+}
+
+/** Accounts the Distribute page can upload to. */
+export function ConnectionsBlock({ connectResult }: { connectResult: string | null }) {
+  const [connections, setConnections] = useState<Connection[] | null>(null)
+  const [message, setMessage] = useState<string | null>(
+    connectResult ? (RESULT_TEXT[connectResult] ?? `Could not connect (${connectResult}).`) : null,
+  )
+
+  useEffect(() => {
+    api
+      .connections()
+      .then(setConnections)
+      .catch((error: Error) => setMessage(error.message))
+  }, [])
+
+  async function disconnect(platform: string) {
+    try {
+      await api.disconnect(platform)
+      setConnections((current) => current?.filter((connection) => connection.platform !== platform) ?? null)
+      setMessage('Disconnected.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not disconnect.')
+    }
+  }
+
+  return (
+    <>
+      <h2 className="settings-heading">Connected accounts</h2>
+      <p className="editor-hint">Used by Distribute to create videos on the platforms.</p>
+      <ul className="connections">
+        {DISTRIBUTION_PLATFORMS.map((platform) => {
+          const connection = connections?.find((candidate) => candidate.platform === platform.id)
+          return (
+            <li key={platform.id} data-planned={platform.status === 'planned' ? '' : undefined}>
+              <BrandIcon brand={platform.id} />
+              <span className="row-title">{platform.label}</span>
+              <span className="editor-hint">
+                {platform.status === 'planned'
+                  ? 'Planned'
+                  : connection
+                    ? `Connected${connection.accountName ? ` as ${connection.accountName}` : ''}`
+                    : 'Not connected'}
+              </span>
+              {platform.status === 'available' &&
+                connections &&
+                (connection ? (
+                  <Button variant="secondary" onPress={() => disconnect(platform.id)}>
+                    Disconnect
+                  </Button>
+                ) : (
+                  // Full page navigation: the OAuth flow leaves the app and comes back.
+                  <LinkButton variant="secondary" href={`/api/oauth/google/start`}>
+                    Connect
+                  </LinkButton>
+                ))}
+            </li>
+          )
+        })}
+      </ul>
+      {message && (
+        <p className="editor-hint" role="status">
+          {message}
+        </p>
+      )}
+    </>
+  )
+}

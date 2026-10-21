@@ -14,7 +14,14 @@ type Page = 'items' | 'platforms' | 'settings'
 
 function App() {
   const [state, setState] = useState<State>({ status: 'loading' })
-  const [page, setPage] = useState<Page>('items')
+  // The OAuth callback comes back to /?page=settings&connect=<result>.
+  const [page, setPage] = useState<Page>(() =>
+    new URLSearchParams(window.location.search).get('page') === 'settings' ? 'settings' : 'items',
+  )
+  const [connectResult] = useState(() => new URLSearchParams(window.location.search).get('connect'))
+  useEffect(() => {
+    if (window.location.search) window.history.replaceState(null, '', window.location.pathname)
+  }, [])
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
@@ -76,7 +83,7 @@ function App() {
           onItemsChange={(items) => setState({ ...state, items })}
         />
       )}
-      {state.status === 'ready' && page === 'settings' && <SettingsPage />}
+      {state.status === 'ready' && page === 'settings' && <SettingsPage connectResult={connectResult} />}
       {state.status === 'ready' && page === 'platforms' && (
         <PlatformsPage
           platforms={state.platforms}

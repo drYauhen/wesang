@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button, Form, Select, TextField } from '@wesang/ui'
 import { FRAME_SPEEDS, type FrameSpeedId, type SiteSettings } from '@wesang/shared'
 import { api } from './api'
+import { ConnectionsBlock } from './ConnectionsBlock'
 
 const SPEED_OPTIONS = FRAME_SPEEDS.map((speed) => ({
   id: speed.id,
@@ -9,7 +10,7 @@ const SPEED_OPTIONS = FRAME_SPEEDS.map((speed) => ({
 }))
 
 /** Site settings; the public site picks them up without a redeploy. */
-export function SettingsPage() {
+export function SettingsPage({ connectResult = null }: { connectResult?: string | null }) {
   const [settings, setSettings] = useState<SiteSettings | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -63,7 +64,9 @@ export function SettingsPage() {
         !error && <p>Loading…</p>
       )}
 
-      <h2 className="settings-heading">YouTube</h2>
+      <ConnectionsBlock connectResult={connectResult} />
+
+      <h2 className="settings-heading">YouTube import</h2>
       {settings && (
         <Form
           className="settings-field"

@@ -13,7 +13,7 @@ function secret(env: Env): string {
   return value
 }
 
-async function key(env: Env, usage: KeyUsage) {
+async function key(env: Env, usage: 'encrypt' | 'decrypt') {
   return crypto.subtle.importKey('raw', fromBase64(secret(env)), 'AES-GCM', false, [usage])
 }
 

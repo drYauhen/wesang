@@ -12,6 +12,7 @@ import type {
   SettingsResponse,
   SiteSettings,
   YoutubeVideosResponse,
+  Connection,
 } from '@wesang/shared'
 
 export class ApiError extends Error {
@@ -75,6 +76,9 @@ export const api = {
   youtubeVideos: () => request<YoutubeVideosResponse>('/youtube/videos'),
   importYoutube: async (videoId: string) =>
     (await request<AdminItemResponse>(`/youtube/import/${videoId}`, { method: 'POST' })).item,
+
+  connections: async () => (await request<{ connections: Connection[] }>('/connections')).connections,
+  disconnect: (platform: string) => request<void>(`/connections/${platform}`, { method: 'DELETE' }),
 
   settings: async () => (await request<SettingsResponse>('/settings')).settings,
   updateSettings: async (settings: SiteSettings) =>

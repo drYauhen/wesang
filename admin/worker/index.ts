@@ -2,6 +2,8 @@ import { Hono } from 'hono'
 import type { ErrorResponse } from '@wesang/shared'
 import { requireAdmin, type AccessVariables } from './access.ts'
 import { covers, previews } from './covers.ts'
+import { connections } from './distribute/connections.ts'
+import { google } from './distribute/google.ts'
 import { frames, hover } from './hover.ts'
 import { items } from './items.ts'
 import { settings } from './settings.ts'
@@ -24,6 +26,8 @@ app.route('/api/link-preview', previews)
 app.route('/api/platforms', platforms)
 app.route('/api/settings', settings)
 app.route('/api/youtube', youtube)
+app.route('/api/connections', connections)
+app.route('/api/oauth/google', google)
 
 app.notFound((c) => c.json<ErrorResponse>({ error: 'Not found' }, 404))
 

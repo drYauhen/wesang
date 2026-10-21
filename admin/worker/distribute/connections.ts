@@ -1,0 +1,36 @@
+import { Hono } from 'hono'
+import type { Connection, ErrorResponse } from '@wesang/shared'
+import type { AccessVariables } from '../access.ts'
+import { decryptJson } from './tokens.ts'
+
+export const connections = new Hono<{ Bindings: Env; Variables: AccessVariables }>()
+
+connections.get('/', async (c) => {
+  const { results } = await c.env.DB.prepare(
+    'SELECT platform, account_name, connected_at FROM connections ORDER BY platform',
+  ).all<{ platform: string; account_name: string | null; connected_at: string }>()
+  return c.json<{ connections: Connection[] }>({
+    connections: results.map((row) => ({ platform: row.platform, accountName: row.account_name, connectedAt: row.connected_at })),
+  })
+})
+
+/** Forgets the account here and, for Google, revokes the token there too. */
+connections.delete('/:platform', async (c) => {
+  const platform = c.req.param('platform')
+  const row = await c.env.DB.prepare('SELECT token_data FROM connections WHERE platform = ?').bind(platform).first<{ token_data: string }>()
+  if (!row) return c.json<ErrorResponse>({ error: 'Not connected' }, 404)
+
+  if (platform === 'youtube') {
+    const tokens = await decryptJson<{ refreshToken: string }>(c.env, row.token_data).catch(() => null)
+    if (tokens) {
+      await fetch('https://oauth2.googleapis.com/revoke', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: tokens.refreshToken }),
+      }).catch(() => undefined)
+    }
+  }
+  await c.env.DB.prepare('DELETE FROM connections WHERE platform = ?').bind(platform).run()
+  console.log(JSON.stringify({ message: 'Platform disconnected', platform, by: c.get('email') }))
+  return c.body(null, 204)
+})
