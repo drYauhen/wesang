@@ -1,6 +1,7 @@
 // Public API of @wesang/ui. Anything not exported here (or in package.json "exports") is private.
 export { BRANDS, BrandIcon, isBrandId, type BrandIconProps, type BrandId } from './components/BrandIcon'
 export { Button, type ButtonProps } from './components/Button'
+export { Checkbox, type CheckboxProps } from './components/Checkbox'
 export { DropZone, FileTrigger, type DropZoneProps, type FileTriggerProps } from './components/DropZone'
 export { Form, type FormProps } from './components/Form'
 export { LinkButton, type LinkButtonProps } from './components/LinkButton'
