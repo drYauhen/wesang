@@ -1,0 +1,61 @@
+.ws-progress {
+  display: grid;
+  gap: var(--ws-space-1);
+  min-width: 0;
+  font-family: var(--ws-font-family-sans);
+}
+
+.ws-progress-header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ws-space-2);
+}
+
+.ws-progress-value {
+  font-size: var(--ws-font-size-sm);
+  color: var(--ws-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-progress-track {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-bg-raised);
+}
+
+.ws-progress-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: inherit;
+  background: var(--ws-accent-secondary);
+  transition: width var(--ws-duration-base);
+}
+
+.ws-progress:not([aria-valuenow]) .ws-progress-fill {
+  width: 30%;
+  animation: ws-progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes ws-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-progress-fill {
+    transition: none;
+  }
+
+  .ws-progress:not([aria-valuenow]) .ws-progress-fill {
+    width: 100%;
+    animation: none;
+    opacity: 0.5;
+  }
+}
