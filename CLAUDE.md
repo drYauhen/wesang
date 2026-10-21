@@ -64,6 +64,13 @@ Only Eugene uses it. Must allow:
 - covers are shown 3:4 vertical, centered, `object-fit: cover` (YouTube thumbnails are 16:9 — only the centre survives; upload a custom image when that crops badly)
 - platform list = `platforms` table; ids match `@wesang/ui` `BrandIcon` ids (logos from Simple Icons, CC0). Unknown ids get a neutral link icon
 
+## Distribute (admin)
+
+Upload a video once, create it on several platforms (admin → Distribute). Platforms are data: `DISTRIBUTION_PLATFORMS` in `@wesang/shared` (fields, limits, delivery mode); the form renders them; a new platform = spec + adapter in `admin/worker/distribute/` + a delivery branch in `DistributePage`.
+- Accounts: Settings → Connected accounts. YouTube via Google OAuth (`distribute/google.ts`), app "We Sang Admin" in Google Cloud project `wesang`, published **In production, unverified** (Google shows "hasn't verified" — Advanced → continue; never submit for verification). Scopes `youtube.upload`, `youtube.readonly`. Refresh token encrypted (AES-GCM, `TOKEN_ENCRYPTION_KEY`) in `connections`. Secrets: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY`. Redirect URIs: `https://admin.wesang.workers.dev/api/oauth/google/callback`, `http://localhost:5174/api/oauth/google/callback`. Privacy page for the consent screen: `public/privacy.html` (served at `/privacy`).
+- YouTube delivery is browser-direct: the Worker opens the resumable session (metadata, token, `Origin` = admin origin); the browser PUTs the file to the session URL (`admin/src/resumableUpload.ts`: progress, resume via `Content-Range: bytes */size`). No R2, no Worker traffic → free. Short vs regular is YouTube's call (vertical/square ≤ 3 min = Short).
+- Log: `releases` + `release_targets` (status per platform). Optional hidden We Sang clip linking to the result; cover / frames come later via Fill from link / Fetch missing frames (YouTube needs time to process).
+
 ## Stack
 
 - **Cloudflare Workers with static assets** (created with `create-cloudflare`, React + Vite template)
@@ -128,7 +135,7 @@ Link order rule: links with `item_links.sort_order` first (in that order), then 
 
 Site settings: `settings` table (key → JSON), defaults in `@wesang/shared` `DEFAULT_SETTINGS`; public `GET /api/settings`, admin `PUT /api/settings`. A new setting = add it to `SiteSettings`, defaults, `settingsFromRows`, `validateSettings` and the admin Settings page — no migration.
 
-Schema: `migrations/0001`–`0007` (`0007`: `is_published`) (`0004`: `items.cover_width/cover_height`, read from the file header on upload; `0005`: `frame_keys`, `preview_video_key`). `/media` serves byte ranges (video). The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `@wesang/shared` (`packages/shared`) and is used by the Workers and the apps. Import it only as `@wesang/shared`.
+Schema: `migrations/0001`–`0008` (`0007`: `is_published`; `0008`: `connections`, `releases`, `release_targets`) (`0004`: `items.cover_width/cover_height`, read from the file header on upload; `0005`: `frame_keys`, `preview_video_key`). `/media` serves byte ranges (video). The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `@wesang/shared` (`packages/shared`) and is used by the Workers and the apps. Import it only as `@wesang/shared`.
 
 Database workflow:
 - D1 database `wesang`, binding `DB`. Schema changes = new file in `migrations/`.
@@ -175,7 +182,8 @@ Not urgent; technical reminders.
 - **Periodic upkeep:** bump `compatibility_date` (both Workers, now 2026-10-06) after reading the changelog; update dependencies (`npx npm-check-updates --workspaces --root`); move to the next Node LTS when it lands (Node 26 LTS is due late Oct 2026).
 - **Backups:** D1 Time Travel allows point-in-time restore (`wrangler d1 time-travel`); check retention on the current plan before relying on it. R2 has no versioning here.
 - **R2 orphans:** if the DB update fails right after an upload, the new object stays unreferenced (rare). A cleanup script could compare `items/` keys with `thumbnail_key`.
-- **Cross-posting (idea, not planned yet).** Upload a video once in the admin and create it on the platforms unpublished. Priority: **free**. Findings (Oct 2026, re-check before building):
+- **Distribute — more platforms.** YouTube works (see the Distribute section). Next candidates per the findings below: TikTok draft (verify the unaudited-app limits first), Vimeo, Facebook Pages; Instagram last (no drafts).
+- **Cross-posting findings (Oct 2026).** Upload a video once in the admin and create it on the platforms unpublished. Priority: **free**. Findings (Oct 2026, re-check before building):
   - YouTube: `videos.insert` with OAuth, `private` / `unlisted` / scheduled; quota is free. Best path: the browser uploads the local file **straight to YouTube** (resumable upload, token from an OAuth flow in the admin Worker) — no R2, no Worker traffic, no size issue.
   - TikTok: Content Posting API "Upload" = draft in the creator's inbox; app registration needed; unaudited apps are private-only and personal apps may never pass the audit — verify first.
   - Instagram (Reels): Graph API needs a Business/Creator account + Meta app, takes the video from a public URL, **no drafts** (publishes immediately), ~50–100 posts/24 h.
