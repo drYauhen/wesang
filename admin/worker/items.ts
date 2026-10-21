@@ -17,6 +17,7 @@ type AdminEnv = { Bindings: Env; Variables: AccessVariables }
 interface ItemRow {
   id: string
   kind: AdminItem['kind']
+  is_published: number
   title: string
   description: string | null
   thumbnail_key: string | null
@@ -39,7 +40,7 @@ interface LinkRow {
 }
 
 const ITEM_COLUMNS =
-  'id, kind, title, description, thumbnail_key, cover_width, cover_height, frame_keys, preview_video_key, published_at, tags, sort_order, created_at, updated_at'
+  'id, kind, is_published, title, description, thumbnail_key, cover_width, cover_height, frame_keys, preview_video_key, published_at, tags, sort_order, created_at, updated_at'
 
 // Same effective order as the public API: per-item override, then global priority.
 const linksSql = (where: string) => `
@@ -54,6 +55,7 @@ function toAdminItem(row: ItemRow, links: LinkRow[]): AdminItem {
   return {
     id: row.id,
     kind: row.kind,
+    isPublished: row.is_published === 1,
     title: row.title,
     description: row.description,
     publishedAt: row.published_at ? row.published_at.slice(0, 10) : null,
@@ -145,6 +147,22 @@ items.put('/order', async (c) => {
   return c.body(null, 204)
 })
 
+/** Quick publish / hide from the list. Body: { isPublished: boolean }. */
+items.put('/:id/published', async (c) => {
+  const { isPublished } = ((await c.req.json().catch(() => null)) ?? {}) as { isPublished?: unknown }
+  if (typeof isPublished !== 'boolean') {
+    return c.json<ErrorResponse>({ error: 'Invalid input', fields: { isPublished: 'Expected true or false.' } }, 422)
+  }
+  const id = c.req.param('id')
+  const { meta } = await c.env.DB.prepare(`UPDATE items SET is_published = ?, updated_at = ${NOW} WHERE id = ?`)
+    .bind(isPublished ? 1 : 0, id)
+    .run()
+  if (meta.changes === 0) return c.json<ErrorResponse>({ error: 'Item not found' }, 404)
+
+  console.log(JSON.stringify({ message: isPublished ? 'Item published' : 'Item hidden', id, by: c.get('email') }))
+  return c.json<AdminItemResponse>({ item: (await loadItem(c.env.DB, id))! })
+})
+
 items.get('/:id', async (c) => {
   const item = await loadItem(c.env.DB, c.req.param('id'))
   if (!item) return c.json<ErrorResponse>({ error: 'Item not found' }, 404)
@@ -162,10 +180,10 @@ items.post('/', async (c) => {
   await db.batch([
     db
       .prepare(
-        `INSERT INTO items (id, kind, title, description, published_at, tags, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM items WHERE kind = ?))`,
+        `INSERT INTO items (id, kind, is_published, title, description, published_at, tags, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM items WHERE kind = ?))`,
       )
-      .bind(id, input.kind, input.title, input.description, input.publishedAt, JSON.stringify(input.tags), input.kind),
+      .bind(id, input.kind, input.isPublished ? 1 : 0, input.title, input.description, input.publishedAt, JSON.stringify(input.tags), input.kind),
     ...insertLinks(db, id, input.links),
   ])
 
@@ -187,10 +205,10 @@ items.put('/:id', async (c) => {
   await db.batch([
     db
       .prepare(
-        `UPDATE items SET kind = ?, title = ?, description = ?, published_at = ?, tags = ?, updated_at = ${NOW}
+        `UPDATE items SET kind = ?, is_published = ?, title = ?, description = ?, published_at = ?, tags = ?, updated_at = ${NOW}
          WHERE id = ?`,
       )
-      .bind(input.kind, input.title, input.description, input.publishedAt, JSON.stringify(input.tags), id),
+      .bind(input.kind, input.isPublished ? 1 : 0, input.title, input.description, input.publishedAt, JSON.stringify(input.tags), id),
     db.prepare('DELETE FROM item_links WHERE item_id = ?').bind(id),
     ...insertLinks(db, id, input.links),
   ])

@@ -20,6 +20,8 @@ export interface LinkInput {
 
 export interface ItemInput {
   kind: ItemKind
+  /** Shown on the site. Hidden items stay in the admin. */
+  isPublished: boolean
   title: string
   description: string | null
   /** ISO date (YYYY-MM-DD) or null. */
@@ -115,6 +117,8 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
 
   const kind = asString(data.kind)
   if (!isItemKind(kind)) errors.kind = 'Choose profile or clip.'
+  // Missing means published (older clients, manual creation).
+  const isPublished = data.isPublished !== false
 
   const title = asString(data.title)
   if (!title) errors.title = 'Title is required.'
@@ -153,7 +157,7 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
   })
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { kind: kind as ItemKind, title, description, publishedAt, tags, links } }
+  return { ok: true, value: { kind: kind as ItemKind, isPublished, title, description, publishedAt, tags, links } }
 }
 
 export function validateReorder(raw: unknown): Validation<ReorderInput> {

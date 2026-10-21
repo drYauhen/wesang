@@ -81,12 +81,12 @@ items.get('/', async (c) => {
   const [itemRows, linkRows] = await db.batch<ItemRow | LinkRow>(
     kind
       ? [
-          db.prepare(`SELECT ${ITEM_COLUMNS} FROM items WHERE kind = ? ORDER BY sort_order, created_at`).bind(kind),
-          db.prepare(linksSql('l.item_id IN (SELECT id FROM items WHERE kind = ?)')).bind(kind),
+          db.prepare(`SELECT ${ITEM_COLUMNS} FROM items WHERE is_published = 1 AND kind = ? ORDER BY sort_order, created_at`).bind(kind),
+          db.prepare(linksSql('l.item_id IN (SELECT id FROM items WHERE is_published = 1 AND kind = ?)')).bind(kind),
         ]
       : [
-          db.prepare(`SELECT ${ITEM_COLUMNS} FROM items ORDER BY kind, sort_order, created_at`),
-          db.prepare(linksSql('1 = 1')),
+          db.prepare(`SELECT ${ITEM_COLUMNS} FROM items WHERE is_published = 1 ORDER BY kind, sort_order, created_at`),
+          db.prepare(linksSql('l.item_id IN (SELECT id FROM items WHERE is_published = 1)')),
         ],
   )
 
@@ -99,7 +99,8 @@ items.get('/:id', async (c) => {
   const id = c.req.param('id')
   const db = c.env.DB
   const [itemRows, linkRows] = await db.batch<ItemRow | LinkRow>([
-    db.prepare(`SELECT ${ITEM_COLUMNS} FROM items WHERE id = ?`).bind(id),
+    // Hidden items do not exist for the public site.
+    db.prepare(`SELECT ${ITEM_COLUMNS} FROM items WHERE id = ? AND is_published = 1`).bind(id),
     db.prepare(linksSql('l.item_id = ?')).bind(id),
   ])
 

@@ -294,3 +294,16 @@ body {
 .editor-title-status {
   grid-column: 1 / -1;
 }
+
+.row-title[data-hidden] {
+  color: var(--ws-text-muted);
+}
+
+.row-badge {
+  flex: none;
+  padding: 0 var(--ws-space-2);
+  border: 1px solid var(--ws-border-strong);
+  border-radius: var(--ws-radius-pill);
+  color: var(--ws-text-muted);
+  font-size: var(--ws-font-size-sm);
+}

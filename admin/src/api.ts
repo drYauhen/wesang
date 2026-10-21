@@ -44,6 +44,8 @@ export const api = {
   updateItem: async (id: string, input: ItemInput) =>
     (await request<AdminItemResponse>(`/items/${id}`, { method: 'PUT', body: json(input) })).item,
   deleteItem: (id: string) => request<void>(`/items/${id}`, { method: 'DELETE' }),
+  setPublished: async (id: string, isPublished: boolean) =>
+    (await request<AdminItemResponse>(`/items/${id}/published`, { method: 'PUT', body: json({ isPublished }) })).item,
   reorderItems: (ids: string[]) => request<void>('/items/order', { method: 'PUT', body: json({ ids }) }),
 
   uploadCover: async (id: string, file: File) =>

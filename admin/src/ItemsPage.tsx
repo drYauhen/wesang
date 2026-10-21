@@ -75,6 +75,15 @@ export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
     }
   }
 
+  async function togglePublished(item: AdminItem) {
+    try {
+      const saved = await api.setPublished(item.id, !item.isPublished)
+      onItemsChange(items.map((candidate) => (candidate.id === saved.id ? saved : candidate)))
+    } catch {
+      setError(`Could not ${item.isPublished ? 'hide' : 'publish'} “${item.title}”.`)
+    }
+  }
+
   async function remove(item: AdminItem) {
     try {
       await api.deleteItem(item.id)
@@ -129,12 +138,22 @@ export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
             ) : (
               <span className="row-cover" />
             )}
-            <span className="row-title">{item.title}</span>
+            <span className="row-title" data-hidden={item.isPublished ? undefined : ''}>
+              {item.title}
+            </span>
+            {!item.isPublished && <span className="row-badge">Hidden</span>}
             <span className="row-links">
               {item.links.map((link) => (
                 <BrandIcon key={link.platform} brand={link.platform} label={link.platform} />
               ))}
             </span>
+            <Button
+              variant="secondary"
+              aria-label={`${item.isPublished ? 'Hide' : 'Publish'} ${item.title}`}
+              onPress={() => togglePublished(item)}
+            >
+              {item.isPublished ? 'Hide' : 'Publish'}
+            </Button>
             <Button variant="secondary" onPress={() => setEditing({ item, session: Date.now() })}>
               Edit
             </Button>

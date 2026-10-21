@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { BrandIcon, Button, Form, Select, TextField } from '@wesang/ui'
+import { BrandIcon, Button, Form, Select, Switch, TextField } from '@wesang/ui'
 import { validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, type ItemKind, type LinkInput } from '@wesang/shared'
 import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview, type Platform } from './api'
 import { CoverField } from './CoverField'
@@ -38,13 +38,14 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
   return item
     ? {
         kind: item.kind,
+        isPublished: item.isPublished,
         title: item.title,
         description: item.description,
         publishedAt: item.publishedAt,
         tags: item.tags,
         links: item.links,
       }
-    : { kind, title: '', description: null, publishedAt: null, tags: [], links: [{ platform: '', url: '', sortOrder: null }] }
+    : { kind, isPublished: true, title: '', description: null, publishedAt: null, tags: [], links: [{ platform: '', url: '', sortOrder: null }] }
 }
 
 export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange, onCancel }: ItemEditorProps) {
@@ -221,6 +222,10 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
           </p>
         )}
       </div>
+
+      <Switch isSelected={draft.isPublished} onChange={(isPublished) => update({ isPublished })}>
+        Published on the site
+      </Switch>
 
       <div className="editor-field-with-action">
         <TextField
