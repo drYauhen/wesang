@@ -373,3 +373,53 @@ body {
 .settings-field > .ws-button {
   justify-self: start;
 }
+
+.distribute-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-4);
+}
+
+.distribute-platform {
+  display: grid;
+  gap: var(--ws-space-2);
+  padding: var(--ws-space-3);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
+
+  &[data-planned] {
+    opacity: 0.55;
+  }
+
+  & .ws-checkbox {
+    font-weight: var(--ws-font-weight-medium);
+  }
+}
+
+.distribute-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: end;
+  gap: var(--ws-space-3);
+}
+
+.distribute-progress {
+  display: grid;
+  gap: var(--ws-space-1);
+
+  &[data-state='failed'] .ws-progress-fill {
+    background: var(--ws-accent-default);
+  }
+
+  & a {
+    color: var(--ws-accent-secondary);
+    font-size: var(--ws-font-size-sm);
+  }
+}
+
+.row-badge a {
+  color: inherit;
+}

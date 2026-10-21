@@ -1,0 +1,312 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { BrandIcon, Button, Checkbox, DropZone, FileTrigger, Form, ProgressBar, Select, Switch, TextField } from '@wesang/ui'
+import {
+  DISTRIBUTION_PLATFORMS,
+  validateRelease,
+  type Connection,
+  type FieldErrors,
+  type FieldSpec,
+  type PlatformSpec,
+  type Release,
+} from '@wesang/shared'
+import { api, ApiError, type AdminItem } from './api'
+import { resumableUpload } from './resumableUpload'
+
+type Values = Record<string, string | boolean | null>
+
+interface Progress {
+  state: 'waiting' | 'uploading' | 'done' | 'failed'
+  fraction: number
+  message?: string
+  url?: string | null
+}
+
+const defaults = (spec: PlatformSpec): Values => Object.fromEntries(spec.fields.map((field) => [field.id, field.default ?? null]))
+
+const size = (bytes: number) => (bytes > 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : `${(bytes / 1e6).toFixed(1)} MB`)
+
+/** datetime-local value ↔ ISO (the input has no time zone; it is the browser's local time). */
+const toLocalInput = (iso: string | null) => (iso ? new Date(iso).toLocaleString('sv').slice(0, 16).replace(' ', 'T') : '')
+
+function PlatformField({
+  platform,
+  field,
+  value,
+  onChange,
+}: {
+  platform: string
+  field: FieldSpec
+  value: string | boolean | null
+  onChange: (value: string | boolean | null) => void
+}) {
+  const name = `targets.${platform}.${field.id}`
+  if (field.type === 'boolean') {
+    return (
+      <Switch isSelected={value === true} onChange={onChange}>
+        {field.label}
+      </Switch>
+    )
+  }
+  if (field.type === 'select') {
+    return (
+      <Select
+        name={name}
+        label={field.label}
+        description={field.description}
+        options={field.options ?? []}
+        value={typeof value === 'string' ? value : null}
+        onChange={onChange}
+      />
+    )
+  }
+  if (field.type === 'datetime') {
+    return (
+      <TextField
+        name={name}
+        label={field.label}
+        description={field.description}
+        type="datetime-local"
+        value={toLocalInput(typeof value === 'string' ? value : null)}
+        onChange={(local) => onChange(local ? new Date(local).toISOString() : null)}
+      />
+    )
+  }
+  return (
+    <TextField
+      name={name}
+      label={field.label}
+      description={field.description}
+      multiline={field.type === 'textarea'}
+      value={typeof value === 'string' ? value : ''}
+      onChange={onChange}
+    />
+  )
+}
+
+/** Upload one video once, create it on the chosen platforms. */
+export function DistributePage({ onItemCreated }: { onItemCreated: (item: AdminItem) => void }) {
+  const [connections, setConnections] = useState<Connection[] | null>(null)
+  const [file, setFile] = useState<File | null>(null)
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [tagsText, setTagsText] = useState('')
+  const [chosen, setChosen] = useState<Set<string>>(new Set())
+  const [values, setValues] = useState<Record<string, Values>>(() =>
+    Object.fromEntries(DISTRIBUTION_PLATFORMS.map((spec) => [spec.id, defaults(spec)])),
+  )
+  const [createItem, setCreateItem] = useState(true)
+  const [errors, setErrors] = useState<FieldErrors>({})
+  const [formError, setFormError] = useState<string | null>(null)
+  const [progress, setProgress] = useState<Record<string, Progress>>({})
+  const [history, setHistory] = useState<Release[]>([])
+  const isBusy = Object.values(progress).some((p) => p.state === 'uploading' || p.state === 'waiting')
+
+  useEffect(() => {
+    api
+      .connections()
+      .then((list) => {
+        setConnections(list)
+        // Every connected platform is chosen by default.
+        setChosen(new Set(list.map((connection) => connection.platform)))
+      })
+      .catch((error: Error) => setFormError(error.message))
+    api.releases().then(setHistory).catch(() => undefined)
+  }, [])
+
+  // Leaving the page would cut an upload.
+  useEffect(() => {
+    if (!isBusy) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [isBusy])
+
+  const connected = useMemo(() => new Set(connections?.map((connection) => connection.platform)), [connections])
+
+  async function distribute(event: FormEvent) {
+    event.preventDefault()
+    setFormError(null)
+    const input = {
+      title,
+      description,
+      tags: tagsText.split(','),
+      targets: Object.fromEntries([...chosen].map((id) => [id, values[id]])),
+      createItem,
+    }
+    const result = validateRelease(input)
+    const fileError = file ? {} : { file: 'Choose a video file.' }
+    if (!result.ok || !file) {
+      setErrors({ ...(result.ok ? {} : result.errors), ...fileError })
+      if (!file) setFormError('Choose a video file.')
+      return
+    }
+    setErrors({})
+
+    let release: Release
+    try {
+      release = (await api.createRelease(result.value)).release
+    } catch (error) {
+      if (error instanceof ApiError && Object.keys(error.fields).length > 0) setErrors(error.fields)
+      setFormError(error instanceof Error ? error.message : 'Could not start.')
+      return
+    }
+    setProgress(Object.fromEntries(release.targets.map((target) => [target.platform, { state: 'waiting', fraction: 0 }])))
+
+    for (const target of release.targets) {
+      const update = (patch: Partial<Progress>) =>
+        setProgress((current) => ({ ...current, [target.platform]: { ...current[target.platform], ...patch } }))
+      try {
+        if (target.platform !== 'youtube') throw new Error('Not supported yet.')
+        const { uploadUrl } = await api.youtubeSession(release.id, file.size, file.type)
+        update({ state: 'uploading', message: 'Uploading…' })
+        const { body } = await resumableUpload(uploadUrl, file, (fraction) => update({ fraction }))
+        if (!body.id) throw new Error('YouTube did not return a video id.')
+        const done = await api.releaseResult(release.id, target.platform, { remoteId: body.id, createItem })
+        const remote = done.release.targets.find((t) => t.platform === target.platform)
+        update({ state: 'done', fraction: 1, url: remote?.remoteUrl, message: 'Uploaded. YouTube is processing it.' })
+        if (done.release.itemId) {
+          const item = (await api.items()).find((candidate) => candidate.id === done.release.itemId)
+          if (item) onItemCreated(item)
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Upload failed.'
+        update({ state: 'failed', message })
+        await api.releaseResult(release.id, target.platform, { error: message }).catch(() => undefined)
+      }
+    }
+    api.releases().then(setHistory).catch(() => undefined)
+  }
+
+  return (
+    <section className="page">
+      <Form className="editor distribute" validationBehavior="aria" validationErrors={errors as Record<string, string>} onSubmit={distribute}>
+        <h2>Distribute a video</h2>
+
+        <DropZone
+          className="distribute-file"
+          acceptedTypes={['video/mp4', 'video/quicktime', 'video/webm', 'video/x-matroska', 'video/x-msvideo']}
+          onDropFiles={(files) => setFile(files[0])}
+          aria-label="Drop the video file"
+        >
+          {file ? (
+            <span>
+              <strong>{file.name}</strong> · {size(file.size)}
+            </span>
+          ) : (
+            <span className="editor-hint">Drop the video file here</span>
+          )}
+          <FileTrigger acceptedFileTypes={['video/*']} onSelect={(files) => files?.[0] && setFile(files[0])}>
+            <Button variant="secondary" isDisabled={isBusy}>
+              {file ? 'Choose another file' : 'Choose a file'}
+            </Button>
+          </FileTrigger>
+        </DropZone>
+
+        <TextField name="title" label="Title" value={title} onChange={setTitle} />
+        <TextField name="description" label="Description" multiline value={description} onChange={setDescription} />
+        <TextField name="tags" label="Tags" description="Comma separated" value={tagsText} onChange={setTagsText} />
+
+        <fieldset className="editor-links">
+          <legend>Platforms</legend>
+          {errors.targets && <p className="editor-error">{errors.targets}</p>}
+          {DISTRIBUTION_PLATFORMS.map((spec) => {
+            const isConnected = connected.has(spec.id)
+            const isOn = chosen.has(spec.id)
+            const available = spec.status === 'available'
+            return (
+              <div key={spec.id} className="distribute-platform" data-planned={available ? undefined : ''}>
+                <Checkbox
+                  isSelected={isOn}
+                  isDisabled={!available || !isConnected || isBusy}
+                  onChange={(on) =>
+                    setChosen((current) => {
+                      const next = new Set(current)
+                      if (on) next.add(spec.id)
+                      else next.delete(spec.id)
+                      return next
+                    })
+                  }
+                >
+                  <BrandIcon brand={spec.id} /> {spec.label}
+                </Checkbox>
+                <span className="editor-hint">
+                  {!available ? `Planned. ${spec.note ?? ''}` : isConnected ? spec.note : 'Connect it in Settings first.'}
+                </span>
+                {isOn && spec.fields.length > 0 && (
+                  <div className="distribute-fields">
+                    {spec.fields.map((field) => (
+                      <PlatformField
+                        key={field.id}
+                        platform={spec.id}
+                        field={field}
+                        value={values[spec.id][field.id] ?? null}
+                        onChange={(value) => setValues((current) => ({ ...current, [spec.id]: { ...current[spec.id], [field.id]: value } }))}
+                      />
+                    ))}
+                  </div>
+                )}
+                {progress[spec.id] && (
+                  <div className="distribute-progress" data-state={progress[spec.id].state}>
+                    <ProgressBar
+                      label={progress[spec.id].message ?? 'Waiting…'}
+                      value={Math.round(progress[spec.id].fraction * 100)}
+                      isIndeterminate={progress[spec.id].state === 'waiting'}
+                    />
+                    {progress[spec.id].url && (
+                      <a href={progress[spec.id].url!} target="_blank" rel="noreferrer">
+                        Open on {spec.label} ↗
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </fieldset>
+
+        <Switch isSelected={createItem} onChange={setCreateItem}>
+          Also create a hidden clip in We Sang
+        </Switch>
+
+        {formError && (
+          <p className="editor-error" role="alert">
+            {formError}
+          </p>
+        )}
+        <div className="editor-actions">
+          <Button type="submit" isDisabled={isBusy || chosen.size === 0}>
+            {isBusy ? 'Distributing…' : 'Distribute'}
+          </Button>
+        </div>
+      </Form>
+
+      {history.length > 0 && (
+        <>
+          <h2 className="settings-heading">Recent</h2>
+          <ul className="import-list">
+            {history.map((release) => (
+              <li key={release.id}>
+                <span className="import-text">
+                  <span className="row-title">{release.title}</span>
+                  <span className="editor-hint">{new Date(release.createdAt).toLocaleString()}</span>
+                </span>
+                {release.targets.map((target) => (
+                  <span key={target.id} className="row-badge" title={target.error ?? undefined}>
+                    <BrandIcon brand={target.platform} />{' '}
+                    {target.remoteUrl ? (
+                      <a href={target.remoteUrl} target="_blank" rel="noreferrer">
+                        {target.status}
+                      </a>
+                    ) : (
+                      target.status
+                    )}
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  )
+}

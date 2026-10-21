@@ -4,6 +4,7 @@ import { requireAdmin, type AccessVariables } from './access.ts'
 import { covers, previews } from './covers.ts'
 import { connections } from './distribute/connections.ts'
 import { google } from './distribute/google.ts'
+import { releases } from './distribute/releases.ts'
 import { frames, hover } from './hover.ts'
 import { items } from './items.ts'
 import { settings } from './settings.ts'
@@ -28,6 +29,7 @@ app.route('/api/settings', settings)
 app.route('/api/youtube', youtube)
 app.route('/api/connections', connections)
 app.route('/api/oauth/google', google)
+app.route('/api/releases', releases)
 
 app.notFound((c) => c.json<ErrorResponse>({ error: 'Not found' }, 404))
 

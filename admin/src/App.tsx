@@ -3,6 +3,7 @@ import { Button, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import { api, type AdminItem, type Platform } from './api'
 import { ItemsPage } from './ItemsPage'
 import { PlatformsPage } from './PlatformsPage'
+import { DistributePage } from './DistributePage'
 import { SettingsPage } from './SettingsPage'
 
 type State =
@@ -10,7 +11,7 @@ type State =
   | { status: 'error'; message: string }
   | { status: 'ready'; email: string; items: AdminItem[]; platforms: Platform[] }
 
-type Page = 'items' | 'platforms' | 'settings'
+type Page = 'items' | 'distribute' | 'platforms' | 'settings'
 
 function App() {
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -44,6 +45,7 @@ function App() {
               onSelectionChange={(keys) => setPage([...keys][0] as Page)}
             >
               <ToggleButton id="items">Items</ToggleButton>
+              <ToggleButton id="distribute">Distribute</ToggleButton>
               <ToggleButton id="platforms">Platforms</ToggleButton>
               <ToggleButton id="settings">Settings</ToggleButton>
             </ToggleButtonGroup>
@@ -81,6 +83,13 @@ function App() {
           items={state.items}
           platforms={state.platforms}
           onItemsChange={(items) => setState({ ...state, items })}
+        />
+      )}
+      {state.status === 'ready' && page === 'distribute' && (
+        <DistributePage
+          onItemCreated={(item) =>
+            setState((current) => (current.status === 'ready' ? { ...current, items: [...current.items.filter((i) => i.id !== item.id), item] } : current))
+          }
         />
       )}
       {state.status === 'ready' && page === 'settings' && <SettingsPage connectResult={connectResult} />}
