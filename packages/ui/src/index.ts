@@ -10,6 +10,7 @@ export { DialogTrigger, Popover, type DialogTriggerProps, type PopoverProps } fr
 export { Select, type SelectOption, type SelectProps } from './components/Select'
 export { SortableList, type SortableListProps } from './components/SortableList'
 export { SplitButton, type SplitButtonProps } from './components/SplitButton'
+export { Switch, type SwitchProps } from './components/Switch'
 export { TextField, type TextFieldProps } from './components/TextField'
 export { ToggleButton, type ToggleButtonProps } from './components/ToggleButton'
 export { ToggleButtonGroup, type ToggleButtonGroupProps } from './components/ToggleButtonGroup'
