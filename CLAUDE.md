@@ -45,6 +45,8 @@ Separate Worker `admin` (workspace `admin/`) at `admin.wesang.workers.dev`, prot
 
 Login: Cloudflare identity for now; One-time PIN / Google to be added in Zero Trust (policy should be "Emails = 4eugene@gmail.com").
 
+Publish / hide: `items.is_published`. The public API only ever returns published items (hidden = 404). Admin list: Hidden badge + Publish / Hide; editor switch. Manual new items default to published; the planned YouTube channel import should create them hidden. Images of hidden items are still served by `/media` if someone knows the (random UUID) URL.
+
 Only Eugene uses it. Must allow:
 - add / edit / delete / reorder links (profiles and clips)
 - title, description, platform, URL, thumbnail, date, tags
@@ -124,7 +126,7 @@ Link order rule: links with `item_links.sort_order` first (in that order), then 
 
 Site settings: `settings` table (key → JSON), defaults in `@wesang/shared` `DEFAULT_SETTINGS`; public `GET /api/settings`, admin `PUT /api/settings`. A new setting = add it to `SiteSettings`, defaults, `settingsFromRows`, `validateSettings` and the admin Settings page — no migration.
 
-Schema: `migrations/0001`–`0006` (`0004`: `items.cover_width/cover_height`, read from the file header on upload; `0005`: `frame_keys`, `preview_video_key`). `/media` serves byte ranges (video). The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `@wesang/shared` (`packages/shared`) and is used by the Workers and the apps. Import it only as `@wesang/shared`.
+Schema: `migrations/0001`–`0007` (`0007`: `is_published`) (`0004`: `items.cover_width/cover_height`, read from the file header on upload; `0005`: `frame_keys`, `preview_video_key`). `/media` serves byte ranges (video). The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `@wesang/shared` (`packages/shared`) and is used by the Workers and the apps. Import it only as `@wesang/shared`.
 
 Database workflow:
 - D1 database `wesang`, binding `DB`. Schema changes = new file in `migrations/`.
