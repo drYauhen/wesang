@@ -169,14 +169,9 @@ items.get('/:id', async (c) => {
   return c.json<AdminItemResponse>({ item })
 })
 
-items.post('/', async (c) => {
-  const parsed = await readItemInput(c)
-  if ('fields' in parsed) return invalid(c, parsed.fields)
-  const { input } = parsed
-
-  const db = c.env.DB
+/** Inserts a validated item with its links at the end of its kind (one transaction). Returns its id. */
+export async function createItem(db: D1Database, input: ItemInput): Promise<string> {
   const id = crypto.randomUUID()
-  // New items go to the end of their kind. One batch = one transaction.
   await db.batch([
     db
       .prepare(
@@ -186,7 +181,15 @@ items.post('/', async (c) => {
       .bind(id, input.kind, input.isPublished ? 1 : 0, input.title, input.description, input.publishedAt, JSON.stringify(input.tags), input.kind),
     ...insertLinks(db, id, input.links),
   ])
+  return id
+}
 
+items.post('/', async (c) => {
+  const parsed = await readItemInput(c)
+  if ('fields' in parsed) return invalid(c, parsed.fields)
+
+  const db = c.env.DB
+  const id = await createItem(db, parsed.input)
   console.log(JSON.stringify({ message: 'Item created', id, by: c.get('email') }))
   return c.json<AdminItemResponse>({ item: (await loadItem(db, id))! }, 201)
 })

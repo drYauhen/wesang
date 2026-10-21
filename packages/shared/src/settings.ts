@@ -20,11 +20,25 @@ export function frameSpeed(id: string): FrameSpeed {
 
 export interface SiteSettings {
   wallFrameSpeed: FrameSpeedId
+  /** Channel for the admin's YouTube import: a handle like '@wesang' or a channel id 'UC…'. */
+  youtubeChannel: string | null
 }
 
 /** Used for keys not stored yet, so an empty settings table means "all defaults". */
 export const DEFAULT_SETTINGS: SiteSettings = {
   wallFrameSpeed: 'normal',
+  youtubeChannel: null,
+}
+
+const CHANNEL = /^@[\w.-]{3,30}$|^UC[\w-]{22}$/
+
+/** '@wesang', 'wesang', a channel URL or 'UC…' → '@wesang' / 'UC…'; null if not recognisable. */
+export function normalizeYoutubeChannel(value: string): string | null {
+  let text = value.trim()
+  const fromUrl = text.match(/youtube\.com\/(?:channel\/(UC[\w-]{22})|(@[\w.-]+))/)
+  if (fromUrl) text = fromUrl[1] ?? fromUrl[2]
+  if (!text.startsWith('@') && !text.startsWith('UC')) text = `@${text}`
+  return CHANNEL.test(text) ? text : null
 }
 
 export interface SettingsResponse {
@@ -39,6 +53,10 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
       const id = JSON.parse(value) as unknown
       if (typeof id === 'string' && FRAME_SPEEDS.some((speed) => speed.id === id)) settings.wallFrameSpeed = id as FrameSpeedId
     }
+    if (key === 'youtubeChannel') {
+      const channel = JSON.parse(value) as unknown
+      settings.youtubeChannel = typeof channel === 'string' ? normalizeYoutubeChannel(channel) : null
+    }
   }
   return settings
 }
@@ -46,8 +64,13 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
 export function validateSettings(raw: unknown): Validation<SiteSettings> {
   const data = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const speed = data.wallFrameSpeed
+  const errors: Record<string, string> = {}
   if (typeof speed !== 'string' || !FRAME_SPEEDS.some((preset) => preset.id === speed)) {
-    return { ok: false, errors: { wallFrameSpeed: 'Choose one of the speeds.' } }
+    errors.wallFrameSpeed = 'Choose one of the speeds.'
   }
-  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId } }
+  const rawChannel = typeof data.youtubeChannel === 'string' ? data.youtubeChannel.trim() : ''
+  const youtubeChannel = rawChannel ? normalizeYoutubeChannel(rawChannel) : null
+  if (rawChannel && !youtubeChannel) errors.youtubeChannel = 'Use a handle like @wesang or a channel link.'
+  if (Object.keys(errors).length > 0) return { ok: false, errors }
+  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel } }
 }

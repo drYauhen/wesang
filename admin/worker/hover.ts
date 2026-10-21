@@ -43,7 +43,7 @@ function videoIdOf(url: unknown): string | null {
  * Copies a YouTube video's three stills to R2 as the item's frames, replacing
  * old ones. Returns the number of frames stored (0 = YouTube had none).
  */
-async function importYoutubeFrames(env: Env, id: string, videoId: string, oldKeys: string[]): Promise<number> {
+export async function importYoutubeFrames(env: Env, id: string, videoId: string, oldKeys: string[]): Promise<number> {
   const frames = (await Promise.all(([1, 2, 3] as const).map((n) => fetchYoutubeFrame(videoId, n)))).filter(
     (bytes): bytes is Uint8Array => bytes !== null,
   )

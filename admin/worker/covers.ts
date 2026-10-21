@@ -12,27 +12,39 @@ const NOW = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
 const fail = (c: Context<AdminEnv>, status: 400 | 404 | 413 | 415 | 422 | 502, error: string) =>
   c.json<ErrorResponse>({ error }, status)
 
-/** Stores bytes as the item's cover and removes the previous one. */
-async function setCover(c: Context<AdminEnv>, id: string, bytes: Uint8Array) {
-  if (bytes.byteLength > COVER_MAX_BYTES) return fail(c, 413, 'Image is larger than 5 MB.')
-  const image = detectImage(bytes)
-  if (!image) return fail(c, 415, 'Use a JPEG, PNG, WebP, GIF or AVIF image.')
+type CoverResult = { ok: true; key: string } | { ok: false; status: 404 | 413 | 415; error: string }
 
-  const db = c.env.DB
-  const current = await db.prepare('SELECT thumbnail_key FROM items WHERE id = ?').bind(id).first<{ thumbnail_key: string | null }>()
-  if (!current) return fail(c, 404, 'Item not found')
+/** Stores bytes as the item's cover (with its pixel size) and removes the previous one. */
+export async function storeCover(env: Env, id: string, bytes: Uint8Array): Promise<CoverResult> {
+  if (bytes.byteLength > COVER_MAX_BYTES) return { ok: false, status: 413, error: 'Image is larger than 5 MB.' }
+  const image = detectImage(bytes)
+  if (!image) return { ok: false, status: 415, error: 'Use a JPEG, PNG, WebP, GIF or AVIF image.' }
+
+  const current = await env.DB.prepare('SELECT thumbnail_key FROM items WHERE id = ?').bind(id).first<{ thumbnail_key: string | null }>()
+  if (!current) return { ok: false, status: 404, error: 'Item not found' }
 
   const key = `items/${id}/${crypto.randomUUID()}.${image.ext}`
   const size = imageSize(bytes, image.type)
-  await c.env.MEDIA.put(key, bytes, { httpMetadata: { contentType: image.type } })
-  await db
-    .prepare(`UPDATE items SET thumbnail_key = ?, cover_width = ?, cover_height = ?, updated_at = ${NOW} WHERE id = ?`)
+  await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: image.type } })
+  await env.DB.prepare(`UPDATE items SET thumbnail_key = ?, cover_width = ?, cover_height = ?, updated_at = ${NOW} WHERE id = ?`)
     .bind(key, size?.width ?? null, size?.height ?? null, id)
     .run()
-  if (current.thumbnail_key) await c.env.MEDIA.delete(current.thumbnail_key)
+  if (current.thumbnail_key) await env.MEDIA.delete(current.thumbnail_key)
+  return { ok: true, key }
+}
 
-  console.log(JSON.stringify({ message: 'Cover set', id, key, bytes: bytes.byteLength, size, by: c.get('email') }))
-  return c.json<AdminItemResponse>({ item: (await loadItem(db, id))! })
+/** Downloads a remote preview image (allowed hosts only) as the item's cover. */
+export async function importCover(env: Env, id: string, url: string): Promise<CoverResult | { ok: false; status: 422 | 502; error: string }> {
+  if (!isImportableImageUrl(url)) return { ok: false, status: 422, error: 'Covers can be imported only from YouTube, TikTok or Vimeo previews.' }
+  const res = await fetch(url)
+  if (!res.ok || !isImportableImageUrl(res.url)) return { ok: false, status: 502, error: `Could not download the preview (HTTP ${res.status}).` }
+  return storeCover(env, id, new Uint8Array(await res.arrayBuffer()))
+}
+
+async function respond(c: Context<AdminEnv>, id: string, result: Awaited<ReturnType<typeof importCover>>, bytes?: number) {
+  if (!result.ok) return fail(c, result.status, result.error)
+  console.log(JSON.stringify({ message: 'Cover set', id, key: result.key, bytes, by: c.get('email') }))
+  return c.json<AdminItemResponse>({ item: (await loadItem(c.env.DB, id))! })
 }
 
 export const covers = new Hono<AdminEnv>()
@@ -41,19 +53,16 @@ export const covers = new Hono<AdminEnv>()
 covers.put('/:id/cover', async (c) => {
   const declared = Number(c.req.header('content-length') ?? 0)
   if (declared > COVER_MAX_BYTES) return fail(c, 413, 'Image is larger than 5 MB.')
-  return setCover(c, c.req.param('id'), new Uint8Array(await c.req.arrayBuffer()))
+  const bytes = new Uint8Array(await c.req.arrayBuffer())
+  return respond(c, c.req.param('id'), await storeCover(c.env, c.req.param('id'), bytes), bytes.byteLength)
 })
 
 /** Import from a remote preview image (allowed hosts only). Body: { url }. */
 covers.post('/:id/cover/import', async (c) => {
   const { url } = ((await c.req.json().catch(() => null)) ?? {}) as { url?: unknown }
-  if (typeof url !== 'string' || !isImportableImageUrl(url)) {
-    return fail(c, 422, 'Covers can be imported only from YouTube, TikTok or Vimeo previews.')
-  }
-
-  const res = await fetch(url)
-  if (!res.ok || !isImportableImageUrl(res.url)) return fail(c, 502, `Could not download the preview (HTTP ${res.status}).`)
-  return setCover(c, c.req.param('id'), new Uint8Array(await res.arrayBuffer()))
+  const id = c.req.param('id')
+  if (typeof url !== 'string') return fail(c, 422, 'Expected { url }.')
+  return respond(c, id, await importCover(c.env, id, url))
 })
 
 covers.delete('/:id/cover', async (c) => {
