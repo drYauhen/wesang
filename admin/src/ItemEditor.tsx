@@ -121,6 +121,24 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
   }
 
   const [descriptionStatus, setDescriptionStatus] = useState<string | null>(null)
+  const [titleStatus, setTitleStatus] = useState<string | null>(null)
+
+  /** Replaces the title with the link's one. */
+  async function fetchTitle() {
+    if (!previewableLink) return
+    setTitleStatus('Asking the platform…')
+    try {
+      const preview = await api.linkPreview(previewableLink.url)
+      if (preview.title) {
+        update({ title: preview.title })
+        setTitleStatus('Title taken from the link. Save to keep it.')
+      } else {
+        setTitleStatus(nothingShared(preview) ? 'The platform shared no details for this link (TikTok no longer does).' : 'This link has no title.')
+      }
+    } catch (error) {
+      setTitleStatus(error instanceof Error ? error.message : 'Could not read the link.')
+    }
+  }
 
   /** Replaces the description with the link's one. */
   async function fetchDescription() {
@@ -185,8 +203,11 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
         {item ? 'Edit' : 'New'} {draft.kind}
       </h2>
 
-      <div className="editor-row">
+      <div className="editor-title-row">
         <TextField name="title" label="Title" value={draft.title} onChange={(title) => update({ title })} autoFocus />
+        <Button variant="secondary" isDisabled={!previewableLink} onPress={fetchTitle} className="editor-inline-action">
+          Fetch from link
+        </Button>
         <Select
           name="kind"
           label="Type"
@@ -194,6 +215,11 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
           value={draft.kind}
           onChange={(kind) => update({ kind: kind as ItemKind })}
         />
+        {titleStatus && (
+          <p className="editor-hint editor-title-status" role="status">
+            {titleStatus}
+          </p>
+        )}
       </div>
 
       <div className="editor-field-with-action">

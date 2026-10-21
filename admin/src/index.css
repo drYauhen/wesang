@@ -269,3 +269,28 @@ body {
     align-items: center;
   }
 }
+
+/* Title takes the room; fetch button beside it; a narrow type select at the end. */
+.editor-title-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 150px;
+  align-items: start;
+  gap: var(--ws-space-2) var(--ws-space-3);
+
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    & > .ws-field:last-of-type {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+/* Lines up with the input, below the field label. */
+.editor-inline-action {
+  margin-block-start: 1.6em;
+}
+
+.editor-title-status {
+  grid-column: 1 / -1;
+}
