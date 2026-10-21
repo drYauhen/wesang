@@ -307,3 +307,41 @@ body {
   color: var(--ws-text-muted);
   font-size: var(--ws-font-size-sm);
 }
+
+.import-list {
+  display: grid;
+  gap: var(--ws-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    display: flex;
+    align-items: center;
+    gap: var(--ws-space-3);
+    padding: var(--ws-space-2) var(--ws-space-3);
+    border: 1px solid var(--ws-border-subtle);
+    border-radius: var(--ws-radius-md);
+    background: var(--ws-bg-surface);
+
+    &[data-added] {
+      opacity: 0.6;
+    }
+  }
+
+  & img,
+  & .import-thumb {
+    flex: none;
+    width: 96px;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: var(--ws-radius-sm);
+    background: var(--ws-bg-raised);
+  }
+}
+
+.import-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}

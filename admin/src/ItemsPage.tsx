@@ -3,6 +3,7 @@ import { BrandIcon, Button, DialogTrigger, Popover, SortableList, ToggleButton, 
 import type { ItemKind } from '@wesang/shared'
 import { youtubeVideoId } from '@wesang/shared'
 import { api, mediaUrl, type AdminItem, type Platform } from './api'
+import { ImportPage } from './ImportPage'
 import { ItemEditor } from './ItemEditor'
 
 interface ItemsPageProps {
@@ -19,6 +20,7 @@ export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
   const [editing, setEditing] = useState<Editing>(null)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
+  const [isImporting, setImporting] = useState(false)
   const visible = items.filter((item) => item.kind === kind)
   const missingFrames = items.filter(
     (item) => item.frameKeys.length === 0 && item.links.some((link) => youtubeVideoId(link.url)),
@@ -36,9 +38,22 @@ export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
     }
   }
 
+
+
   const upsert = (saved: AdminItem) => {
     const exists = items.some((item) => item.id === saved.id)
     onItemsChange(exists ? items.map((item) => (item.id === saved.id ? saved : item)) : [...items, saved])
+  }
+  if (isImporting) {
+    return (
+      <ImportPage
+        onClose={() => setImporting(false)}
+        onImported={(item) => {
+          upsert(item)
+          setKind('clip')
+        }}
+      />
+    )
   }
 
   if (editing) {
@@ -112,6 +127,9 @@ export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
               Fetch missing frames ({missingFrames})
             </Button>
           )}
+          <Button variant="secondary" onPress={() => setImporting(true)}>
+            Import from YouTube
+          </Button>
           <Button onPress={() => setEditing({ item: null, session: Date.now() })}>New {kind}</Button>
         </div>
       </div>

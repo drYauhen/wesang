@@ -11,6 +11,7 @@ import type {
   PlatformListResponse,
   SettingsResponse,
   SiteSettings,
+  YoutubeVideosResponse,
 } from '@wesang/shared'
 
 export class ApiError extends Error {
@@ -70,6 +71,10 @@ export const api = {
   backfillFrames: () => request<{ candidates: number; filled: number }>('/frames/backfill', { method: 'POST' }),
   linkPreview: async (url: string) =>
     (await request<LinkPreviewResponse>('/link-preview', { method: 'POST', body: json({ url }) })).preview,
+
+  youtubeVideos: () => request<YoutubeVideosResponse>('/youtube/videos'),
+  importYoutube: async (videoId: string) =>
+    (await request<AdminItemResponse>(`/youtube/import/${videoId}`, { method: 'POST' })).item,
 
   settings: async () => (await request<SettingsResponse>('/settings')).settings,
   updateSettings: async (settings: SiteSettings) =>

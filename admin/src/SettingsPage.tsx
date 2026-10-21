@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Select } from '@wesang/ui'
+import { Button, Form, Select, TextField } from '@wesang/ui'
 import { FRAME_SPEEDS, type FrameSpeedId, type SiteSettings } from '@wesang/shared'
 import { api } from './api'
 
@@ -13,11 +13,16 @@ export function SettingsPage() {
   const [settings, setSettings] = useState<SiteSettings | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [channel, setChannel] = useState('')
+  const [channelError, setChannelError] = useState<string | null>(null)
 
   useEffect(() => {
     api
       .settings()
-      .then(setSettings)
+      .then((loaded) => {
+        setSettings(loaded)
+        setChannel(loaded.youtubeChannel ?? '')
+      })
       .catch((cause: Error) => setError(cause.message))
   }, [])
 
@@ -26,13 +31,18 @@ export function SettingsPage() {
     setSettings(next)
     setStatus('Saving…')
     setError(null)
+    setChannelError(null)
     try {
-      setSettings(await api.updateSettings(next))
+      const saved = await api.updateSettings(next)
+      setSettings(saved)
+      setChannel(saved.youtubeChannel ?? '')
       setStatus('Saved. The site uses it on the next page load.')
     } catch (cause) {
       setSettings(previous)
       setStatus(null)
-      setError(cause instanceof Error ? cause.message : 'Could not save.')
+      const fields = (cause as { fields?: Record<string, string> }).fields
+      if (fields?.youtubeChannel) setChannelError(fields.youtubeChannel)
+      else setError(cause instanceof Error ? cause.message : 'Could not save.')
     }
   }
 
@@ -51,6 +61,34 @@ export function SettingsPage() {
         </div>
       ) : (
         !error && <p>Loading…</p>
+      )}
+
+      <h2 className="settings-heading">YouTube</h2>
+      {settings && (
+        <Form
+          className="settings-field"
+          validationBehavior="aria"
+          validationErrors={channelError ? { youtubeChannel: channelError } : {}}
+          onSubmit={(event) => {
+            event.preventDefault()
+            void save({ ...settings, youtubeChannel: channel.trim() || null })
+          }}
+        >
+          <TextField
+            name="youtubeChannel"
+            label="Channel for the import"
+            description="Handle (@wesang), channel link or channel id (UC…)."
+            placeholder="@wesang"
+            value={channel}
+            onChange={(value) => {
+              setChannel(value)
+              setChannelError(null)
+            }}
+          />
+          <Button type="submit" variant="secondary">
+            Save channel
+          </Button>
+        </Form>
       )}
       {status && (
         <p className="editor-hint" role="status">
