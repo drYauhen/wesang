@@ -175,6 +175,15 @@ Not urgent; technical reminders.
 - **Periodic upkeep:** bump `compatibility_date` (both Workers, now 2026-10-06) after reading the changelog; update dependencies (`npx npm-check-updates --workspaces --root`); move to the next Node LTS when it lands (Node 26 LTS is due late Oct 2026).
 - **Backups:** D1 Time Travel allows point-in-time restore (`wrangler d1 time-travel`); check retention on the current plan before relying on it. R2 has no versioning here.
 - **R2 orphans:** if the DB update fails right after an upload, the new object stays unreferenced (rare). A cleanup script could compare `items/` keys with `thumbnail_key`.
+- **Cross-posting (idea, not planned yet).** Upload a video once in the admin and create it on the platforms unpublished. Priority: **free**. Findings (Oct 2026, re-check before building):
+  - YouTube: `videos.insert` with OAuth, `private` / `unlisted` / scheduled; quota is free. Best path: the browser uploads the local file **straight to YouTube** (resumable upload, token from an OAuth flow in the admin Worker) — no R2, no Worker traffic, no size issue.
+  - TikTok: Content Posting API "Upload" = draft in the creator's inbox; app registration needed; unaudited apps are private-only and personal apps may never pass the audit — verify first.
+  - Instagram (Reels): Graph API needs a Business/Creator account + Meta app, takes the video from a public URL, **no drafts** (publishes immediately), ~50–100 posts/24 h.
+  - Facebook Pages: unpublished / scheduled uploads possible. Vimeo: OAuth upload with privacy. Suno: no API.
+  - X: no free tier for new developers since Feb 2026; ~$0.015 per post, ~$0.20 per post with a link; prepaid credits.
+  - Costs: R2 egress is free, storage 10 GB free then $0.015/GB-month, ops free at this scale; Workers bandwidth free. Do not keep original videos: put them in R2 only while a platform needs a URL, delete right after → ~$0. Workers free plan has 10 ms CPU per request: streaming 200 MB through a Worker must be tested (Workers Paid $5/month if needed).
+  - Google Drive (Eugene has it): Drive API is free; useful only if videos already live there (Worker pulls with drive.readonly and pushes to YouTube). Not usable as a source URL for Instagram (interstitial page for large files).
+  - Paid alternative without own code: cross-posting APIs (Ayrshare, upload-post, Buffer…), ~$20–50/month.
 - **YouTube API locally (for debugging the import / fetches):** Eugene can add `YOUTUBE_API_KEY=…` to `admin/.dev.vars` (git-ignored). Claude must never read that file or print the key — only run the dev server that uses it. Without it, YouTube calls locally return the "no key" state.
 - **Local dev quirks:** start the public dev server before the admin one (shared local state, SQLite lock on simultaneous start). A root `vite build` leaves `.wrangler/deploy/config.json`; a manual `wrangler deploy` in `packages/ui` then refuses to run — delete that generated file (CI is unaffected).
 - **Wall: infinite loading / paging** once there are many clips (today all items load at once).
