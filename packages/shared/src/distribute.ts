@@ -1,0 +1,228 @@
+// Distribute: upload one video once and create it on several platforms.
+// Platforms are described as data, so the admin form renders their fields and
+// limits by itself; adding a platform = a spec here + an adapter in the admin Worker.
+
+import type { Validation } from './admin.ts'
+
+export type FieldType = 'text' | 'textarea' | 'select' | 'boolean' | 'datetime'
+
+export interface FieldSpec {
+  id: string
+  label: string
+  type: FieldType
+  description?: string
+  options?: Array<{ id: string; label: string }>
+  default?: string | boolean | null
+  required?: boolean
+}
+
+/** How the video reaches the platform. */
+export type Delivery =
+  /** The browser uploads the file straight to the platform with a short-lived token (no R2, no Worker traffic). */
+  | 'browser-direct'
+  /** The platform fetches the file from a temporary public R2 URL (deleted afterwards). */
+  | 'temporary-url'
+  /** The Worker streams the file to the platform in chunks. */
+  | 'server-stream'
+
+export interface PlatformSpec {
+  /** Same ids as `platforms` / BrandIcon. */
+  id: string
+  label: string
+  status: 'available' | 'planned'
+  delivery: Delivery
+  limits: { title: number; description: number }
+  /** Platform-only fields, besides the common title / description / tags. */
+  fields: FieldSpec[]
+  /** Short note shown in the admin (e.g. why it is planned only). */
+  note?: string
+}
+
+export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
+  {
+    id: 'youtube',
+    label: 'YouTube',
+    status: 'available',
+    delivery: 'browser-direct',
+    limits: { title: 100, description: 5000 },
+    note: 'YouTube decides Short vs. regular video from the file: vertical or square and up to 3 minutes becomes a Short.',
+    fields: [
+      {
+        id: 'privacy',
+        label: 'Visibility',
+        type: 'select',
+        options: [
+          { id: 'private', label: 'Private' },
+          { id: 'unlisted', label: 'Unlisted' },
+          { id: 'public', label: 'Public' },
+        ],
+        default: 'private',
+        required: true,
+      },
+      {
+        id: 'madeForKids',
+        label: 'Made for kids',
+        type: 'boolean',
+        description: 'YouTube requires this answer for every video.',
+        default: false,
+        required: true,
+      },
+      {
+        id: 'categoryId',
+        label: 'Category',
+        type: 'select',
+        options: [
+          { id: '10', label: 'Music' },
+          { id: '1', label: 'Film & Animation' },
+          { id: '24', label: 'Entertainment' },
+          { id: '22', label: 'People & Blogs' },
+        ],
+        default: '10',
+        required: true,
+      },
+      {
+        id: 'publishAt',
+        label: 'Publish at',
+        type: 'datetime',
+        description: 'Optional: stays private until then, then goes public.',
+        default: null,
+      },
+    ],
+  },
+  {
+    id: 'tiktok',
+    label: 'TikTok',
+    status: 'planned',
+    delivery: 'server-stream',
+    limits: { title: 150, description: 2200 },
+    fields: [],
+    note: 'Draft in the TikTok inbox via the Content Posting API (app registration needed).',
+  },
+  {
+    id: 'instagram',
+    label: 'Instagram',
+    status: 'planned',
+    delivery: 'temporary-url',
+    limits: { title: 0, description: 2200 },
+    fields: [],
+    note: 'Reels publish immediately: the API has no drafts.',
+  },
+  {
+    id: 'facebook',
+    label: 'Facebook',
+    status: 'planned',
+    delivery: 'temporary-url',
+    limits: { title: 255, description: 5000 },
+    fields: [],
+  },
+  {
+    id: 'vimeo',
+    label: 'Vimeo',
+    status: 'planned',
+    delivery: 'browser-direct',
+    limits: { title: 128, description: 5000 },
+    fields: [],
+  },
+]
+
+export function distributionPlatform(id: string): PlatformSpec | undefined {
+  return DISTRIBUTION_PLATFORMS.find((platform) => platform.id === id)
+}
+
+export type TargetStatus = 'pending' | 'uploading' | 'processing' | 'done' | 'failed'
+
+export interface ReleaseInput {
+  title: string
+  description: string
+  tags: string[]
+  /** Platform id → values of its own fields. */
+  targets: Record<string, Record<string, string | boolean | null>>
+  /** Also create a hidden clip in We Sang linking to the uploads. */
+  createItem: boolean
+}
+
+export interface ReleaseTarget {
+  id: string
+  platform: string
+  status: TargetStatus
+  options: Record<string, string | boolean | null>
+  remoteId: string | null
+  remoteUrl: string | null
+  error: string | null
+  updatedAt: string
+}
+
+export interface Release {
+  id: string
+  title: string
+  description: string
+  tags: string[]
+  itemId: string | null
+  createdAt: string
+  targets: ReleaseTarget[]
+}
+
+export interface Connection {
+  platform: string
+  /** Account name on the platform, e.g. the channel title. */
+  accountName: string | null
+  connectedAt: string
+}
+
+/**
+ * Checks the common fields against every chosen platform's limits and each
+ * platform's own fields. Error keys: `title`, `targets.youtube.privacy`, …
+ */
+export function validateRelease(raw: unknown): Validation<ReleaseInput> {
+  const data = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  const errors: Record<string, string> = {}
+  const title = typeof data.title === 'string' ? data.title.trim() : ''
+  const description = typeof data.description === 'string' ? data.description.trim() : ''
+  const tags = Array.isArray(data.tags) ? data.tags.filter((tag): tag is string => typeof tag === 'string').map((tag) => tag.trim()).filter(Boolean) : []
+  const rawTargets = (typeof data.targets === 'object' && data.targets !== null ? data.targets : {}) as Record<string, unknown>
+
+  if (!title) errors.title = 'Title is required.'
+  const targets: ReleaseInput['targets'] = {}
+  const ids = Object.keys(rawTargets)
+  if (ids.length === 0) errors.targets = 'Choose at least one platform.'
+
+  for (const id of ids) {
+    const spec = distributionPlatform(id)
+    if (!spec || spec.status !== 'available') {
+      errors[`targets.${id}`] = 'This platform is not available yet.'
+      continue
+    }
+    if (spec.limits.title && title.length > spec.limits.title) errors.title = `${spec.label}: at most ${spec.limits.title} characters.`
+    if (description.length > spec.limits.description) errors.description = `${spec.label}: at most ${spec.limits.description} characters.`
+
+    const values = (typeof rawTargets[id] === 'object' && rawTargets[id] !== null ? rawTargets[id] : {}) as Record<string, unknown>
+    const out: Record<string, string | boolean | null> = {}
+    for (const field of spec.fields) {
+      const value = values[field.id] ?? field.default ?? null
+      const key = `targets.${id}.${field.id}`
+      if (field.type === 'boolean') {
+        if (typeof value !== 'boolean') errors[key] = 'Choose yes or no.'
+        out[field.id] = value === true
+      } else if (field.type === 'select') {
+        if (!field.options?.some((option) => option.id === value)) errors[key] = 'Choose an option.'
+        out[field.id] = typeof value === 'string' ? value : null
+      } else if (field.type === 'datetime') {
+        if (value !== null && (typeof value !== 'string' || Number.isNaN(Date.parse(value)))) errors[key] = 'Use a valid date and time.'
+        else if (typeof value === 'string' && Date.parse(value) < Date.now()) errors[key] = 'Choose a time in the future.'
+        out[field.id] = typeof value === 'string' ? value : null
+      } else {
+        if (field.required && (typeof value !== 'string' || !value.trim())) errors[key] = 'Required.'
+        out[field.id] = typeof value === 'string' ? value.trim() : null
+      }
+    }
+    targets[id] = out
+  }
+
+  // YouTube: a scheduled publish only works for private videos.
+  if (targets.youtube?.publishAt && targets.youtube.privacy !== 'private') {
+    errors['targets.youtube.publishAt'] = 'Scheduling needs visibility "Private".'
+  }
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors }
+  return { ok: true, value: { title, description, tags, targets, createItem: data.createItem !== false } }
+}
