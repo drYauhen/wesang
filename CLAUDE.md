@@ -186,7 +186,7 @@ Not urgent; technical reminders.
 - **Periodic upkeep:** bump `compatibility_date` (both Workers, now 2026-10-06) after reading the changelog; update dependencies (`npx npm-check-updates --workspaces --root`); move to the next Node LTS when it lands (Node 26 LTS is due late Oct 2026).
 - **Backups:** D1 Time Travel allows point-in-time restore (`wrangler d1 time-travel`); check retention on the current plan before relying on it. R2 has no versioning here.
 - **R2 orphans:** if the DB update fails right after an upload, the new object stays unreferenced (rare). A cleanup script could compare `items/` keys with `thumbnail_key`.
-- **Distribute — more platforms.** YouTube works (see the Distribute section). TikTok inbox drafts work (sandbox, public posting verified); Instagram Reels built (publish immediately). Next candidates: Vimeo, Facebook Pages.
+- **Distribute — more platforms.** YouTube works (see the Distribute section). TikTok inbox drafts work (sandbox, public posting verified); Instagram Reels work (development mode, verified Oct 2026; publish immediately). Next candidates: Vimeo, Facebook Pages.
 - **Cross-posting findings (Oct 2026).** Upload a video once in the admin and create it on the platforms unpublished. Priority: **free**. Findings (Oct 2026, re-check before building):
   - YouTube: `videos.insert` with OAuth, `private` / `unlisted` / scheduled; quota is free. Best path: the browser uploads the local file **straight to YouTube** (resumable upload, token from an OAuth flow in the admin Worker) — no R2, no Worker traffic, no size issue.
   - TikTok: Content Posting API "Upload" = draft in the creator's inbox; app registration needed; unaudited apps are private-only and personal apps may never pass the audit — verify first.
