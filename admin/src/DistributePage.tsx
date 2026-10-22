@@ -2,14 +2,18 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { BrandIcon, Button, Checkbox, DropZone, FileTrigger, Form, ProgressBar, Select, Switch, TextField } from '@wesang/ui'
 import {
   DISTRIBUTION_PLATFORMS,
+  instagramCaption,
+  renderDescription,
+  samePlace,
   validateRelease,
   type Connection,
   type FieldErrors,
   type FieldSpec,
   type PlatformSpec,
   type Release,
+  type SiteSettings,
 } from '@wesang/shared'
-import { api, ApiError, type AdminItem } from './api'
+import { api, ApiError, type AdminItem, type Platform } from './api'
 import { chunkedUpload } from './chunkedUpload'
 import { resumableUpload } from './resumableUpload'
 
@@ -84,9 +88,46 @@ function PlatformField({
   )
 }
 
+/** What one platform will get: its rendered description, with the length against its limit. */
+function DescriptionPreview({ text, limit, copy }: { text: string; limit: number; copy?: boolean }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <details className="distribute-preview">
+      <summary>
+        Description preview · {text.length}
+        {limit > 0 && ` / ${limit}`} characters
+      </summary>
+      {limit > 0 && text.length > limit && <p className="editor-error">Too long for this platform.</p>}
+      <pre className="description-preview">{text || '(empty)'}</pre>
+      {copy && (
+        <Button
+          variant="secondary"
+          onPress={() =>
+            void navigator.clipboard.writeText(text).then(() => {
+              setCopied(true)
+              setTimeout(() => setCopied(false), 2000)
+            })
+          }
+        >
+          {copied ? 'Copied' : 'Copy caption'}
+        </Button>
+      )}
+    </details>
+  )
+}
+
+interface DistributePageProps {
+  items: AdminItem[]
+  platforms: Platform[]
+  onItemCreated: (item: AdminItem) => void
+}
+
 /** Upload one video once, create it on the chosen platforms. */
-export function DistributePage({ onItemCreated }: { onItemCreated: (item: AdminItem) => void }) {
+export function DistributePage({ items, platforms, onItemCreated }: DistributePageProps) {
   const [connections, setConnections] = useState<Connection[] | null>(null)
+  const [settings, setSettings] = useState<SiteSettings | null>(null)
+  /** The clip this video belongs to: its links go into the descriptions, new links are added to it. */
+  const [startFrom, setStartFrom] = useState<AdminItem | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -112,6 +153,7 @@ export function DistributePage({ onItemCreated }: { onItemCreated: (item: AdminI
       })
       .catch((error: Error) => setFormError(error.message))
     api.releases().then(setHistory).catch(() => undefined)
+    api.settings().then(setSettings).catch(() => undefined)
   }, [])
 
   // Leaving the page would cut an upload.
@@ -123,6 +165,36 @@ export function DistributePage({ onItemCreated }: { onItemCreated: (item: AdminI
   }, [isBusy])
 
   const connected = useMemo(() => new Set(connections?.map((connection) => connection.platform)), [connections])
+  const labels = useMemo(() => Object.fromEntries(platforms.map((platform) => [platform.id, platform.label])), [platforms])
+  const clips = useMemo(
+    () => items.filter((item) => item.kind === 'clip').sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [items],
+  )
+
+  /** Fills the form from a clip; chooses the connected platforms it is not on yet. */
+  function chooseStart(id: string) {
+    const item = clips.find((candidate) => candidate.id === id) ?? null
+    setStartFrom(item)
+    if (!item) return
+    setTitle(item.title)
+    setDescription(item.description ?? '')
+    setTagsText(item.tags.join(', '))
+    const linked = new Set(item.links.map((link) => link.platform))
+    setChosen(new Set([...connected].filter((platform) => !samePlace(platform).some((id) => linked.has(id)))))
+  }
+
+  const describeFor = (platform: string) =>
+    settings
+      ? renderDescription({
+          template: settings.descriptionTemplate,
+          linkLine: settings.descriptionLinkLine,
+          title,
+          body: description,
+          links: startFrom?.links ?? [],
+          labels,
+          target: platform,
+        })
+      : description
 
   async function distribute(event: FormEvent) {
     event.preventDefault()
@@ -133,6 +205,7 @@ export function DistributePage({ onItemCreated }: { onItemCreated: (item: AdminI
       tags: tagsText.split(','),
       targets: Object.fromEntries([...chosen].map((id) => [id, values[id]])),
       createItem,
+      itemId: startFrom?.id ?? null,
     }
     const result = validateRelease(input)
     const fileError = file ? {} : { file: 'Choose a video file.' }
@@ -252,6 +325,19 @@ export function DistributePage({ onItemCreated }: { onItemCreated: (item: AdminI
       <Form className="editor distribute" validationBehavior="aria" validationErrors={errors as Record<string, string>} onSubmit={distribute}>
         <h2>Distribute a video</h2>
 
+        <div className="settings-field">
+          <Select
+            name="itemId"
+            label="Start from"
+            description="An existing clip: fills the form, and its links (YouTube, Suno…) go into the descriptions. New links are added to it."
+            placeholder="New video"
+            options={[{ id: '', label: 'New video' }, ...clips.map((clip) => ({ id: clip.id, label: clip.title }))]}
+            value={startFrom?.id ?? null}
+            onChange={chooseStart}
+            isDisabled={isBusy}
+          />
+        </div>
+
         <DropZone
           className="distribute-file"
           acceptedTypes={['video/mp4', 'video/quicktime', 'video/webm', 'video/x-matroska', 'video/x-msvideo']}
@@ -273,7 +359,14 @@ export function DistributePage({ onItemCreated }: { onItemCreated: (item: AdminI
         </DropZone>
 
         <TextField name="title" label="Title" value={title} onChange={setTitle} />
-        <TextField name="description" label="Description" multiline value={description} onChange={setDescription} />
+        <TextField
+          name="description"
+          label="Description"
+          description="Your text ({body} of the template in Settings). The links are added per platform: see the preview under each one."
+          multiline
+          value={description}
+          onChange={setDescription}
+        />
         <TextField name="tags" label="Tags" description="Comma separated" value={tagsText} onChange={setTagsText} />
 
         <fieldset className="editor-links">
@@ -315,6 +408,14 @@ export function DistributePage({ onItemCreated }: { onItemCreated: (item: AdminI
                     ))}
                   </div>
                 )}
+                {isOn && (
+                  <DescriptionPreview
+                    text={spec.id === 'instagram' ? instagramCaption(describeFor(spec.id), tagsText.split(',').map((tag) => tag.trim()).filter(Boolean)) : describeFor(spec.id)}
+                    limit={spec.id === 'instagram' ? 2200 : spec.limits.description}
+                    // TikTok drafts take no caption: paste it in the app.
+                    copy={spec.id === 'tiktok'}
+                  />
+                )}
                 {progress[spec.id] && (
                   <div className="distribute-progress" data-state={progress[spec.id].state}>
                     <ProgressBar
@@ -334,9 +435,13 @@ export function DistributePage({ onItemCreated }: { onItemCreated: (item: AdminI
           })}
         </fieldset>
 
-        <Switch isSelected={createItem} onChange={setCreateItem}>
-          Also create a hidden clip in We Sang
-        </Switch>
+        {startFrom ? (
+          <p className="editor-hint">New links are added to “{startFrom.title}”.</p>
+        ) : (
+          <Switch isSelected={createItem} onChange={setCreateItem}>
+            Also create a hidden clip in We Sang
+          </Switch>
+        )}
 
         {formError && (
           <p className="editor-error" role="alert">

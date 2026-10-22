@@ -82,7 +82,8 @@ export function ImportRoute() {
 }
 
 export function DistributeRoute() {
-  return <DistributePage onItemCreated={useUpsert()} />
+  const { items, platforms } = useAdmin()
+  return <DistributePage items={items} platforms={platforms} onItemCreated={useUpsert()} />
 }
 
 export function SettingsRoute() {

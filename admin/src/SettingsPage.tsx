@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Form, Select, TextField } from '@wesang/ui'
-import { FRAME_SPEEDS, type FrameSpeedId, type SiteSettings } from '@wesang/shared'
+import { FRAME_SPEEDS, renderDescription, type FrameSpeedId, type SiteSettings } from '@wesang/shared'
 import { api, type Platform } from './api'
 import { ConnectionsBlock } from './ConnectionsBlock'
 import { PlatformOrderBlock } from './PlatformOrderBlock'
@@ -9,6 +9,17 @@ const SPEED_OPTIONS = FRAME_SPEEDS.map((speed) => ({
   id: speed.id,
   label: `${speed.label} — ${(speed.intervalMs / 1000).toFixed(1)} s per frame`,
 }))
+
+/** Shown under the template: what Instagram would get for a clip with these links. */
+const EXAMPLE = {
+  title: 'Neon Rain',
+  body: 'A song about a city that never sleeps.',
+  links: [
+    { platform: 'youtube', url: 'https://www.youtube.com/watch?v=…' },
+    { platform: 'suno', url: 'https://suno.com/song/…' },
+    { platform: 'instagram', url: 'https://www.instagram.com/reel/…' },
+  ],
+}
 
 /** Site settings; the public site picks them up without a redeploy. */
 interface SettingsPageProps {
@@ -21,16 +32,22 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
   const [settings, setSettings] = useState<SiteSettings | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [channel, setChannel] = useState('')
-  const [channelError, setChannelError] = useState<string | null>(null)
+  const [template, setTemplate] = useState('')
+  const [linkLine, setLinkLine] = useState('')
+
+  function show(loaded: SiteSettings) {
+    setSettings(loaded)
+    setChannel(loaded.youtubeChannel ?? '')
+    setTemplate(loaded.descriptionTemplate)
+    setLinkLine(loaded.descriptionLinkLine)
+  }
 
   useEffect(() => {
     api
       .settings()
-      .then((loaded) => {
-        setSettings(loaded)
-        setChannel(loaded.youtubeChannel ?? '')
-      })
+      .then(show)
       .catch((cause: Error) => setError(cause.message))
   }, [])
 
@@ -39,20 +56,21 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
     setSettings(next)
     setStatus('Saving…')
     setError(null)
-    setChannelError(null)
+    setFieldErrors({})
     try {
-      const saved = await api.updateSettings(next)
-      setSettings(saved)
-      setChannel(saved.youtubeChannel ?? '')
-      setStatus('Saved. The site uses it on the next page load.')
+      show(await api.updateSettings(next))
+      setStatus('Saved.')
     } catch (cause) {
       setSettings(previous)
       setStatus(null)
       const fields = (cause as { fields?: Record<string, string> }).fields
-      if (fields?.youtubeChannel) setChannelError(fields.youtubeChannel)
+      if (fields && Object.keys(fields).length > 0) setFieldErrors(fields)
       else setError(cause instanceof Error ? cause.message : 'Could not save.')
     }
   }
+
+  const clearError = (key: string) =>
+    setFieldErrors((current) => Object.fromEntries(Object.entries(current).filter(([name]) => name !== key)))
 
   return (
     <section className="page">
@@ -75,12 +93,66 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
 
       <ConnectionsBlock connectResult={connectResult} />
 
+      <h2 className="settings-heading">Description template</h2>
+      <p className="editor-hint">
+        Distribute builds each platform's description from this template. A platform never gets a link to itself:
+        Instagram gets the YouTube link, YouTube the Instagram one.
+      </p>
+      {settings && (
+        <Form
+          className="settings-field settings-template"
+          validationBehavior="aria"
+          validationErrors={fieldErrors}
+          onSubmit={(event) => {
+            event.preventDefault()
+            void save({ ...settings, descriptionTemplate: template, descriptionLinkLine: linkLine })
+          }}
+        >
+          <TextField
+            name="descriptionTemplate"
+            label="Template"
+            description="{body}: the text written for the video. {links}: one line per link of the clip. {title}: the title."
+            multiline
+            value={template}
+            onChange={(value) => {
+              setTemplate(value)
+              clearError('descriptionTemplate')
+            }}
+          />
+          <TextField
+            name="descriptionLinkLine"
+            label="Link line"
+            description="{label}: the platform name. {url}: the link."
+            value={linkLine}
+            onChange={(value) => {
+              setLinkLine(value)
+              clearError('descriptionLinkLine')
+            }}
+          />
+          <div>
+            <p className="editor-hint">Example for Instagram (a clip with YouTube, Suno and Instagram links):</p>
+            <pre className="description-preview">
+              {renderDescription({
+                template,
+                linkLine,
+                ...EXAMPLE,
+                labels: Object.fromEntries(platforms.map((platform) => [platform.id, platform.label])),
+                target: 'instagram',
+              })}
+            </pre>
+          </div>
+          <Button type="submit" variant="secondary">
+            Save template
+          </Button>
+        </Form>
+      )}
+
       <h2 className="settings-heading">YouTube import</h2>
       {settings && (
         <Form
           className="settings-field"
           validationBehavior="aria"
-          validationErrors={channelError ? { youtubeChannel: channelError } : {}}
+          validationErrors={fieldErrors.youtubeChannel ? { youtubeChannel: fieldErrors.youtubeChannel } : {}}
           onSubmit={(event) => {
             event.preventDefault()
             void save({ ...settings, youtubeChannel: channel.trim() || null })
@@ -94,7 +166,7 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
             value={channel}
             onChange={(value) => {
               setChannel(value)
-              setChannelError(null)
+              clearError('youtubeChannel')
             }}
           />
           <Button type="submit" variant="secondary">

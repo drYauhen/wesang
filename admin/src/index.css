@@ -262,8 +262,21 @@ body {
 }
 
 /* Same width as the connected accounts list. */
-.platform-order {
+.platform-order,
+.settings-template {
   max-width: 640px;
+}
+
+/* A rendered description: line breaks as they will be posted. */
+.description-preview {
+  margin: var(--ws-space-1) 0 0;
+  padding: var(--ws-space-2) var(--ws-space-3);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-bg-surface);
+  font: inherit;
+  font-size: var(--ws-font-size-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .editor-field-with-action {
@@ -409,6 +422,22 @@ body {
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   align-items: end;
   gap: var(--ws-space-3);
+}
+
+.distribute-preview {
+  display: grid;
+  gap: var(--ws-space-2);
+  justify-items: start;
+
+  & summary {
+    cursor: pointer;
+    color: var(--ws-text-muted);
+    font-size: var(--ws-font-size-sm);
+  }
+
+  & .description-preview {
+    justify-self: stretch;
+  }
 }
 
 .distribute-progress {
