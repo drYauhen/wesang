@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Connection, ErrorResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
+import { revokeTiktok } from './tiktok.ts'
 import { decryptJson } from './tokens.ts'
 
 export const connections = new Hono<{ Bindings: Env; Variables: AccessVariables }>()
@@ -14,7 +15,7 @@ connections.get('/', async (c) => {
   })
 })
 
-/** Forgets the account here and, for Google, revokes the token there too. */
+/** Forgets the account here and revokes the token at the platform too. */
 connections.delete('/:platform', async (c) => {
   const platform = c.req.param('platform')
   const row = await c.env.DB.prepare('SELECT token_data FROM connections WHERE platform = ?').bind(platform).first<{ token_data: string }>()
@@ -30,6 +31,7 @@ connections.delete('/:platform', async (c) => {
       }).catch(() => undefined)
     }
   }
+  if (platform === 'tiktok') await revokeTiktok(c.env, row.token_data)
   await c.env.DB.prepare('DELETE FROM connections WHERE platform = ?').bind(platform).run()
   console.log(JSON.stringify({ message: 'Platform disconnected', platform, by: c.get('email') }))
   return c.body(null, 204)

@@ -31,6 +31,9 @@ export interface PlatformSpec {
   label: string
   status: 'available' | 'planned'
   delivery: Delivery
+  /** OAuth flow of the admin Worker: `/api/oauth/<oauth>/start`. */
+  oauth?: string
+  /** 0 = the platform does not take this field (no limit checked). */
   limits: { title: number; description: number }
   /** Platform-only fields, besides the common title / description / tags. */
   fields: FieldSpec[]
@@ -44,6 +47,7 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     label: 'YouTube',
     status: 'available',
     delivery: 'browser-direct',
+    oauth: 'google',
     limits: { title: 100, description: 5000 },
     note: 'YouTube decides Short vs. regular video from the file: vertical or square and up to 3 minutes becomes a Short.',
     fields: [
@@ -92,11 +96,13 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
   {
     id: 'tiktok',
     label: 'TikTok',
-    status: 'planned',
+    status: 'available',
     delivery: 'server-stream',
-    limits: { title: 150, description: 2200 },
+    oauth: 'tiktok',
+    // Inbox drafts take no metadata: caption, sound and privacy are set in the TikTok app.
+    limits: { title: 0, description: 0 },
     fields: [],
-    note: 'Draft in the TikTok inbox via the Content Posting API (app registration needed).',
+    note: 'Goes to the TikTok inbox as a draft. Add the caption and post it in the TikTok app.',
   },
   {
     id: 'instagram',
@@ -193,7 +199,7 @@ export function validateRelease(raw: unknown): Validation<ReleaseInput> {
       continue
     }
     if (spec.limits.title && title.length > spec.limits.title) errors.title = `${spec.label}: at most ${spec.limits.title} characters.`
-    if (description.length > spec.limits.description) errors.description = `${spec.label}: at most ${spec.limits.description} characters.`
+    if (spec.limits.description && description.length > spec.limits.description) errors.description = `${spec.label}: at most ${spec.limits.description} characters.`
 
     const values = (typeof rawTargets[id] === 'object' && rawTargets[id] !== null ? rawTargets[id] : {}) as Record<string, unknown>
     const out: Record<string, string | boolean | null> = {}

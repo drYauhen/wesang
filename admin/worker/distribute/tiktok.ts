@@ -1,0 +1,219 @@
+import { Hono } from 'hono'
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import type { AccessVariables } from '../access.ts'
+import { NotConnectedError } from './google.ts'
+import { decryptJson, encryptJson } from './tokens.ts'
+
+// TikTok: Login Kit (OAuth v2) + Content Posting API "Upload" (inbox drafts).
+// Delivery: server-stream. TikTok's upload URL is not known to allow CORS, so the
+// browser sends the file in chunks to the admin Worker, which streams each chunk
+// on to TikTok. The draft lands in the account's TikTok inbox; caption, sound and
+// privacy are set in the TikTok app when posting (the inbox API takes no metadata).
+
+type AdminEnv = { Bindings: Env; Variables: AccessVariables }
+
+const API = 'https://open.tiktokapis.com/v2'
+const SCOPES = ['user.info.basic', 'video.upload']
+
+/** TikTok: chunks of 5–64 MB, the last one may be bigger; files under 5 MB go whole. */
+const CHUNK_BYTES = 10 * 1024 * 1024
+
+interface TiktokTokens {
+  refreshToken: string
+  accessToken: string
+  /** Epoch ms. */
+  expiresAt: number
+  openId: string
+}
+
+interface TokenResponse {
+  access_token?: string
+  refresh_token?: string
+  expires_in?: number
+  open_id?: string
+  error?: string
+  error_description?: string
+}
+
+function client(env: Env) {
+  const vars = env as { TIKTOK_CLIENT_KEY?: string; TIKTOK_CLIENT_SECRET?: string }
+  if (!vars.TIKTOK_CLIENT_KEY || !vars.TIKTOK_CLIENT_SECRET) return null
+  return { key: vars.TIKTOK_CLIENT_KEY, secret: vars.TIKTOK_CLIENT_SECRET }
+}
+
+const redirectUri = (requestUrl: string) => `${new URL(requestUrl).origin}/api/oauth/tiktok/callback`
+
+async function tokenRequest(params: Record<string, string>) {
+  const res = await fetch(`${API}/oauth/token/`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'cache-control': 'no-cache' },
+    body: new URLSearchParams(params),
+  })
+  const data = (await res.json().catch(() => ({}))) as TokenResponse
+  if (!res.ok || !data.access_token || !data.refresh_token) {
+    throw new Error(data.error_description || data.error || `TikTok token endpoint: HTTP ${res.status}`)
+  }
+  return data
+}
+
+const toStored = (data: TokenResponse, openId?: string): TiktokTokens => ({
+  refreshToken: data.refresh_token!,
+  accessToken: data.access_token!,
+  expiresAt: Date.now() + (data.expires_in ?? 86_400) * 1000,
+  openId: data.open_id ?? openId ?? '',
+})
+
+/** A valid access token for the connected TikTok account, refreshed when needed. */
+export async function tiktokAccessToken(env: Env): Promise<string> {
+  const row = await env.DB.prepare(`SELECT token_data FROM connections WHERE platform = 'tiktok'`).first<{ token_data: string }>()
+  if (!row) throw new NotConnectedError('Connect TikTok in Settings first.')
+  const tokens = await decryptJson<TiktokTokens>(env, row.token_data)
+  if (tokens.expiresAt - Date.now() > 5 * 60_000) return tokens.accessToken
+
+  const app = client(env)
+  if (!app) throw new NotConnectedError('TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET secrets are missing.')
+  // TikTok may rotate the refresh token: always store the new pair.
+  const next = toStored(
+    await tokenRequest({ client_key: app.key, client_secret: app.secret, grant_type: 'refresh_token', refresh_token: tokens.refreshToken }),
+    tokens.openId,
+  )
+  await env.DB.prepare(`UPDATE connections SET token_data = ? WHERE platform = 'tiktok'`).bind(await encryptJson(env, next)).run()
+  return next.accessToken
+}
+
+/** Revokes the stored token at TikTok (best effort, on disconnect). */
+export async function revokeTiktok(env: Env, tokenData: string) {
+  const app = client(env)
+  const tokens = await decryptJson<TiktokTokens>(env, tokenData).catch(() => null)
+  if (!app || !tokens) return
+  await fetch(`${API}/oauth/revoke/`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_key: app.key, client_secret: app.secret, token: tokens.accessToken }),
+  }).catch(() => undefined)
+}
+
+interface ApiResponse<T> {
+  data?: T
+  error?: { code: string; message: string; log_id?: string }
+}
+
+async function call<T>(env: Env, path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${API}${path}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${await tiktokAccessToken(env)}`, 'content-type': 'application/json; charset=UTF-8' },
+    body: JSON.stringify(body),
+  })
+  const result = (await res.json().catch(() => ({}))) as ApiResponse<T>
+  if (!res.ok || (result.error && result.error.code !== 'ok') || !result.data) {
+    throw new Error(`TikTok: ${result.error?.message || result.error?.code || `HTTP ${res.status}`}`)
+  }
+  return result.data
+}
+
+export interface TiktokUpload {
+  publishId: string
+  uploadUrl: string
+  chunkSize: number
+  chunkCount: number
+}
+
+/** Opens an inbox (draft) upload for a file of `size` bytes. */
+export async function startTiktokUpload(env: Env, size: number): Promise<TiktokUpload> {
+  // Under two chunks: one piece (TikTok allows up to 64 MB in one).
+  const chunkSize = size < 2 * CHUNK_BYTES ? size : CHUNK_BYTES
+  // The remainder rides with the last chunk.
+  const chunkCount = Math.floor(size / chunkSize)
+  const data = await call<{ publish_id: string; upload_url: string }>(env, '/post/publish/inbox/video/init/', {
+    source_info: { source: 'FILE_UPLOAD', video_size: size, chunk_size: chunkSize, total_chunk_count: chunkCount },
+  })
+  return { publishId: data.publish_id, uploadUrl: data.upload_url, chunkSize, chunkCount }
+}
+
+/** Only TikTok's own upload hosts may be targeted through the chunk relay. */
+export function isTiktokUploadUrl(value: string) {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && (url.hostname === 'tiktokapis.com' || url.hostname.endsWith('.tiktokapis.com'))
+  } catch {
+    return false
+  }
+}
+
+/** Streams one chunk of the request body to TikTok's upload URL. */
+export async function relayTiktokChunk(uploadUrl: string, request: Request): Promise<Response> {
+  const length = Number(request.headers.get('content-length'))
+  const range = request.headers.get('content-range')
+  if (!request.body || !length || !range) return new Response('Expected a body, Content-Length and Content-Range.', { status: 422 })
+  // A fixed length so TikTok gets Content-Length instead of a chunked body.
+  const { readable, writable } = new FixedLengthStream(length)
+  const piping = request.body.pipeTo(writable)
+  const res = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: { 'content-type': request.headers.get('content-type') || 'video/mp4', 'content-range': range, 'content-length': String(length) },
+    body: readable,
+  })
+  await piping.catch(() => undefined)
+  return new Response(res.ok ? null : await res.text(), { status: res.status })
+}
+
+export type TiktokPublishStatus = 'PROCESSING_UPLOAD' | 'PROCESSING_DOWNLOAD' | 'SEND_TO_USER_INBOX' | 'PUBLISH_COMPLETE' | 'FAILED'
+
+export async function tiktokPublishStatus(env: Env, publishId: string) {
+  return call<{ status: TiktokPublishStatus; fail_reason?: string }>(env, '/post/publish/status/fetch/', { publish_id: publishId })
+}
+
+export const tiktok = new Hono<AdminEnv>()
+
+tiktok.get('/start', (c) => {
+  const app = client(c.env)
+  if (!app) return c.text('Add the TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET secrets to the admin Worker first (see README).', 412)
+  const state = crypto.randomUUID()
+  setCookie(c, 'oauth_state', state, { httpOnly: true, secure: true, sameSite: 'Lax', path: '/api/oauth', maxAge: 600 })
+  const url = new URL('https://www.tiktok.com/v2/auth/authorize/')
+  url.search = new URLSearchParams({
+    client_key: app.key,
+    scope: SCOPES.join(','),
+    response_type: 'code',
+    redirect_uri: redirectUri(c.req.url),
+    state,
+  }).toString()
+  return c.redirect(url.toString())
+})
+
+tiktok.get('/callback', async (c) => {
+  const back = (result: string) => c.redirect(`/?page=settings&connect=${encodeURIComponent(result)}`)
+  const app = client(c.env)
+  const state = getCookie(c, 'oauth_state')
+  deleteCookie(c, 'oauth_state', { path: '/api/oauth' })
+  if (!app) return back('error:tiktok:missing-client')
+  if (c.req.query('error')) return back(`error:tiktok:${c.req.query('error')}`)
+  if (!state || state !== c.req.query('state')) return back('error:tiktok:state')
+
+  try {
+    const tokens = toStored(
+      await tokenRequest({
+        client_key: app.key,
+        client_secret: app.secret,
+        code: c.req.query('code') ?? '',
+        grant_type: 'authorization_code',
+        redirect_uri: redirectUri(c.req.url),
+      }),
+    )
+    const me = await fetch(`${API}/user/info/?fields=open_id,display_name`, { headers: { authorization: `Bearer ${tokens.accessToken}` } })
+    const name = ((await me.json().catch(() => null)) as { data?: { user?: { display_name?: string } } } | null)?.data?.user?.display_name
+
+    await c.env.DB.prepare(
+      `INSERT INTO connections (platform, account_name, token_data) VALUES ('tiktok', ?, ?)
+       ON CONFLICT (platform) DO UPDATE SET account_name = excluded.account_name, token_data = excluded.token_data,
+         connected_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
+    )
+      .bind(name ?? null, await encryptJson(c.env, tokens))
+      .run()
+    console.log(JSON.stringify({ message: 'TikTok connected', account: name, by: c.get('email') }))
+    return back('tiktok')
+  } catch (error) {
+    console.error(JSON.stringify({ message: 'TikTok connect failed', error: String(error) }))
+    return back('error:tiktok:token')
+  }
+})

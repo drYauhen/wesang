@@ -11,6 +11,7 @@ import {
 import type { AccessVariables } from '../access.ts'
 import { createItem } from '../items.ts'
 import { NotConnectedError } from './google.ts'
+import { isTiktokUploadUrl, relayTiktokChunk, startTiktokUpload, tiktokPublishStatus } from './tiktok.ts'
 import { startYoutubeUpload, youtubeVideoStatus } from './youtube-upload.ts'
 
 // Releases: one video distributed to several platforms. Each platform is a target
@@ -186,6 +187,55 @@ releases.post('/:id/youtube/session', async (c) => {
     const message = error instanceof Error ? error.message : String(error)
     await setTarget(c.env.DB, id, 'youtube', { status: 'failed', error: message })
     return fail(c, error instanceof NotConnectedError ? 412 : 502, message)
+  }
+})
+
+/** TikTok: open an inbox upload. Body: { size }. Returns the upload URL and the chunk plan for the browser. */
+releases.post('/:id/tiktok/session', async (c) => {
+  const id = c.req.param('id')
+  const release = await loadRelease(c.env.DB, id)
+  const target = release?.targets.find((candidate) => candidate.platform === 'tiktok')
+  if (!release || !target) return fail(c, 404, 'No TikTok target in this release.')
+  if (target.status === 'done') return fail(c, 409, 'Already sent to TikTok.')
+
+  const { size } = ((await c.req.json().catch(() => null)) ?? {}) as { size?: unknown }
+  if (typeof size !== 'number' || size <= 0) return fail(c, 422, 'Expected { size } of the file.')
+
+  try {
+    const upload = await startTiktokUpload(c.env, size)
+    await setTarget(c.env.DB, id, 'tiktok', { status: 'uploading', remoteId: upload.publishId })
+    return c.json(upload)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    await setTarget(c.env.DB, id, 'tiktok', { status: 'failed', error: message })
+    return fail(c, error instanceof NotConnectedError ? 412 : 502, message)
+  }
+})
+
+/** TikTok: relays one chunk (request body) to the upload URL in `x-upload-url`. Answers TikTok's status (206 / 201). */
+releases.put('/:id/tiktok/chunk', async (c) => {
+  const uploadUrl = c.req.header('x-upload-url') ?? ''
+  if (!isTiktokUploadUrl(uploadUrl)) return fail(c, 422, 'Not a TikTok upload URL.')
+  return relayTiktokChunk(uploadUrl, c.req.raw)
+})
+
+/** TikTok: where the upload is now. Marks the target done once the draft reached the inbox. */
+releases.post('/:id/tiktok/status', async (c) => {
+  const id = c.req.param('id')
+  const db = c.env.DB
+  const target = (await loadRelease(db, id))?.targets.find((candidate) => candidate.platform === 'tiktok')
+  if (!target?.remoteId) return fail(c, 404, 'No TikTok upload in this release.')
+
+  try {
+    const { status, fail_reason } = await tiktokPublishStatus(c.env, target.remoteId)
+    if (status === 'FAILED') await setTarget(db, id, 'tiktok', { status: 'failed', error: `TikTok: ${fail_reason ?? 'failed'}` })
+    else if (status === 'SEND_TO_USER_INBOX' || status === 'PUBLISH_COMPLETE') {
+      await setTarget(db, id, 'tiktok', { status: 'done' })
+      console.log(JSON.stringify({ message: 'Distributed', id, platform: 'tiktok', remoteId: target.remoteId, upload: status, by: c.get('email') }))
+    } else await setTarget(db, id, 'tiktok', { status: 'processing' })
+    return c.json({ status, failReason: fail_reason ?? null })
+  } catch (error) {
+    return fail(c, 502, error instanceof Error ? error.message : String(error))
   }
 })
 
