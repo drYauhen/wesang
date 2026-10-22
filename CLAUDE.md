@@ -135,7 +135,7 @@ Where things go:
 `item_links`: item_id, platform, url, sort_order (nullable, per-item override). One link per platform per item.
 `platforms`: id, label, sort_order (global priority).
 
-Link order rule: links with `item_links.sort_order` first (in that order), then the rest by `platforms.sort_order`. Platforms an item has no link for are skipped. The API returns `item.links` already ordered — `links[0]` is the default everywhere. The admin edits the global priority; per-item override exists in the schema, UI for it is optional/later.
+Link order rule: links with `item_links.sort_order` first (in that order), then the rest by `platforms.sort_order`. Platforms an item has no link for are skipped. The API returns `item.links` already ordered — `links[0]` is the default everywhere. The admin edits the global priority (Settings → Platform order); per-item override exists in the schema, UI for it is optional/later.
 
 Site settings: `settings` table (key → JSON), defaults in `@wesang/shared` `DEFAULT_SETTINGS`; public `GET /api/settings`, admin `PUT /api/settings`. A new setting = add it to `SiteSettings`, defaults, `settingsFromRows`, `validateSettings` and the admin Settings page — no migration.
 
@@ -186,7 +186,16 @@ Not urgent; technical reminders.
 - **Periodic upkeep:** bump `compatibility_date` (both Workers, now 2026-10-06) after reading the changelog; update dependencies (`npx npm-check-updates --workspaces --root`); move to the next Node LTS when it lands (Node 26 LTS is due late Oct 2026).
 - **Backups:** D1 Time Travel allows point-in-time restore (`wrangler d1 time-travel`); check retention on the current plan before relying on it. R2 has no versioning here.
 - **R2 orphans:** if the DB update fails right after an upload, the new object stays unreferenced (rare). A cleanup script could compare `items/` keys with `thumbnail_key`.
-- **Distribute — more platforms.** YouTube works (see the Distribute section). TikTok inbox drafts work (sandbox, public posting verified); Instagram Reels work (development mode, verified Oct 2026; publish immediately). Next candidates: Vimeo, Facebook Pages.
+- **Distribute — status and ideas.** YouTube, TikTok (inbox drafts, sandbox, public posting verified) and Instagram (Reels, development mode, publish immediately) work. Ideas, roughly by value:
+  - **Retry one platform**: a failed target can be resent alone without uploading to the others again (targets already have their own status; needs a "Retry" in the history and a way to pick the file again).
+  - **Cover and frames for the created clip**: today the hidden clip gets them later by hand (Fill from link / Fetch missing frames). Could poll YouTube until processing ends and fetch them automatically.
+  - **TikTok link**: a draft has no URL, so the clip gets no TikTok link; add it by hand after posting. Automatic only via the Display API (`video.list` scope) — match by time.
+  - **Instagram safety**: it publishes at once. Maybe a confirmation step when Instagram is checked, and show the token expiry (60 days unused) in Connected accounts.
+  - **Scheduling for TikTok / Instagram**: their APIs have none. Would need our own scheduler (Cron Trigger + the file kept in R2 until then; storage cost).
+  - **TikTok without the relay**: check whether TikTok's upload URL allows CORS; if yes, the browser could PUT chunks directly (like YouTube) and skip the Worker.
+  - **Next platforms**: Facebook Page (unpublished / scheduled uploads possible), Vimeo (browser-direct). X is paid — postponed.
+  - **Never needed so far**: TikTok review / production and Meta Go Live / App Review. Revisit only if someone else must connect their account.
+  - **R2 leftovers**: incomplete multipart uploads are aborted by R2's default lifecycle (7 days) — check the bucket lifecycle rules if `distribute/` ever grows.
 - **Cross-posting findings (Oct 2026).** Upload a video once in the admin and create it on the platforms unpublished. Priority: **free**. Findings (Oct 2026, re-check before building):
   - YouTube: `videos.insert` with OAuth, `private` / `unlisted` / scheduled; quota is free. Best path: the browser uploads the local file **straight to YouTube** (resumable upload, token from an OAuth flow in the admin Worker) — no R2, no Worker traffic, no size issue.
   - TikTok: Content Posting API "Upload" = draft in the creator's inbox; app registration needed; unaudited apps are private-only and personal apps may never pass the audit — verify first.
