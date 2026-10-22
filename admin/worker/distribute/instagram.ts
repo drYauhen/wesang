@@ -142,7 +142,7 @@ instagram.get('/start', (c) => {
 })
 
 instagram.get('/callback', async (c) => {
-  const back = (result: string) => c.redirect(`/?page=settings&connect=${encodeURIComponent(result)}`)
+  const back = (result: string) => c.redirect(`/settings?connect=${encodeURIComponent(result)}`)
   const app = client(c.env)
   const state = getCookie(c, 'oauth_state')
   deleteCookie(c, 'oauth_state', { path: '/api/oauth' })

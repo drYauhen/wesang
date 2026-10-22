@@ -4,20 +4,17 @@ import { api, type AdminItem, type Platform } from './api'
 import { ItemsPage } from './ItemsPage'
 import { DistributePage } from './DistributePage'
 import { SettingsPage } from './SettingsPage'
+import { navigate, usePage, type Page } from './usePage'
 
 type State =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; email: string; items: AdminItem[]; platforms: Platform[] }
 
-type Page = 'items' | 'distribute' | 'settings'
-
 function App() {
   const [state, setState] = useState<State>({ status: 'loading' })
-  // The OAuth callback comes back to /?page=settings&connect=<result>.
-  const [page, setPage] = useState<Page>(() =>
-    new URLSearchParams(window.location.search).get('page') === 'settings' ? 'settings' : 'items',
-  )
+  const page = usePage()
+  // The OAuth callback comes back to /settings?connect=<result>.
   const [connectResult] = useState(() => new URLSearchParams(window.location.search).get('connect'))
   useEffect(() => {
     if (window.location.search) window.history.replaceState(null, '', window.location.pathname)
@@ -41,7 +38,7 @@ function App() {
               selectionMode="single"
               disallowEmptySelection
               selectedKeys={[page]}
-              onSelectionChange={(keys) => setPage([...keys][0] as Page)}
+              onSelectionChange={(keys) => navigate([...keys][0] as Page)}
             >
               <ToggleButton id="items">Items</ToggleButton>
               <ToggleButton id="distribute">Distribute</ToggleButton>
