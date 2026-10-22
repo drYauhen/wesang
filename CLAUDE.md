@@ -45,6 +45,8 @@ Separate Worker `admin` (workspace `admin/`) at `admin.wesang.workers.dev`, prot
 
 Login: Cloudflare identity for now; One-time PIN / Google to be added in Zero Trust (policy should be "Emails = 4eugene@gmail.com").
 
+Sections are paths (`admin/src/usePage.ts`, History API, no router library): `/` Items, `/distribute`, `/settings` (OAuth callbacks return to `/settings?connect=<result>`). Unknown paths show Items. Inside Items, the editor / import / Clips–Profiles filter are still plain state (a reload goes back to the list); if they get routes too (`/items/<id>`, `/items/new`, `/import`), switch to a router library.
+
 Publish / hide: `items.is_published`. The public API only ever returns published items (hidden = 404). Admin list: Hidden badge + Publish / Hide; editor switch. Manual new items default to published; YouTube imports are created hidden.
 
 YouTube channel import (admin → Items → Import from YouTube; `admin/worker/youtube.ts`, `youtube-api.ts`): channel from Settings (`youtubeChannel`), `YOUTUBE_API_KEY` needed. Lists public uploads (channels → uploads playlist → videos, 50 per call, 1 quota unit each), marks videos already linked by any item. Import = one request per video (Workers free plan: 50 subrequests per call) and does what all Fetch buttons do: title, description, date, cover, frames; Shorts (≤ 3 min and `/shorts/<id>` answers 200 — unofficial check) get a YouTube Shorts link. Unlisted / private videos would need OAuth. Images of hidden items are still served by `/media` if someone knows the (random UUID) URL.
