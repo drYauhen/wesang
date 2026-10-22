@@ -24,7 +24,9 @@
 		"ACCESS_TEAM_DOMAIN": "https://late-darkness-8fb3.cloudflareaccess.com",
 		"ACCESS_AUD": "43d1f55e0b22d127ea81241d1e72e850cbe037b9ea495510a2796bd640818243",
 		// Comma-separated; checked in addition to the Access policy.
-		"ADMIN_EMAILS": "4eugene@gmail.com"
+		"ADMIN_EMAILS": "4eugene@gmail.com",
+		// Public site: Instagram fetches videos for Distribute from its /media (temporary files).
+		"PUBLIC_ORIGIN": "https://hi.wesang.workers.dev"
 	},
 	"r2_buckets": [
 		{

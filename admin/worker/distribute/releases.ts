@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono'
 import {
+  instagramCaption,
   validateItemInput,
   validateRelease,
   type ErrorResponse,
@@ -10,6 +11,8 @@ import {
 } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
 import { createItem } from '../items.ts'
+import { mediaUrl } from '../media.ts'
+import { cleanTemp, containerStatus, createReelsContainer, publishContainer, tempPrefix } from './instagram.ts'
 import { NotConnectedError } from './google.ts'
 import { isTiktokUploadUrl, relayTiktokChunk, startTiktokUpload, tiktokPublishStatus } from './tiktok.ts'
 import { startYoutubeUpload, youtubeVideoStatus } from './youtube-upload.ts'
@@ -236,6 +239,89 @@ releases.post('/:id/tiktok/status', async (c) => {
     return c.json({ status, failReason: fail_reason ?? null })
   } catch (error) {
     return fail(c, 502, error instanceof Error ? error.message : String(error))
+  }
+})
+
+/** Instagram, step 1: start a multipart upload to R2. Body: { size, type }. Returns the part plan. */
+releases.post('/:id/instagram/upload', async (c) => {
+  const id = c.req.param('id')
+  const release = await loadRelease(c.env.DB, id)
+  const target = release?.targets.find((candidate) => candidate.platform === 'instagram')
+  if (!release || !target) return fail(c, 404, 'No Instagram target in this release.')
+  if (target.status === 'done') return fail(c, 409, 'Already published on Instagram.')
+
+  const { size, type } = ((await c.req.json().catch(() => null)) ?? {}) as { size?: unknown; type?: unknown }
+  if (typeof size !== 'number' || size <= 0) return fail(c, 422, 'Expected { size, type } of the file.')
+  const contentType = type === 'video/quicktime' ? 'video/quicktime' : 'video/mp4'
+
+  await cleanTemp(c.env)
+  const key = `${tempPrefix(id)}${crypto.randomUUID()}.${contentType === 'video/quicktime' ? 'mov' : 'mp4'}`
+  const upload = await c.env.MEDIA.createMultipartUpload(key, { httpMetadata: { contentType } })
+  await setTarget(c.env.DB, id, 'instagram', { status: 'uploading' })
+  // R2: every part but the last has the same size, at least 5 MiB.
+  const chunkSize = 10 * 1024 * 1024
+  return c.json({ key, uploadId: upload.uploadId, chunkSize, chunkCount: Math.max(1, Math.ceil(size / chunkSize)) })
+})
+
+/** Instagram, step 2: one part (request body). Query: key, uploadId, part (1-based). */
+releases.put('/:id/instagram/part', async (c) => {
+  const { key = '', uploadId = '', part = '' } = c.req.query()
+  if (!key.startsWith(tempPrefix(c.req.param('id')))) return fail(c, 422, 'Not a file of this release.')
+  const uploaded = await c.env.MEDIA.resumeMultipartUpload(key, uploadId).uploadPart(Number(part), await c.req.arrayBuffer())
+  return c.json(uploaded)
+})
+
+/** Instagram, step 3: finish the R2 upload and hand its public URL to Instagram. Body: { key, uploadId, parts }. */
+releases.post('/:id/instagram/container', async (c) => {
+  const id = c.req.param('id')
+  const release = await loadRelease(c.env.DB, id)
+  const target = release?.targets.find((candidate) => candidate.platform === 'instagram')
+  if (!release || !target) return fail(c, 404, 'No Instagram target in this release.')
+  const { key, uploadId, parts } = ((await c.req.json().catch(() => null)) ?? {}) as { key?: string; uploadId?: string; parts?: R2UploadedPart[] }
+  if (!key?.startsWith(tempPrefix(id)) || !uploadId || !Array.isArray(parts)) return fail(c, 422, 'Expected { key, uploadId, parts }.')
+
+  try {
+    await c.env.MEDIA.resumeMultipartUpload(key, uploadId).complete(parts)
+    const containerId = await createReelsContainer(c.env, {
+      videoUrl: `${c.env.PUBLIC_ORIGIN}${mediaUrl(key)}`,
+      caption: instagramCaption(release.description, release.tags),
+      shareToFeed: target.options.shareToFeed !== false,
+    })
+    await setTarget(c.env.DB, id, 'instagram', { status: 'processing', remoteId: containerId })
+    return c.json({ containerId })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    await setTarget(c.env.DB, id, 'instagram', { status: 'failed', error: message })
+    await cleanTemp(c.env, id)
+    return fail(c, error instanceof NotConnectedError ? 412 : 502, message)
+  }
+})
+
+/** Instagram, step 4 (polled): publish once Instagram has processed the video. Body: { createItem }. */
+releases.post('/:id/instagram/status', async (c) => {
+  const id = c.req.param('id')
+  const db = c.env.DB
+  const target = (await loadRelease(db, id))?.targets.find((candidate) => candidate.platform === 'instagram')
+  if (!target?.remoteId) return fail(c, 404, 'No Instagram upload in this release.')
+  if (target.status === 'done') return c.json({ status: 'PUBLISHED', url: target.remoteUrl })
+  const { createItem: wantsItem } = ((await c.req.json().catch(() => null)) ?? {}) as { createItem?: unknown }
+
+  try {
+    const { status_code: status, status: detail } = await containerStatus(c.env, target.remoteId)
+    if (status === 'IN_PROGRESS') return c.json({ status })
+    if (status !== 'FINISHED') throw new Error(`Instagram could not process the video (${detail ?? status}).`)
+
+    const { mediaId, permalink } = await publishContainer(c.env, target.remoteId)
+    await setTarget(db, id, 'instagram', { status: 'done', remoteId: mediaId, remoteUrl: permalink ?? undefined })
+    await cleanTemp(c.env, id)
+    if (wantsItem === true) await linkItem(db, (await loadRelease(db, id))!)
+    console.log(JSON.stringify({ message: 'Distributed', id, platform: 'instagram', remoteId: mediaId, by: c.get('email') }))
+    return c.json({ status: 'PUBLISHED', url: permalink })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    await setTarget(db, id, 'instagram', { status: 'failed', error: message })
+    await cleanTemp(c.env, id)
+    return fail(c, error instanceof NotConnectedError ? 412 : 502, message)
   }
 })
 

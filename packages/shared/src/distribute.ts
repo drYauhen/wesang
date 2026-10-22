@@ -107,11 +107,21 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
   {
     id: 'instagram',
     label: 'Instagram',
-    status: 'planned',
+    status: 'available',
     delivery: 'temporary-url',
+    oauth: 'instagram',
+    // The caption is the description plus the tags as hashtags (instagramCaption).
     limits: { title: 0, description: 2200 },
-    fields: [],
-    note: 'Reels publish immediately: the API has no drafts.',
+    fields: [
+      {
+        id: 'shareToFeed',
+        label: 'Also show in the main feed',
+        type: 'boolean',
+        description: 'Off: the Reel shows only on the Reels tab.',
+        default: true,
+      },
+    ],
+    note: 'Publishes a public Reel right away: Instagram has no drafts. Vertical 9:16, 3 s – 15 min.',
   },
   {
     id: 'facebook',
@@ -130,6 +140,12 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     fields: [],
   },
 ]
+
+/** Instagram caption: the description, then the tags as hashtags. */
+export function instagramCaption(description: string, tags: string[]): string {
+  const hashtags = tags.map((tag) => `#${tag.replace(/[^\p{L}\p{N}_]/gu, '')}`).filter((tag) => tag.length > 1)
+  return [description, hashtags.join(' ')].filter(Boolean).join('\n\n')
+}
 
 export function distributionPlatform(id: string): PlatformSpec | undefined {
   return DISTRIBUTION_PLATFORMS.find((platform) => platform.id === id)
@@ -227,6 +243,12 @@ export function validateRelease(raw: unknown): Validation<ReleaseInput> {
   // YouTube: a scheduled publish only works for private videos.
   if (targets.youtube?.publishAt && targets.youtube.privacy !== 'private') {
     errors['targets.youtube.publishAt'] = 'Scheduling needs visibility "Private".'
+  }
+
+  if (targets.instagram) {
+    const caption = instagramCaption(description, tags)
+    if (caption.length > 2200) errors.description = `Instagram: description and hashtags together at most 2200 characters (now ${caption.length}).`
+    if ((caption.match(/#/g) ?? []).length > 30) errors.tags = 'Instagram: at most 30 hashtags.'
   }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }

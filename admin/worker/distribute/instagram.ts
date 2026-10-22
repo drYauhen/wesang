@@ -1,0 +1,189 @@
+import { Hono } from 'hono'
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import type { AccessVariables } from '../access.ts'
+import { NotConnectedError } from './google.ts'
+import { decryptJson, encryptJson } from './tokens.ts'
+
+// Instagram: Instagram API with Instagram Login (professional account, no Facebook
+// Page). Delivery: temporary-url. The browser puts the video into R2 under
+// `distribute/<release id>/` in parts; Instagram fetches it from the public Worker's
+// /media URL; the object is deleted once Instagram is done with it.
+// Reels have no drafts: publishing makes the video public right away.
+
+type AdminEnv = { Bindings: Env; Variables: AccessVariables }
+
+/** Unversioned: the app's own Graph API version. */
+const GRAPH = 'https://graph.instagram.com'
+const SCOPES = ['instagram_business_basic', 'instagram_business_content_publish']
+
+/** Long-lived tokens last 60 days; refresh once less than this is left (allowed after 24 h). */
+const REFRESH_BEFORE_MS = 30 * 86_400_000
+
+interface InstagramTokens {
+  /** Long-lived token. */
+  accessToken: string
+  /** Epoch ms. */
+  expiresAt: number
+  /** Professional account id used in the publishing calls. */
+  userId: string
+}
+
+function client(env: Env) {
+  const vars = env as { INSTAGRAM_APP_ID?: string; INSTAGRAM_APP_SECRET?: string }
+  if (!vars.INSTAGRAM_APP_ID || !vars.INSTAGRAM_APP_SECRET) return null
+  return { id: vars.INSTAGRAM_APP_ID, secret: vars.INSTAGRAM_APP_SECRET }
+}
+
+const redirectUri = (requestUrl: string) => `${new URL(requestUrl).origin}/api/oauth/instagram/callback`
+
+interface GraphError {
+  error?: { message?: string; error_user_msg?: string } | string
+  error_message?: string
+  error_description?: string
+}
+
+async function graph<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init)
+  const data = (await res.json().catch(() => ({}))) as T & GraphError
+  if (!res.ok || data.error) {
+    const error = typeof data.error === 'object' ? (data.error.error_user_msg ?? data.error.message) : data.error
+    throw new Error(`Instagram: ${error ?? data.error_message ?? data.error_description ?? `HTTP ${res.status}`}`)
+  }
+  return data
+}
+
+const form = (params: Record<string, string>) => ({
+  method: 'POST',
+  headers: { 'content-type': 'application/x-www-form-urlencoded' },
+  body: new URLSearchParams(params),
+})
+
+/** The connected account's tokens, refreshed when needed. */
+async function instagramTokens(env: Env): Promise<InstagramTokens> {
+  const row = await env.DB.prepare(`SELECT token_data FROM connections WHERE platform = 'instagram'`).first<{ token_data: string }>()
+  if (!row) throw new NotConnectedError('Connect Instagram in Settings first.')
+  const tokens = await decryptJson<InstagramTokens>(env, row.token_data)
+  if (tokens.expiresAt < Date.now()) throw new NotConnectedError('The Instagram connection expired (unused for 60 days). Connect it again in Settings.')
+  if (tokens.expiresAt - Date.now() > REFRESH_BEFORE_MS) return tokens
+
+  const fresh = await graph<{ access_token: string; expires_in: number }>(
+    `${GRAPH}/refresh_access_token?${new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: tokens.accessToken })}`,
+  ).catch(() => null)
+  if (!fresh) return tokens // Too new to refresh (< 24 h) or a hiccup: the old one still works.
+  const next = { ...tokens, accessToken: fresh.access_token, expiresAt: Date.now() + fresh.expires_in * 1000 }
+  await env.DB.prepare(`UPDATE connections SET token_data = ? WHERE platform = 'instagram'`).bind(await encryptJson(env, next)).run()
+  return next
+}
+
+/** R2 prefix of a release's temporary files. */
+export const tempPrefix = (releaseId: string) => `distribute/${releaseId}/`
+
+/** Deletes a release's temporary files, and leftovers older than a day from any release. */
+export async function cleanTemp(env: Env, releaseId?: string) {
+  const dayAgo = Date.now() - 86_400_000
+  const listed = await env.MEDIA.list({ prefix: 'distribute/', limit: 1000 })
+  const keys = listed.objects
+    .filter((object) => (releaseId && object.key.startsWith(tempPrefix(releaseId))) || object.uploaded.getTime() < dayAgo)
+    .map((object) => object.key)
+  if (keys.length > 0) await env.MEDIA.delete(keys)
+}
+
+/** Creates the Reels container from a public video URL. Returns the container id. */
+export async function createReelsContainer(env: Env, input: { videoUrl: string; caption: string; shareToFeed: boolean }) {
+  const { accessToken, userId } = await instagramTokens(env)
+  const { id } = await graph<{ id: string }>(
+    `${GRAPH}/${userId}/media`,
+    form({
+      media_type: 'REELS',
+      video_url: input.videoUrl,
+      caption: input.caption,
+      share_to_feed: String(input.shareToFeed),
+      access_token: accessToken,
+    }),
+  )
+  return id
+}
+
+export type ContainerStatus = 'IN_PROGRESS' | 'FINISHED' | 'ERROR' | 'EXPIRED' | 'PUBLISHED'
+
+export async function containerStatus(env: Env, containerId: string) {
+  const { accessToken } = await instagramTokens(env)
+  return graph<{ status_code: ContainerStatus; status?: string }>(
+    `${GRAPH}/${containerId}?${new URLSearchParams({ fields: 'status_code,status', access_token: accessToken })}`,
+  )
+}
+
+/** Publishes a finished container. Returns the media id and its public link. */
+export async function publishContainer(env: Env, containerId: string) {
+  const { accessToken, userId } = await instagramTokens(env)
+  const { id } = await graph<{ id: string }>(`${GRAPH}/${userId}/media_publish`, form({ creation_id: containerId, access_token: accessToken }))
+  const media = await graph<{ permalink?: string }>(
+    `${GRAPH}/${id}?${new URLSearchParams({ fields: 'permalink', access_token: accessToken })}`,
+  ).catch(() => null)
+  return { mediaId: id, permalink: media?.permalink ?? null }
+}
+
+export const instagram = new Hono<AdminEnv>()
+
+instagram.get('/start', (c) => {
+  const app = client(c.env)
+  if (!app) return c.text('Add the INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET secrets to the admin Worker first.', 412)
+  const state = crypto.randomUUID()
+  setCookie(c, 'oauth_state', state, { httpOnly: true, secure: true, sameSite: 'Lax', path: '/api/oauth', maxAge: 600 })
+  const url = new URL('https://www.instagram.com/oauth/authorize')
+  url.search = new URLSearchParams({
+    client_id: app.id,
+    redirect_uri: redirectUri(c.req.url),
+    response_type: 'code',
+    scope: SCOPES.join(','),
+    state,
+  }).toString()
+  return c.redirect(url.toString())
+})
+
+instagram.get('/callback', async (c) => {
+  const back = (result: string) => c.redirect(`/?page=settings&connect=${encodeURIComponent(result)}`)
+  const app = client(c.env)
+  const state = getCookie(c, 'oauth_state')
+  deleteCookie(c, 'oauth_state', { path: '/api/oauth' })
+  if (!app) return back('error:instagram:missing-client')
+  if (c.req.query('error')) return back(`error:instagram:${c.req.query('error_reason') ?? c.req.query('error')}`)
+  if (!state || state !== c.req.query('state')) return back('error:instagram:state')
+
+  try {
+    // Short-lived token (1 h)…
+    const short = await graph<{ access_token?: string; data?: Array<{ access_token: string }> }>(
+      'https://api.instagram.com/oauth/access_token',
+      form({
+        client_id: app.id,
+        client_secret: app.secret,
+        grant_type: 'authorization_code',
+        redirect_uri: redirectUri(c.req.url),
+        code: c.req.query('code') ?? '',
+      }),
+    )
+    const shortToken = short.access_token ?? short.data?.[0]?.access_token
+    if (!shortToken) throw new Error('No access token in the answer.')
+    // …exchanged for a long-lived one (60 days).
+    const long = await graph<{ access_token: string; expires_in: number }>(
+      `${GRAPH}/access_token?${new URLSearchParams({ grant_type: 'ig_exchange_token', client_secret: app.secret, access_token: shortToken })}`,
+    )
+    const me = await graph<{ user_id: string; username?: string }>(
+      `${GRAPH}/me?${new URLSearchParams({ fields: 'user_id,username', access_token: long.access_token })}`,
+    )
+
+    const tokens: InstagramTokens = { accessToken: long.access_token, expiresAt: Date.now() + long.expires_in * 1000, userId: String(me.user_id) }
+    await c.env.DB.prepare(
+      `INSERT INTO connections (platform, account_name, token_data) VALUES ('instagram', ?, ?)
+       ON CONFLICT (platform) DO UPDATE SET account_name = excluded.account_name, token_data = excluded.token_data,
+         connected_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
+    )
+      .bind(me.username ? `@${me.username}` : null, await encryptJson(c.env, tokens))
+      .run()
+    console.log(JSON.stringify({ message: 'Instagram connected', account: me.username, by: c.get('email') }))
+    return back('instagram')
+  } catch (error) {
+    console.error(JSON.stringify({ message: 'Instagram connect failed', error: String(error) }))
+    return back('error:instagram:token')
+  }
+})
