@@ -14,6 +14,12 @@ const RESULT_TEXT: Record<string, string> = {
   'error:tiktok:access_denied': 'TikTok sign-in was cancelled.',
   'error:tiktok:state': 'The sign-in expired or came from elsewhere. Try again.',
   'error:tiktok:missing-client': 'TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET secrets are missing on the admin Worker.',
+  instagram: 'Instagram connected.',
+  'error:instagram:user_denied': 'Instagram sign-in was cancelled.',
+  'error:instagram:state': 'The sign-in expired or came from elsewhere. Try again.',
+  'error:instagram:missing-client': 'INSTAGRAM_APP_ID / INSTAGRAM_APP_SECRET secrets are missing on the admin Worker.',
+  'error:instagram:token':
+    'Instagram refused the sign-in. Check the app id / secret and the redirect URI; in development mode the account must be an accepted Instagram tester.',
   'error:tiktok:token': 'TikTok refused the sign-in code. Check the app keys and the redirect URI (sandbox: the account must be a target user).',
 }
 

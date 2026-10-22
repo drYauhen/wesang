@@ -170,7 +170,21 @@ export function DistributePage({ onItemCreated }: { onItemCreated: (item: AdminI
     const toTiktok = async (update: (patch: Partial<Progress>) => void) => {
       const plan = await api.tiktokSession(release.id, file.size)
       update({ state: 'uploading', message: 'Uploading…' })
-      await chunkedUpload({ ...plan, relayUrl: `/api/releases/${release.id}/tiktok/chunk` }, file, (fraction) => update({ fraction }))
+      await chunkedUpload(
+        {
+          ...plan,
+          request: (_index, start, end) => ({
+            url: `/api/releases/${release.id}/tiktok/chunk`,
+            headers: {
+              'content-type': file.type || 'video/mp4',
+              'content-range': `bytes ${start}-${end - 1}/${file.size}`,
+              'x-upload-url': plan.uploadUrl,
+            },
+          }),
+        },
+        file,
+        (fraction) => update({ fraction }),
+      )
       update({ message: 'TikTok is processing it…' })
       // TikTok processes the file, then puts the draft in the inbox (usually seconds).
       for (let poll = 0; poll < 40; poll++) {
@@ -185,12 +199,41 @@ export function DistributePage({ onItemCreated }: { onItemCreated: (item: AdminI
       update({ state: 'done', fraction: 1, message: 'Uploaded; TikTok is still processing. Check the inbox in a few minutes.' })
     }
 
+    const toInstagram = async (update: (patch: Partial<Progress>) => void) => {
+      const plan = await api.instagramUpload(release.id, file.size, file.type)
+      update({ state: 'uploading', message: 'Uploading…' })
+      const answers = await chunkedUpload(
+        {
+          ...plan,
+          request: (index) => ({
+            url: `/api/releases/${release.id}/instagram/part?${new URLSearchParams({ key: plan.key, uploadId: plan.uploadId, part: String(index + 1) })}`,
+          }),
+        },
+        file,
+        (fraction) => update({ fraction }),
+      )
+      const parts = answers.map((text) => JSON.parse(text) as { partNumber: number; etag: string })
+      await api.instagramContainer(release.id, { key: plan.key, uploadId: plan.uploadId, parts })
+      update({ message: 'Instagram is processing it…' })
+      // Instagram fetches and transcodes the video (usually under a minute), then we publish.
+      for (let poll = 0; poll < 60; poll++) {
+        await new Promise((resolve) => setTimeout(resolve, 5000))
+        const { status, url } = await api.instagramStatus(release.id, createItem)
+        if (status === 'PUBLISHED') {
+          update({ state: 'done', fraction: 1, url, message: 'Published on Instagram.' })
+          return
+        }
+      }
+      throw new Error('Instagram is still processing after 5 minutes. Check the account; the Reel was not published.')
+    }
+
     for (const target of release.targets) {
       const update = (patch: Partial<Progress>) =>
         setProgress((current) => ({ ...current, [target.platform]: { ...current[target.platform], ...patch } }))
       try {
         if (target.platform === 'youtube') await toYoutube(update)
         else if (target.platform === 'tiktok') await toTiktok(update)
+        else if (target.platform === 'instagram') await toInstagram(update)
         else throw new Error('Not supported yet.')
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Upload failed.'

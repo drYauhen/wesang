@@ -90,6 +90,15 @@ export const api = {
     }),
   tiktokStatus: (releaseId: string) =>
     request<{ status: string; failReason: string | null }>(`/releases/${releaseId}/tiktok/status`, { method: 'POST' }),
+  instagramUpload: (releaseId: string, size: number, type: string) =>
+    request<{ key: string; uploadId: string; chunkSize: number; chunkCount: number }>(`/releases/${releaseId}/instagram/upload`, {
+      method: 'POST',
+      body: json({ size, type }),
+    }),
+  instagramContainer: (releaseId: string, body: { key: string; uploadId: string; parts: Array<{ partNumber: number; etag: string }> }) =>
+    request<{ containerId: string }>(`/releases/${releaseId}/instagram/container`, { method: 'POST', body: json(body) }),
+  instagramStatus: (releaseId: string, createItem: boolean) =>
+    request<{ status: string; url?: string | null }>(`/releases/${releaseId}/instagram/status`, { method: 'POST', body: json({ createItem }) }),
   releaseResult: (releaseId: string, platform: string, result: { remoteId?: string; error?: string; createItem?: boolean }) =>
     request<{ release: Release }>(`/releases/${releaseId}/${platform}/result`, { method: 'POST', body: json(result) }),
   connections: async () => (await request<{ connections: Connection[] }>('/connections')).connections,

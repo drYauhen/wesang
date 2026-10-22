@@ -1,15 +1,13 @@
-// Sends a file in chunks through the admin Worker's relay (TikTok), with progress
-// and a few retries per chunk.
+// Sends a file in chunks to the admin Worker (TikTok relay, R2 multipart for
+// Instagram), with progress and a few retries per chunk.
 
 const MAX_RETRIES = 3
 
 export interface ChunkPlan {
-  /** Relay endpoint of the admin Worker. */
-  relayUrl: string
-  /** Platform upload URL the relay forwards to. */
-  uploadUrl: string
   chunkSize: number
   chunkCount: number
+  /** Where and how to send chunk `index` (bytes start…end-1). */
+  request: (index: number, start: number, end: number) => { url: string; headers?: Record<string, string> }
 }
 
 function put(url: string, blob: Blob, headers: Record<string, string>, onProgress: (sent: number) => void) {
@@ -24,21 +22,34 @@ function put(url: string, blob: Blob, headers: Record<string, string>, onProgres
   })
 }
 
-export async function chunkedUpload(plan: ChunkPlan, file: File, onProgress: (fraction: number) => void) {
+/** `{ error }` from our Worker, or the platform's raw answer. */
+function errorText(text: string) {
+  try {
+    return (JSON.parse(text) as { error?: string }).error ?? text.slice(0, 300)
+  } catch {
+    return text.slice(0, 300)
+  }
+}
+
+/** Returns the response body of every chunk. */
+export async function chunkedUpload(plan: ChunkPlan, file: File, onProgress: (fraction: number) => void): Promise<string[]> {
+  const answers: string[] = []
   for (let index = 0; index < plan.chunkCount; index++) {
     const start = index * plan.chunkSize
-    // The remainder rides with the last chunk.
+    // The last chunk runs to the end (TikTok: the remainder rides with it).
     const end = index === plan.chunkCount - 1 ? file.size : start + plan.chunkSize
-    const headers = {
-      'content-type': file.type || 'video/mp4',
-      'content-range': `bytes ${start}-${end - 1}/${file.size}`,
-      'x-upload-url': plan.uploadUrl,
-    }
+    const { url, headers = {} } = plan.request(index, start, end)
     for (let attempt = 0; ; attempt++) {
       try {
-        const res = await put(plan.relayUrl, file.slice(start, end), headers, (sent) => onProgress((start + sent) / file.size))
-        if (res.status === 200 || res.status === 201 || res.status === 206) break
-        if (res.status < 500 || attempt >= MAX_RETRIES) throw Object.assign(new Error(res.text.slice(0, 300) || `Upload refused (HTTP ${res.status}).`), { fatal: true })
+        const res = await put(url, file.slice(start, end), headers, (sent) => onProgress((start + sent) / file.size))
+        if (res.status >= 200 && res.status < 300) {
+          answers.push(res.text)
+          break
+        }
+        if (res.status < 500 || attempt >= MAX_RETRIES) {
+          const message = errorText(res.text)
+          throw Object.assign(new Error(message || `Upload refused (HTTP ${res.status}).`), { fatal: true })
+        }
       } catch (error) {
         if ((error as { fatal?: boolean }).fatal || attempt >= MAX_RETRIES) throw error
       }
@@ -46,4 +57,5 @@ export async function chunkedUpload(plan: ChunkPlan, file: File, onProgress: (fr
     }
   }
   onProgress(1)
+  return answers
 }
