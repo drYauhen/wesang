@@ -161,10 +161,6 @@ export function DistributePage({ onItemCreated }: { onItemCreated: (item: AdminI
       const done = await api.releaseResult(release.id, 'youtube', { remoteId: body.id, createItem })
       const remote = done.release.targets.find((t) => t.platform === 'youtube')
       update({ state: 'done', fraction: 1, url: remote?.remoteUrl, message: 'Uploaded. YouTube is processing it.' })
-      if (done.release.itemId) {
-        const item = (await api.items()).find((candidate) => candidate.id === done.release.itemId)
-        if (item) onItemCreated(item)
-      }
     }
 
     const toTiktok = async (update: (patch: Partial<Progress>) => void) => {
@@ -241,7 +237,14 @@ export function DistributePage({ onItemCreated }: { onItemCreated: (item: AdminI
         await api.releaseResult(release.id, target.platform, { error: message }).catch(() => undefined)
       }
     }
-    api.releases().then(setHistory).catch(() => undefined)
+    const latest = await api.releases().catch(() => null)
+    if (latest) setHistory(latest)
+    // Any platform with a public link may have created the We Sang clip.
+    const itemId = latest?.find((candidate) => candidate.id === release.id)?.itemId
+    if (itemId) {
+      const item = (await api.items().catch(() => [])).find((candidate) => candidate.id === itemId)
+      if (item) onItemCreated(item)
+    }
   }
 
   return (
