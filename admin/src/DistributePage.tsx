@@ -10,6 +10,7 @@ import {
   type Release,
 } from '@wesang/shared'
 import { api, ApiError, type AdminItem } from './api'
+import { chunkedUpload } from './chunkedUpload'
 import { resumableUpload } from './resumableUpload'
 
 type Values = Record<string, string | boolean | null>
@@ -152,22 +153,45 @@ export function DistributePage({ onItemCreated }: { onItemCreated: (item: AdminI
     }
     setProgress(Object.fromEntries(release.targets.map((target) => [target.platform, { state: 'waiting', fraction: 0 }])))
 
+    const toYoutube = async (update: (patch: Partial<Progress>) => void) => {
+      const { uploadUrl } = await api.youtubeSession(release.id, file.size, file.type)
+      update({ state: 'uploading', message: 'Uploading…' })
+      const { body } = await resumableUpload(uploadUrl, file, (fraction) => update({ fraction }))
+      if (!body.id) throw new Error('YouTube did not return a video id.')
+      const done = await api.releaseResult(release.id, 'youtube', { remoteId: body.id, createItem })
+      const remote = done.release.targets.find((t) => t.platform === 'youtube')
+      update({ state: 'done', fraction: 1, url: remote?.remoteUrl, message: 'Uploaded. YouTube is processing it.' })
+      if (done.release.itemId) {
+        const item = (await api.items()).find((candidate) => candidate.id === done.release.itemId)
+        if (item) onItemCreated(item)
+      }
+    }
+
+    const toTiktok = async (update: (patch: Partial<Progress>) => void) => {
+      const plan = await api.tiktokSession(release.id, file.size)
+      update({ state: 'uploading', message: 'Uploading…' })
+      await chunkedUpload({ ...plan, relayUrl: `/api/releases/${release.id}/tiktok/chunk` }, file, (fraction) => update({ fraction }))
+      update({ message: 'TikTok is processing it…' })
+      // TikTok processes the file, then puts the draft in the inbox (usually seconds).
+      for (let poll = 0; poll < 40; poll++) {
+        await new Promise((resolve) => setTimeout(resolve, 3000))
+        const { status, failReason } = await api.tiktokStatus(release.id)
+        if (status === 'FAILED') throw new Error(`TikTok: ${failReason ?? 'failed'}`)
+        if (status === 'SEND_TO_USER_INBOX' || status === 'PUBLISH_COMPLETE') {
+          update({ state: 'done', fraction: 1, message: 'In the TikTok inbox. Open TikTok → notifications to post it.' })
+          return
+        }
+      }
+      update({ state: 'done', fraction: 1, message: 'Uploaded; TikTok is still processing. Check the inbox in a few minutes.' })
+    }
+
     for (const target of release.targets) {
       const update = (patch: Partial<Progress>) =>
         setProgress((current) => ({ ...current, [target.platform]: { ...current[target.platform], ...patch } }))
       try {
-        if (target.platform !== 'youtube') throw new Error('Not supported yet.')
-        const { uploadUrl } = await api.youtubeSession(release.id, file.size, file.type)
-        update({ state: 'uploading', message: 'Uploading…' })
-        const { body } = await resumableUpload(uploadUrl, file, (fraction) => update({ fraction }))
-        if (!body.id) throw new Error('YouTube did not return a video id.')
-        const done = await api.releaseResult(release.id, target.platform, { remoteId: body.id, createItem })
-        const remote = done.release.targets.find((t) => t.platform === target.platform)
-        update({ state: 'done', fraction: 1, url: remote?.remoteUrl, message: 'Uploaded. YouTube is processing it.' })
-        if (done.release.itemId) {
-          const item = (await api.items()).find((candidate) => candidate.id === done.release.itemId)
-          if (item) onItemCreated(item)
-        }
+        if (target.platform === 'youtube') await toYoutube(update)
+        else if (target.platform === 'tiktok') await toTiktok(update)
+        else throw new Error('Not supported yet.')
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Upload failed.'
         update({ state: 'failed', message })

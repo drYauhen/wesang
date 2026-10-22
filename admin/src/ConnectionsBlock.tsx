@@ -10,6 +10,11 @@ const RESULT_TEXT: Record<string, string> = {
   'error:no-refresh-token': 'Google gave no long-lived access. Remove the app at myaccount.google.com/permissions and connect again.',
   'error:missing-client': 'GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET secrets are missing on the admin Worker.',
   'error:token': 'Google refused the sign-in code. Check the OAuth client settings.',
+  tiktok: 'TikTok connected.',
+  'error:tiktok:access_denied': 'TikTok sign-in was cancelled.',
+  'error:tiktok:state': 'The sign-in expired or came from elsewhere. Try again.',
+  'error:tiktok:missing-client': 'TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET secrets are missing on the admin Worker.',
+  'error:tiktok:token': 'TikTok refused the sign-in code. Check the app keys and the redirect URI (sandbox: the account must be a target user).',
 }
 
 /** Accounts the Distribute page can upload to. */
@@ -62,7 +67,7 @@ export function ConnectionsBlock({ connectResult }: { connectResult: string | nu
                   </Button>
                 ) : (
                   // Full page navigation: the OAuth flow leaves the app and comes back.
-                  <LinkButton variant="secondary" href={`/api/oauth/google/start`}>
+                  <LinkButton variant="secondary" href={`/api/oauth/${platform.oauth}/start`}>
                     Connect
                   </LinkButton>
                 ))}

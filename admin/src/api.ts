@@ -83,6 +83,13 @@ export const api = {
   createRelease: (input: ReleaseInput) => request<{ release: Release }>('/releases', { method: 'POST', body: json(input) }),
   youtubeSession: (releaseId: string, size: number, type: string) =>
     request<{ uploadUrl: string }>(`/releases/${releaseId}/youtube/session`, { method: 'POST', body: json({ size, type }) }),
+  tiktokSession: (releaseId: string, size: number) =>
+    request<{ publishId: string; uploadUrl: string; chunkSize: number; chunkCount: number }>(`/releases/${releaseId}/tiktok/session`, {
+      method: 'POST',
+      body: json({ size }),
+    }),
+  tiktokStatus: (releaseId: string) =>
+    request<{ status: string; failReason: string | null }>(`/releases/${releaseId}/tiktok/status`, { method: 'POST' }),
   releaseResult: (releaseId: string, platform: string, result: { remoteId?: string; error?: string; createItem?: boolean }) =>
     request<{ release: Release }>(`/releases/${releaseId}/${platform}/result`, { method: 'POST', body: json(result) }),
   connections: async () => (await request<{ connections: Connection[] }>('/connections')).connections,
