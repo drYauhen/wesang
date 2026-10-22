@@ -1,6 +1,8 @@
 import { Hono, type Context } from 'hono'
 import {
   instagramCaption,
+  renderDescription,
+  settingsFromRows,
   validateItemInput,
   validateRelease,
   type ErrorResponse,
@@ -10,7 +12,7 @@ import {
   type TargetStatus,
 } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
-import { createItem } from '../items.ts'
+import { createItem, loadItem } from '../items.ts'
 import { mediaUrl } from '../media.ts'
 import { cleanTemp, containerStatus, createReelsContainer, publishContainer, tempPrefix } from './instagram.ts'
 import { NotConnectedError } from './google.ts'
@@ -88,6 +90,25 @@ async function setTarget(db: D1Database, releaseId: string, platform: string, pa
 const fail = (c: Context<AdminEnv>, status: 404 | 409 | 412 | 422 | 502, error: string, fields?: FieldErrors) =>
   c.json<ErrorResponse>({ error, fields }, status)
 
+/** The release text rendered with the description template for one platform (the item's links minus the platform's own). */
+async function describe(db: D1Database, release: Release, platform: string): Promise<string> {
+  const [settingRows, platformRows] = await db.batch<{ key: string; value: string } | { id: string; label: string }>([
+    db.prepare('SELECT key, value FROM settings'),
+    db.prepare('SELECT id, label FROM platforms'),
+  ])
+  const settings = settingsFromRows(settingRows.results as Array<{ key: string; value: string }>)
+  const item = release.itemId ? await loadItem(db, release.itemId) : null
+  return renderDescription({
+    template: settings.descriptionTemplate,
+    linkLine: settings.descriptionLinkLine,
+    title: release.title,
+    body: release.description,
+    links: item?.links ?? [],
+    labels: Object.fromEntries((platformRows.results as Array<{ id: string; label: string }>).map((row) => [row.id, row.label])),
+    target: platform,
+  })
+}
+
 /** Creates the We Sang item for a release once a platform has the video (hidden, links to every finished target). */
 async function linkItem(db: D1Database, release: Release): Promise<string | null> {
   const links = release.targets
@@ -146,12 +167,15 @@ releases.post('/', async (c) => {
   )
   const missing = Object.keys(input.targets).filter((platform) => !connected.has(platform))
   if (missing.length > 0) return fail(c, 412, `Connect ${missing.join(', ')} in Settings first.`)
+  if (input.itemId && !(await db.prepare('SELECT 1 FROM items WHERE id = ?').bind(input.itemId).first())) {
+    return fail(c, 422, 'This clip does not exist (any more).', { itemId: 'Choose another clip.' })
+  }
 
   const id = crypto.randomUUID()
   await db.batch([
     db
-      .prepare('INSERT INTO releases (id, title, description, tags) VALUES (?, ?, ?, ?)')
-      .bind(id, input.title, input.description, JSON.stringify(input.tags)),
+      .prepare('INSERT INTO releases (id, title, description, tags, item_id) VALUES (?, ?, ?, ?, ?)')
+      .bind(id, input.title, input.description, JSON.stringify(input.tags), input.itemId),
     ...Object.entries(input.targets).map(([platform, options]) =>
       db
         .prepare('INSERT INTO release_targets (id, release_id, platform, options) VALUES (?, ?, ?, ?)')
@@ -177,7 +201,7 @@ releases.post('/:id/youtube/session', async (c) => {
   try {
     const uploadUrl = await startYoutubeUpload(c.env, {
       title: release.title,
-      description: release.description,
+      description: await describe(c.env.DB, release, 'youtube'),
       tags: release.tags,
       options: target.options,
       size,
@@ -284,7 +308,7 @@ releases.post('/:id/instagram/container', async (c) => {
     await c.env.MEDIA.resumeMultipartUpload(key, uploadId).complete(parts)
     const containerId = await createReelsContainer(c.env, {
       videoUrl: `${c.env.PUBLIC_ORIGIN}${mediaUrl(key)}`,
-      caption: instagramCaption(release.description, release.tags),
+      caption: instagramCaption(await describe(c.env.DB, release, 'instagram'), release.tags),
       shareToFeed: target.options.shareToFeed !== false,
     })
     await setTarget(c.env.DB, id, 'instagram', { status: 'processing', remoteId: containerId })
@@ -314,7 +338,9 @@ releases.post('/:id/instagram/status', async (c) => {
     const { mediaId, permalink } = await publishContainer(c.env, target.remoteId)
     await setTarget(db, id, 'instagram', { status: 'done', remoteId: mediaId, remoteUrl: permalink ?? undefined })
     await cleanTemp(c.env, id)
-    if (wantsItem === true) await linkItem(db, (await loadRelease(db, id))!)
+    // A release started from a clip always adds its new links there.
+    const release = (await loadRelease(db, id))!
+    if (wantsItem === true || release.itemId) await linkItem(db, release)
     console.log(JSON.stringify({ message: 'Distributed', id, platform: 'instagram', remoteId: mediaId, by: c.get('email') }))
     return c.json({ status: 'PUBLISHED', url: permalink })
   } catch (error) {
@@ -350,7 +376,8 @@ releases.post('/:id/:platform/result', async (c) => {
   })
 
   let release = (await loadRelease(db, id))!
-  if (body.createItem === true) {
+  // A release started from a clip always adds its new links there.
+  if (body.createItem === true || release.itemId) {
     await linkItem(db, release)
     release = (await loadRelease(db, id))!
   }

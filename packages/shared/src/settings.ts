@@ -1,6 +1,7 @@
 // Site settings: edited in the admin, read by the public site without a redeploy.
 
 import type { Validation } from './admin.ts'
+import { DESCRIPTION_LINK_LINE_DEFAULT, DESCRIPTION_TEMPLATE_DEFAULT } from './description.ts'
 
 /** Wall hover preview speed: how long each frame stays and how long the cross-fade takes. */
 export const FRAME_SPEEDS = [
@@ -22,13 +23,22 @@ export interface SiteSettings {
   wallFrameSpeed: FrameSpeedId
   /** Channel for the admin's YouTube import: a handle like '@wesang' or a channel id 'UC…'. */
   youtubeChannel: string | null
+  /** Distribute description template: {title}, {body}, {links}. */
+  descriptionTemplate: string
+  /** One line of {links}: {label}, {url}. */
+  descriptionLinkLine: string
 }
 
 /** Used for keys not stored yet, so an empty settings table means "all defaults". */
 export const DEFAULT_SETTINGS: SiteSettings = {
   wallFrameSpeed: 'normal',
   youtubeChannel: null,
+  descriptionTemplate: DESCRIPTION_TEMPLATE_DEFAULT,
+  descriptionLinkLine: DESCRIPTION_LINK_LINE_DEFAULT,
 }
+
+export const DESCRIPTION_TEMPLATE_MAX = 2000
+export const DESCRIPTION_LINK_LINE_MAX = 200
 
 const CHANNEL = /^@[\w.-]{3,30}$|^UC[\w-]{22}$/
 
@@ -57,6 +67,10 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
       const channel = JSON.parse(value) as unknown
       settings.youtubeChannel = typeof channel === 'string' ? normalizeYoutubeChannel(channel) : null
     }
+    if (key === 'descriptionTemplate' || key === 'descriptionLinkLine') {
+      const text = JSON.parse(value) as unknown
+      if (typeof text === 'string' && text.trim()) settings[key] = text
+    }
   }
   return settings
 }
@@ -71,6 +85,12 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
   const rawChannel = typeof data.youtubeChannel === 'string' ? data.youtubeChannel.trim() : ''
   const youtubeChannel = rawChannel ? normalizeYoutubeChannel(rawChannel) : null
   if (rawChannel && !youtubeChannel) errors.youtubeChannel = 'Use a handle like @wesang or a channel link.'
+  const descriptionTemplate = typeof data.descriptionTemplate === 'string' ? data.descriptionTemplate.trim() : ''
+  if (!descriptionTemplate.includes('{body}')) errors.descriptionTemplate = 'The template needs {body}: the text written for each video.'
+  else if (descriptionTemplate.length > DESCRIPTION_TEMPLATE_MAX) errors.descriptionTemplate = `At most ${DESCRIPTION_TEMPLATE_MAX} characters.`
+  const descriptionLinkLine = typeof data.descriptionLinkLine === 'string' ? data.descriptionLinkLine.trim() : ''
+  if (!descriptionLinkLine.includes('{url}')) errors.descriptionLinkLine = 'A link line needs {url}.'
+  else if (descriptionLinkLine.length > DESCRIPTION_LINK_LINE_MAX) errors.descriptionLinkLine = `At most ${DESCRIPTION_LINK_LINE_MAX} characters.`
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel } }
+  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, descriptionTemplate, descriptionLinkLine } }
 }

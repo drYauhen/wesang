@@ -159,8 +159,10 @@ export interface ReleaseInput {
   tags: string[]
   /** Platform id → values of its own fields. */
   targets: Record<string, Record<string, string | boolean | null>>
-  /** Also create a hidden clip in We Sang linking to the uploads. */
+  /** Also create a hidden clip in We Sang linking to the uploads (ignored with itemId). */
   createItem: boolean
+  /** Existing We Sang item the video belongs to: its links go into the descriptions, new links are added to it. */
+  itemId: string | null
 }
 
 export interface ReleaseTarget {
@@ -252,5 +254,6 @@ export function validateRelease(raw: unknown): Validation<ReleaseInput> {
   }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { title, description, tags, targets, createItem: data.createItem !== false } }
+  const itemId = typeof data.itemId === 'string' && data.itemId ? data.itemId : null
+  return { ok: true, value: { title, description, tags, targets, createItem: data.createItem !== false, itemId } }
 }
