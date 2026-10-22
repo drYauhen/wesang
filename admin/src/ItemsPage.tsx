@@ -1,26 +1,20 @@
 import { useState } from 'react'
-import { BrandIcon, Button, DialogTrigger, Popover, SortableList, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
+import { BrandIcon, Button, DialogTrigger, LinkButton, Popover, SortableList, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import type { ItemKind } from '@wesang/shared'
 import { youtubeVideoId } from '@wesang/shared'
-import { api, mediaUrl, type AdminItem, type Platform } from './api'
-import { ImportPage } from './ImportPage'
-import { ItemEditor } from './ItemEditor'
+import { api, mediaUrl, type AdminItem } from './api'
 
 interface ItemsPageProps {
   items: AdminItem[]
-  platforms: Platform[]
+  kind: ItemKind
+  onKindChange: (kind: ItemKind) => void
   onItemsChange: (items: AdminItem[]) => void
 }
 
-/** `session` keeps the editor mounted when a new item becomes an existing one. */
-type Editing = { item: AdminItem | null; session: number } | null
-
-export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
-  const [kind, setKind] = useState<ItemKind>('clip')
-  const [editing, setEditing] = useState<Editing>(null)
+/** The items list. Editing and importing are their own routes (see routes.tsx). */
+export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPageProps) {
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
-  const [isImporting, setImporting] = useState(false)
   const visible = items.filter((item) => item.kind === kind)
   const missingFrames = items.filter(
     (item) => item.frameKeys.length === 0 && item.links.some((link) => youtubeVideoId(link.url)),
@@ -36,46 +30,6 @@ export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
       setStatus(null)
       setError(cause instanceof Error ? cause.message : 'Could not fetch frames.')
     }
-  }
-
-
-
-  const upsert = (saved: AdminItem) => {
-    const exists = items.some((item) => item.id === saved.id)
-    onItemsChange(exists ? items.map((item) => (item.id === saved.id ? saved : item)) : [...items, saved])
-  }
-  if (isImporting) {
-    return (
-      <ImportPage
-        onClose={() => setImporting(false)}
-        onImported={(item) => {
-          upsert(item)
-          setKind('clip')
-        }}
-      />
-    )
-  }
-
-  if (editing) {
-    return (
-      <ItemEditor
-        key={editing.session}
-        item={editing.item}
-        defaultKind={kind}
-        platforms={platforms}
-        onCancel={() => setEditing(null)}
-        onItemChange={(changed) => {
-          upsert(changed)
-          setEditing({ ...editing, item: changed })
-        }}
-        onSaved={(saved) => {
-          upsert(saved)
-          setKind(saved.kind)
-          // A new item stays open so a cover can be added; edits close the form.
-          setEditing(editing.item ? null : { ...editing, item: saved })
-        }}
-      />
-    )
   }
 
   async function reorder(next: AdminItem[]) {
@@ -116,7 +70,7 @@ export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
           selectionMode="single"
           disallowEmptySelection
           selectedKeys={[kind]}
-          onSelectionChange={(keys) => setKind([...keys][0] as ItemKind)}
+          onSelectionChange={(keys) => onKindChange([...keys][0] as ItemKind)}
         >
           <ToggleButton id="clip">Clips</ToggleButton>
           <ToggleButton id="profile">Profiles</ToggleButton>
@@ -127,10 +81,10 @@ export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
               Fetch missing frames ({missingFrames})
             </Button>
           )}
-          <Button variant="secondary" onPress={() => setImporting(true)}>
+          <LinkButton variant="secondary" href="/items/import">
             Import from YouTube
-          </Button>
-          <Button onPress={() => setEditing({ item: null, session: Date.now() })}>New {kind}</Button>
+          </LinkButton>
+          <LinkButton href={kind === 'profile' ? '/items/new?kind=profile' : '/items/new'}>New {kind}</LinkButton>
         </div>
       </div>
 
@@ -172,9 +126,9 @@ export function ItemsPage({ items, platforms, onItemsChange }: ItemsPageProps) {
             >
               {item.isPublished ? 'Hide' : 'Publish'}
             </Button>
-            <Button variant="secondary" onPress={() => setEditing({ item, session: Date.now() })}>
+            <LinkButton variant="secondary" href={`/items/${item.id}`} aria-label={`Edit ${item.title}`}>
               Edit
-            </Button>
+            </LinkButton>
             <DialogTrigger>
               <Button variant="secondary" aria-label={`Delete ${item.title}`}>
                 Delete
