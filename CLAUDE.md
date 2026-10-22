@@ -45,7 +45,7 @@ Separate Worker `admin` (workspace `admin/`) at `admin.wesang.workers.dev`, prot
 
 Login: Cloudflare identity for now; One-time PIN / Google to be added in Zero Trust (policy should be "Emails = 4eugene@gmail.com").
 
-Sections are paths (`admin/src/usePage.ts`, History API, no router library): `/` Items, `/distribute`, `/settings` (OAuth callbacks return to `/settings?connect=<result>`). Unknown paths show Items. Inside Items, the editor / import / Clips–Profiles filter are still plain state (a reload goes back to the list); if they get routes too (`/items/<id>`, `/items/new`, `/import`), switch to a router library.
+Routing: React Router 8 (data mode, `createBrowserRouter`; `admin/src/router.tsx` has the route table). `/` items list (`?kind=profile`), `/items/new`, `/items/<id>`, `/items/import`, `/distribute`, `/settings` (OAuth callbacks return to `/settings?connect=<result>`); unknown paths redirect to `/`. `App.tsx` is the shell: loads items + platforms once and shares them with the routes through the outlet context (`useAdmin()` in `adminData.ts`); `RouteViews.tsx` connects the pages to that data and the URL. React Aria's `RouterProvider` (re-exported by `@wesang/ui`) makes every `href` component (LinkButton…) navigate client-side; `/api/*` hrefs stay full page loads (OAuth starts). No loaders yet — add them if a page needs its own data.
 
 Publish / hide: `items.is_published`. The public API only ever returns published items (hidden = 404). Admin list: Hidden badge + Publish / Hide; editor switch. Manual new items default to published; YouTube imports are created hidden.
 
