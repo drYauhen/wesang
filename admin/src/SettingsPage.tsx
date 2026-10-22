@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Button, Form, Select, TextField } from '@wesang/ui'
 import { FRAME_SPEEDS, type FrameSpeedId, type SiteSettings } from '@wesang/shared'
-import { api } from './api'
+import { api, type Platform } from './api'
 import { ConnectionsBlock } from './ConnectionsBlock'
+import { PlatformOrderBlock } from './PlatformOrderBlock'
 
 const SPEED_OPTIONS = FRAME_SPEEDS.map((speed) => ({
   id: speed.id,
@@ -10,7 +11,13 @@ const SPEED_OPTIONS = FRAME_SPEEDS.map((speed) => ({
 }))
 
 /** Site settings; the public site picks them up without a redeploy. */
-export function SettingsPage({ connectResult = null }: { connectResult?: string | null }) {
+interface SettingsPageProps {
+  platforms: Platform[]
+  onPlatformsChange: (platforms: Platform[]) => void
+  connectResult?: string | null
+}
+
+export function SettingsPage({ platforms, onPlatformsChange, connectResult = null }: SettingsPageProps) {
   const [settings, setSettings] = useState<SiteSettings | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -63,6 +70,8 @@ export function SettingsPage({ connectResult = null }: { connectResult?: string 
       ) : (
         !error && <p>Loading…</p>
       )}
+
+      <PlatformOrderBlock platforms={platforms} onPlatformsChange={onPlatformsChange} />
 
       <ConnectionsBlock connectResult={connectResult} />
 

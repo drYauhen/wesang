@@ -261,6 +261,11 @@ body {
   max-width: 420px;
 }
 
+/* Same width as the connected accounts list. */
+.platform-order {
+  max-width: 640px;
+}
+
 .editor-field-with-action {
   display: grid;
   gap: var(--ws-space-2);

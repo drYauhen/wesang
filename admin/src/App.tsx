@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Button, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import { api, type AdminItem, type Platform } from './api'
 import { ItemsPage } from './ItemsPage'
-import { PlatformsPage } from './PlatformsPage'
 import { DistributePage } from './DistributePage'
 import { SettingsPage } from './SettingsPage'
 
@@ -11,7 +10,7 @@ type State =
   | { status: 'error'; message: string }
   | { status: 'ready'; email: string; items: AdminItem[]; platforms: Platform[] }
 
-type Page = 'items' | 'distribute' | 'platforms' | 'settings'
+type Page = 'items' | 'distribute' | 'settings'
 
 function App() {
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -46,7 +45,6 @@ function App() {
             >
               <ToggleButton id="items">Items</ToggleButton>
               <ToggleButton id="distribute">Distribute</ToggleButton>
-              <ToggleButton id="platforms">Platforms</ToggleButton>
               <ToggleButton id="settings">Settings</ToggleButton>
             </ToggleButtonGroup>
             <span className="admin-user">
@@ -92,11 +90,11 @@ function App() {
           }
         />
       )}
-      {state.status === 'ready' && page === 'settings' && <SettingsPage connectResult={connectResult} />}
-      {state.status === 'ready' && page === 'platforms' && (
-        <PlatformsPage
+      {state.status === 'ready' && page === 'settings' && (
+        <SettingsPage
           platforms={state.platforms}
           onPlatformsChange={(platforms) => setState({ ...state, platforms })}
+          connectResult={connectResult}
         />
       )}
     </main>

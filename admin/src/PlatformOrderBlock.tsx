@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { BrandIcon, SortableList } from '@wesang/ui'
 import { api, type Platform } from './api'
 
-interface PlatformsPageProps {
+interface PlatformOrderBlockProps {
   platforms: Platform[]
   onPlatformsChange: (platforms: Platform[]) => void
 }
 
-export function PlatformsPage({ platforms, onPlatformsChange }: PlatformsPageProps) {
+/** Settings block: the global platform priority. */
+export function PlatformOrderBlock({ platforms, onPlatformsChange }: PlatformOrderBlockProps) {
   const [error, setError] = useState<string | null>(null)
 
   async function reorder(next: Platform[]) {
@@ -23,12 +24,13 @@ export function PlatformsPage({ platforms, onPlatformsChange }: PlatformsPagePro
   }
 
   return (
-    <section className="page">
+    <>
+      <h2 className="settings-heading">Platform order</h2>
       <p className="editor-hint">
         Global priority: the first platform a clip has a link for is its default button on the site.
       </p>
       {error && <p className="editor-error" role="alert">{error}</p>}
-      <SortableList aria-label="Platform priority" items={platforms} getTextValue={(p) => p.label} onReorder={reorder}>
+      <SortableList className="platform-order" aria-label="Platform priority" items={platforms} getTextValue={(p) => p.label} onReorder={reorder}>
         {(platform) => (
           <>
             <BrandIcon brand={platform.id} />
@@ -36,6 +38,6 @@ export function PlatformsPage({ platforms, onPlatformsChange }: PlatformsPagePro
           </>
         )}
       </SortableList>
-    </section>
+    </>
   )
 }
