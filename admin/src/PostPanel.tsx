@@ -19,6 +19,14 @@ import { DescriptionPreview, PlatformField } from './platformFields'
 import { optionDefaults, optionSummary } from './postOptions'
 import { ReleaseHistory } from './ReleaseHistory'
 
+/** Checks kept for a while: switching tabs back and forth does not ask the platform again. */
+const CHECK_TTL_MS = 10 * 60_000
+const checkCache = new Map<string, PostCheck>()
+const cachedCheck = (key: string) => {
+  const hit = checkCache.get(key)
+  return hit && Date.now() - Date.parse(hit.checkedAt) < CHECK_TTL_MS ? hit : null
+}
+
 const size = (bytes: number) => (bytes > 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : `${(bytes / 1e6).toFixed(1)} MB`)
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : '')
 
@@ -68,7 +76,9 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
   const [isWorking, setWorking] = useState(false)
   const isBusy = progress?.state === 'uploading' || progress?.state === 'waiting' || isWorking
   const isEditable = isDraft || isEditing
-  const [check, setCheck] = useState<PostCheck | { error: string } | null>(null)
+  // A new status or an update (updatedAt) means a new check.
+  const checkKey = `${song.id}:${post.platform}:${post.status}:${post.updatedAt}`
+  const [check, setCheck] = useState<PostCheck | { error: string } | null>(() => cachedCheck(checkKey))
   const [checkVersion, setCheckVersion] = useState(0)
 
   // This platform's uploads of the song; reloaded after a publish.
@@ -82,15 +92,20 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
   // A post that left: compare it with the platform and the connected account.
   useEffect(() => {
     if (post.status === 'draft') return
+    // "Check again" (version > 0) always asks; otherwise a recent result is enough.
+    if (checkVersion === 0 && cachedCheck(checkKey)) return
     let current = true
     api
       .checkPost(song.id, post.platform)
-      .then((result) => current && setCheck(result))
+      .then((result) => {
+        checkCache.set(checkKey, result)
+        if (current) setCheck(result)
+      })
       .catch((error: Error) => current && setCheck({ error: error.message }))
     return () => {
       current = false
     }
-  }, [song.id, post.platform, post.status, checkVersion])
+  }, [song.id, post.platform, post.status, checkVersion, checkKey])
 
   async function adopt() {
     setWorking(true)
