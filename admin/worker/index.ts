@@ -10,10 +10,10 @@ import { tiktok } from './distribute/tiktok.ts'
 import { frames, hover } from './hover.ts'
 import { items } from './items.ts'
 import { settings } from './settings.ts'
-import { youtube } from './youtube.ts'
 import { serveMedia } from './media.ts'
 import { platforms } from './platforms.ts'
 import { posts } from './posts.ts'
+import { sources } from './sources.ts'
 
 const app = new Hono<{ Bindings: Env; Variables: AccessVariables }>()
 
@@ -30,7 +30,7 @@ app.route('/api/frames', frames)
 app.route('/api/link-preview', previews)
 app.route('/api/platforms', platforms)
 app.route('/api/settings', settings)
-app.route('/api/youtube', youtube)
+app.route('/api/sources', sources)
 app.route('/api/connections', connections)
 app.route('/api/oauth/google', google)
 app.route('/api/oauth/tiktok', tiktok)

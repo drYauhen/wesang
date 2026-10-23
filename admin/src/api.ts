@@ -11,7 +11,7 @@ import type {
   PlatformListResponse,
   SettingsResponse,
   SiteSettings,
-  YoutubeVideosResponse,
+  SourceListResponse,
   Connection,
   Post,
   PostCheck,
@@ -78,10 +78,9 @@ export const api = {
   linkPreview: async (url: string) =>
     (await request<LinkPreviewResponse>('/link-preview', { method: 'POST', body: json({ url }) })).preview,
 
-  youtubeVideos: () => request<YoutubeVideosResponse>('/youtube/videos'),
-  importYoutube: async (videoId: string) =>
-    (await request<AdminItemResponse>(`/youtube/import/${videoId}`, { method: 'POST' })).item,
-
+  sources: (platform: string) => request<SourceListResponse>(`/sources/${platform}`),
+  createFromSource: async (platform: string, remoteId: string) =>
+    (await request<AdminItemResponse>(`/sources/${platform}/${encodeURIComponent(remoteId)}`, { method: 'POST' })).item,
   posts: async (itemId: string) => (await request<{ posts: Post[] }>(`/items/${itemId}/posts`)).posts,
   savePost: async (itemId: string, platform: string, input: PostInput | { remoteUrl: string }) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts/${platform}`, { method: 'PUT', body: json(input) })).post,

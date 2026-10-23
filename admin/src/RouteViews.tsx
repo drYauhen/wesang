@@ -4,10 +4,10 @@ import { LinkButton } from '@wesang/ui'
 import type { ItemKind } from '@wesang/shared'
 import { useAdmin } from './adminData'
 import type { AdminItem } from './api'
-import { ImportPage } from './ImportPage'
 import { ItemEditor } from './ItemEditor'
 import { ItemsPage } from './ItemsPage'
 import { SongPage } from './SongPage'
+import { SourcePage } from './SourcePage'
 import { SettingsPage } from './SettingsPage'
 
 // Route screens: connect the pages to the shared admin data and the URL. The route table is in router.tsx.
@@ -78,10 +78,21 @@ export function ItemEditorRoute() {
   )
 }
 
-export function ImportRoute() {
+export function SourceRoute() {
+  const { platform = 'youtube' } = useParams()
   const navigate = useNavigate()
   const upsert = useUpsert()
-  return <ImportPage onClose={() => navigate('/')} onImported={upsert} />
+  return (
+    <SourcePage
+      key={platform}
+      platform={platform}
+      onClose={() => navigate('/')}
+      onCreated={(song) => {
+        upsert(song)
+        navigate(`/items/${song.id}/${platform}`)
+      }}
+    />
+  )
 }
 
 export function SettingsRoute() {

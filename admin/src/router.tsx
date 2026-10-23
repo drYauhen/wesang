@@ -1,13 +1,13 @@
 import { createBrowserRouter, Navigate } from 'react-router'
 import { App } from './App'
-import { ImportRoute, ItemEditorRoute, ItemsRoute, SettingsRoute } from './RouteViews'
+import { ItemEditorRoute, ItemsRoute, SettingsRoute, SourceRoute } from './RouteViews'
 
 // Admin routes:
 //   /                      items list (?kind=profile for profiles)
 //   /items/new?kind=…      new item
 //   /items/<id>            edit an item (a song: its first platform tab)
 //   /items/<id>/<tab>      a song's tab: youtube, tiktok, instagram… or site (We Sang)
-//   /items/import          import from the YouTube channel
+//   /items/import/<platform>  new song from one of the platform's videos (youtube, instagram)
 //   /settings              site settings, platform order, connected accounts (?connect=<OAuth result>)
 // The Worker serves index.html for every non-API path.
 export const router = createBrowserRouter([
@@ -16,7 +16,8 @@ export const router = createBrowserRouter([
     element: <App />,
     children: [
       { index: true, element: <ItemsRoute /> },
-      { path: 'items/import', element: <ImportRoute /> },
+      { path: 'items/import', element: <Navigate to="/items/import/youtube" replace /> },
+      { path: 'items/import/:platform', element: <SourceRoute /> },
       { path: 'items/:id', element: <ItemEditorRoute /> },
       { path: 'items/:id/:tab', element: <ItemEditorRoute /> },
       { path: 'settings', element: <SettingsRoute /> },

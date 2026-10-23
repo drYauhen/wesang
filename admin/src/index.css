@@ -453,6 +453,15 @@ body {
   }
 }
 
+/* New song from…: videos no song has yet. */
+.import-list li[data-new] {
+  border-color: var(--ws-accent-secondary);
+}
+
+.source-new {
+  color: var(--ws-accent-secondary);
+}
+
 .post-options {
   margin: 0;
   padding-inline-start: var(--ws-space-4);

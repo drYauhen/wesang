@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { BrandIcon, Button, DialogTrigger, LinkButton, Popover, SortableList, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
+import { BrandIcon, Button, DialogTrigger, LinkButton, MenuButton, MenuItem, Popover, SortableList, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import type { ItemKind } from '@wesang/shared'
-import { youtubeVideoId } from '@wesang/shared'
+import { SONG_SOURCES, youtubeVideoId } from '@wesang/shared'
 import { api, mediaUrl, type AdminItem } from './api'
 
 interface ItemsPageProps {
@@ -81,9 +81,16 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
               Fetch missing frames ({missingFrames})
             </Button>
           )}
-          <LinkButton variant="secondary" href="/items/import">
-            Import from YouTube
-          </LinkButton>
+          {kind === 'song' && (
+            <MenuButton label="New song from" aria-label="New song from a platform" disabledKeys={SONG_SOURCES.filter((source) => source.disabled).map((source) => source.id)}>
+              {SONG_SOURCES.map((source) => (
+                <MenuItem key={source.id} id={source.id} href={`/items/import/${source.id}`} textValue={source.label}>
+                  <BrandIcon brand={source.id} /> {source.label}
+                  {source.disabled && ` — ${source.disabled}`}
+                </MenuItem>
+              ))}
+            </MenuButton>
+          )}
           <LinkButton href={kind === 'profile' ? '/items/new?kind=profile' : '/items/new'}>New {kind}</LinkButton>
         </div>
       </div>

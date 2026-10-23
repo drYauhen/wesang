@@ -66,21 +66,6 @@ export interface LinkPreviewResponse {
 }
 
 /** A public video of the configured YouTube channel, for the import. */
-export interface YoutubeVideo {
-  videoId: string
-  title: string
-  publishedAt: string | null
-  thumbnailUrl: string | null
-  durationSeconds: number | null
-  /** The item that already links to this video, if any. */
-  itemId: string | null
-}
-
-export interface YoutubeVideosResponse {
-  channelTitle: string
-  videos: YoutubeVideo[]
-}
-
 export const COVER_MAX_BYTES = 5 * 1024 * 1024
 export const PREVIEW_VIDEO_MAX_BYTES = 20 * 1024 * 1024
 

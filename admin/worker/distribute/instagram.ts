@@ -134,6 +134,34 @@ export async function instagramMedia(env: Env, mediaId: string) {
   })
 }
 
+export interface InstagramMediaItem {
+  id: string
+  caption?: string
+  media_type?: string
+  media_product_type?: string
+  permalink?: string
+  thumbnail_url?: string
+  timestamp?: string
+}
+
+/** The connected account's own videos (Reels), newest first, up to `limit`. */
+export async function instagramOwnVideos(env: Env, limit = 200): Promise<{ username: string | null; media: InstagramMediaItem[] }> {
+  const { accessToken } = await instagramTokens(env)
+  const media: InstagramMediaItem[] = []
+  let next: string | undefined = `${GRAPH}/me/media?${new URLSearchParams({
+    fields: 'id,caption,media_type,media_product_type,permalink,thumbnail_url,timestamp',
+    limit: '50',
+    access_token: accessToken,
+  })}`
+  while (next && media.length < limit) {
+    const page: { data?: InstagramMediaItem[]; paging?: { next?: string } } = await graph(next)
+    media.push(...(page.data ?? []).filter((item) => item.media_type === 'VIDEO'))
+    next = page.paging?.next
+  }
+  const me = await graph<{ username?: string }>(`${GRAPH}/me?${new URLSearchParams({ fields: 'username', access_token: accessToken })}`).catch(() => null)
+  return { username: me?.username ?? null, media: media.slice(0, limit) }
+}
+
 export const instagram = new Hono<AdminEnv>()
 
 instagram.get('/start', (c) => {

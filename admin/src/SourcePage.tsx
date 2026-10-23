@@ -1,0 +1,129 @@
+import { useEffect, useMemo, useState } from 'react'
+import { BrandIcon, Button, LinkButton, Switch } from '@wesang/ui'
+import { SONG_SOURCES, type SourceListResponse, type SourceVideo } from '@wesang/shared'
+import { api, type AdminItem } from './api'
+
+interface SourcePageProps {
+  platform: string
+  onCreated: (song: AdminItem) => void
+  onClose: () => void
+}
+
+type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; list: SourceListResponse }
+
+function duration(seconds: number | null) {
+  if (seconds === null) return ''
+  const m = Math.floor(seconds / 60)
+  const s = String(seconds % 60).padStart(2, '0')
+  return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${s}` : `${m}:${s}`
+}
+
+/**
+ * "New song from <platform>": the platform's own videos, the ones no song has
+ * yet first and marked New. Choosing one creates the song (hidden) with all the
+ * platform knows, plus its published tab.
+ */
+export function SourcePage({ platform, onCreated, onClose }: SourcePageProps) {
+  const source = SONG_SOURCES.find((candidate) => candidate.id === platform)
+  const [load, setLoad] = useState<Load>({ status: 'loading' })
+  const [onlyNew, setOnlyNew] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    api
+      .sources(platform)
+      .then((list) => setLoad({ status: 'ready', list }))
+      .catch((cause: Error) => setLoad({ status: 'error', message: cause.message }))
+  }, [platform])
+
+  const videos = useMemo(() => {
+    if (load.status !== 'ready') return []
+    // New ones first, each group newest first (the platform's order).
+    const fresh = load.list.videos.filter((video) => !video.itemId)
+    const known = load.list.videos.filter((video) => video.itemId)
+    return onlyNew ? fresh : [...fresh, ...known]
+  }, [load, onlyNew])
+  const freshCount = load.status === 'ready' ? load.list.videos.filter((video) => !video.itemId).length : 0
+
+  async function create(video: SourceVideo) {
+    setBusy(video.remoteId)
+    setError(null)
+    try {
+      onCreated(await api.createFromSource(platform, video.remoteId))
+    } catch (cause) {
+      setError(`${video.title}: ${cause instanceof Error ? cause.message : 'failed'}`)
+      setBusy(null)
+    }
+  }
+
+  return (
+    <section className="page">
+      <div className="page-toolbar">
+        <h2 className="settings-heading">
+          <BrandIcon brand={platform} /> New song from {source?.label ?? platform}
+          {load.status === 'ready' && load.list.accountName && `: ${load.list.accountName}`}
+        </h2>
+        <Button variant="secondary" onPress={onClose} isDisabled={busy !== null}>
+          Back to songs
+        </Button>
+      </div>
+
+      {source?.disabled && <p className="editor-error">{source.label}: {source.disabled}.</p>}
+      {load.status === 'loading' && !source?.disabled && <p>Loading…</p>}
+      {load.status === 'error' && !source?.disabled && (
+        <p className="editor-error" role="alert">
+          {load.message}
+        </p>
+      )}
+
+      {load.status === 'ready' && (
+        <>
+          {load.list.note && <p className="editor-hint">{load.list.note}</p>}
+          <div className="page-toolbar">
+            <p className="editor-hint">
+              {freshCount} of {load.list.videos.length} not in We Sang yet. Choose one: the song gets its title, text, date, tags
+              and cover, and a published {source?.label ?? platform} tab. It starts hidden on the site.
+            </p>
+            <Switch isSelected={onlyNew} onChange={setOnlyNew}>
+              Only new
+            </Switch>
+          </div>
+          {error && (
+            <p className="editor-error" role="alert">
+              {error}
+            </p>
+          )}
+          <ul className="import-list">
+            {videos.map((video) => (
+              <li key={video.remoteId} data-new={video.itemId ? undefined : ''} data-added={video.itemId ? '' : undefined}>
+                {video.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" loading="lazy" /> : <span className="import-thumb" />}
+                <span className="import-text">
+                  <span className="row-title">{video.title}</span>
+                  <span className="editor-hint">
+                    {[video.publishedAt, duration(video.durationSeconds), video.privacy && video.privacy !== 'public' ? video.privacy : null]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </span>
+                {video.itemId ? (
+                  <LinkButton variant="secondary" href={`/items/${video.itemId}/${platform}`}>
+                    In We Sang ↗
+                  </LinkButton>
+                ) : (
+                  <>
+                    <span className="row-badge source-new">New</span>
+                    <Button onPress={() => void create(video)} isDisabled={busy !== null}>
+                      {busy === video.remoteId ? 'Creating…' : 'Create song'}
+                    </Button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+          {videos.length === 0 && <p className="editor-hint">{onlyNew ? 'Every video already has a song.' : 'No videos here.'}</p>}
+        </>
+      )}
+    </section>
+  )
+}
