@@ -56,6 +56,14 @@
   &[data-disabled] {
     opacity: 0.5;
   }
+
+  /* Read-only: shown as text, not as an input waiting for typing. */
+  &[readonly] {
+    border-style: dashed;
+    border-color: var(--ws-border-subtle);
+    background: transparent;
+    color: var(--ws-text-muted);
+  }
 }
 
 textarea.ws-field-control {
