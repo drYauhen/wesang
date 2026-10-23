@@ -84,6 +84,12 @@ export const api = {
   posts: async (itemId: string) => (await request<{ posts: Post[] }>(`/items/${itemId}/posts`)).posts,
   savePost: async (itemId: string, platform: string, input: PostInput | { remoteUrl: string }) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts/${platform}`, { method: 'PUT', body: json(input) })).post,
+  remotePost: (itemId: string, platform: string) =>
+    request<{ title: string; description: string; tags: string[]; options: Record<string, string | boolean | null> }>(
+      `/items/${itemId}/posts/${platform}/remote`,
+    ),
+  updatePost: async (itemId: string, platform: string, input: PostInput) =>
+    (await request<{ post: Post }>(`/items/${itemId}/posts/${platform}/update`, { method: 'POST', body: json(input) })).post,
   deletePost: (itemId: string, platform: string) => request<void>(`/items/${itemId}/posts/${platform}`, { method: 'DELETE' }),
   releases: async (itemId?: string) =>
     (await request<{ releases: Release[] }>(itemId ? `/releases?itemId=${encodeURIComponent(itemId)}` : '/releases')).releases,

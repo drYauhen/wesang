@@ -62,7 +62,11 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
   const [history, setHistory] = useState<Release[]>([])
   const [historyVersion, setHistoryVersion] = useState(0)
   const [remoteUrl, setRemoteUrl] = useState('')
-  const isBusy = progress?.state === 'uploading' || progress?.state === 'waiting'
+  /** A published post being changed (platforms with editableAfterPublish). */
+  const [isEditing, setEditing] = useState(false)
+  const [isWorking, setWorking] = useState(false)
+  const isBusy = progress?.state === 'uploading' || progress?.state === 'waiting' || isWorking
+  const isEditable = isDraft || isEditing
 
   // This platform's uploads of the song; reloaded after a publish.
   useEffect(() => {
@@ -158,6 +162,51 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
     }
   }
 
+  /** Start editing a published post from what the platform has now (its options above all). */
+  async function startEditing() {
+    setWorking(true)
+    setMessage(null)
+    try {
+      const remote = await api.remotePost(song.id, post.platform)
+      setOptions({ ...optionDefaults(spec), ...remote.options })
+      if (!title) setTitle(remote.title)
+      if (tags.length === 0) setTagsText(remote.tags.join(', '))
+      setEditing(true)
+      setMessage(`Current settings loaded from ${spec.label}. The text below is yours; the links are added again by the template.`)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : `Could not read the video from ${spec.label}.`)
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  function cancelEditing() {
+    setTitle(post.title)
+    setDescription(post.description)
+    setTagsText(post.tags.join(', '))
+    setOptions({ ...optionDefaults(spec), ...post.options })
+    setErrors({})
+    setMessage(null)
+    setEditing(false)
+  }
+
+  async function update() {
+    setWorking(true)
+    setMessage(null)
+    try {
+      const updated = await api.updatePost(song.id, post.platform, { title, description, tags, options })
+      setErrors({})
+      setEditing(false)
+      onPostChange(updated)
+      setMessage(`Updated on ${spec.label}.`)
+    } catch (error) {
+      if (error instanceof ApiError) setErrors(error.fields)
+      setMessage(error instanceof Error ? error.message : 'Could not update.')
+    } finally {
+      setWorking(false)
+    }
+  }
+
   async function remove() {
     try {
       await api.deletePost(song.id, post.platform)
@@ -188,15 +237,22 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
         {post.status === 'draft' && <span>Not published yet.</span>}
       </div>
 
-      {!isDraft && (
-        <p className="editor-hint">
-          {spec.editableAfterPublish
-            ? `What went out to ${spec.label}. Updating it from here comes next.`
-            : `What went out to ${spec.label}. It cannot be changed there through the API.`}
-        </p>
+      {!isDraft && !isEditing && (
+        <div className="editor-actions">
+          {spec.editableAfterPublish && post.status === 'published' && (
+            <Button variant="secondary" onPress={startEditing} isDisabled={isBusy || !isConnected}>
+              {isWorking ? 'Reading…' : 'Edit'}
+            </Button>
+          )}
+          <span className="editor-hint">
+            {spec.editableAfterPublish
+              ? `What is on ${spec.label}. Edit changes it there.`
+              : `What went out to ${spec.label}. It cannot be changed there through the API.`}
+          </span>
+        </div>
       )}
 
-      {isDraft && sources.length > 0 && (
+      {isEditable && sources.length > 0 && (
         <div className="editor-actions">
           <MenuButton
             label="Copy from"
@@ -215,15 +271,15 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
         </div>
       )}
 
-      {spec.text.title && <TextField name="title" label="Title" value={title} onChange={setTitle} isReadOnly={!isDraft} />}
+      {spec.text.title && <TextField name="title" label="Title" value={title} onChange={setTitle} isReadOnly={!isEditable} />}
       <TextField
         name="description"
         label={spec.text.body}
-        description={isDraft ? 'Your text. The links of the song are added by the template (see the preview).' : undefined}
+        description={isEditable ? 'Your text. The links of the song are added by the template (see the preview).' : undefined}
         multiline
         value={description}
         onChange={setDescription}
-        isReadOnly={!isDraft}
+        isReadOnly={!isEditable}
       />
       <TextField
         name="tags"
@@ -231,11 +287,11 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
         description={spec.text.tags === 'hashtags' ? 'Comma separated; added to the caption as #hashtags.' : 'Comma separated.'}
         value={tagsText}
         onChange={setTagsText}
-        isReadOnly={!isDraft}
+        isReadOnly={!isEditable}
       />
 
       {spec.fields.length > 0 &&
-        (isDraft ? (
+        (isEditable ? (
           <div className="distribute-fields">
             {spec.fields.map((field) => (
               <PlatformField
@@ -320,6 +376,17 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
         <p className="editor-hint" role="status">
           {message}
         </p>
+      )}
+
+      {isEditing && (
+        <div className="editor-actions">
+          <Button onPress={update} isDisabled={isBusy}>
+            {isWorking ? 'Updating…' : `Update on ${spec.label}`}
+          </Button>
+          <Button variant="secondary" onPress={cancelEditing} isDisabled={isBusy}>
+            Cancel
+          </Button>
+        </div>
       )}
 
       {isDraft && (
