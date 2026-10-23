@@ -3,7 +3,6 @@ import {
   instagramCaption,
   renderDescription,
   settingsFromRows,
-  validateItemInput,
   validateRelease,
   type ErrorResponse,
   type FieldErrors,
@@ -12,7 +11,7 @@ import {
   type TargetStatus,
 } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
-import { createItem, loadItem } from '../items.ts'
+import { loadItem } from '../items.ts'
 import { mediaUrl } from '../media.ts'
 import { cleanTemp, containerStatus, createReelsContainer, publishContainer, tempPrefix } from './instagram.ts'
 import { NotConnectedError } from './google.ts'
@@ -109,47 +108,33 @@ async function describe(db: D1Database, release: Release, platform: string): Pro
   })
 }
 
-/** Creates the We Sang item for a release once a platform has the video (hidden, links to every finished target). */
-async function linkItem(db: D1Database, release: Release): Promise<string | null> {
-  const links = release.targets
-    .filter((target) => target.status === 'done' && target.remoteUrl)
-    .map((target) => ({ platform: target.platform, url: target.remoteUrl!, sortOrder: null }))
-  if (links.length === 0) return release.itemId
-
-  if (release.itemId) {
-    // Add new platform links to the existing item.
-    for (const link of links) {
-      await db
+/** Adds the public links of the finished targets to the release's song (a platform it already links to is kept). */
+async function linkItem(db: D1Database, release: Release) {
+  if (!release.itemId) return
+  const links = release.targets.filter((target) => target.status === 'done' && target.remoteUrl)
+  if (links.length === 0) return
+  await db.batch(
+    links.map((target) =>
+      db
         .prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)')
-        .bind(crypto.randomUUID(), release.itemId, link.platform, link.url)
-        .run()
-    }
-    return release.itemId
-  }
-
-  const input = validateItemInput({
-    kind: 'clip',
-    isPublished: false,
-    title: release.title,
-    description: release.description || null,
-    publishedAt: new Date().toISOString().slice(0, 10),
-    tags: release.tags,
-    links,
-  })
-  if (!input.ok) return null
-  const itemId = await createItem(db, input.value)
-  await db.prepare('UPDATE releases SET item_id = ? WHERE id = ?').bind(itemId, release.id).run()
-  return itemId
+        .bind(crypto.randomUUID(), release.itemId, target.platform, target.remoteUrl),
+    ),
+  )
 }
 
 export const releases = new Hono<AdminEnv>()
 
+/** Latest releases; `?itemId=` → all releases of that song. */
 releases.get('/', async (c) => {
   const db = c.env.DB
-  const [rows, targets] = await db.batch<ReleaseRow | TargetRow>([
-    db.prepare('SELECT * FROM releases ORDER BY created_at DESC LIMIT 20'),
-    db.prepare('SELECT * FROM release_targets WHERE release_id IN (SELECT id FROM releases ORDER BY created_at DESC LIMIT 20)'),
-  ])
+  const itemId = c.req.query('itemId')
+  const pick = itemId
+    ? db.prepare('SELECT * FROM releases WHERE item_id = ? ORDER BY created_at DESC').bind(itemId)
+    : db.prepare('SELECT * FROM releases ORDER BY created_at DESC LIMIT 20')
+  const pickTargets = itemId
+    ? db.prepare('SELECT * FROM release_targets WHERE release_id IN (SELECT id FROM releases WHERE item_id = ?)').bind(itemId)
+    : db.prepare('SELECT * FROM release_targets WHERE release_id IN (SELECT id FROM releases ORDER BY created_at DESC LIMIT 20)')
+  const [rows, targets] = await db.batch<ReleaseRow | TargetRow>([pick, pickTargets])
   return c.json<{ releases: Release[] }>({
     releases: (rows.results as ReleaseRow[]).map((row) => toRelease(row, targets.results as TargetRow[])),
   })
@@ -167,8 +152,8 @@ releases.post('/', async (c) => {
   )
   const missing = Object.keys(input.targets).filter((platform) => !connected.has(platform))
   if (missing.length > 0) return fail(c, 412, `Connect ${missing.join(', ')} in Settings first.`)
-  if (input.itemId && !(await db.prepare('SELECT 1 FROM items WHERE id = ?').bind(input.itemId).first())) {
-    return fail(c, 422, 'This clip does not exist (any more).', { itemId: 'Choose another clip.' })
+  if (!(await db.prepare(`SELECT 1 FROM items WHERE id = ? AND kind = 'song'`).bind(input.itemId).first())) {
+    return fail(c, 422, 'This song does not exist (any more).')
   }
 
   const id = crypto.randomUUID()
@@ -184,7 +169,7 @@ releases.post('/', async (c) => {
   ])
   // The We Sang item (if wanted) is created when the first platform reports the video.
   console.log(JSON.stringify({ message: 'Release created', id, platforms: Object.keys(input.targets), by: c.get('email') }))
-  return c.json<{ release: Release; createItem: boolean }>({ release: (await loadRelease(db, id))!, createItem: input.createItem }, 201)
+  return c.json<{ release: Release }>({ release: (await loadRelease(db, id))! }, 201)
 })
 
 /** YouTube: open a resumable upload session. Body: { size, type }. Returns { uploadUrl } for the browser. */
@@ -321,14 +306,13 @@ releases.post('/:id/instagram/container', async (c) => {
   }
 })
 
-/** Instagram, step 4 (polled): publish once Instagram has processed the video. Body: { createItem }. */
+/** Instagram, step 4 (polled): publish once Instagram has processed the video, then link it from the song. */
 releases.post('/:id/instagram/status', async (c) => {
   const id = c.req.param('id')
   const db = c.env.DB
   const target = (await loadRelease(db, id))?.targets.find((candidate) => candidate.platform === 'instagram')
   if (!target?.remoteId) return fail(c, 404, 'No Instagram upload in this release.')
   if (target.status === 'done') return c.json({ status: 'PUBLISHED', url: target.remoteUrl })
-  const { createItem: wantsItem } = ((await c.req.json().catch(() => null)) ?? {}) as { createItem?: unknown }
 
   try {
     const { status_code: status, status: detail } = await containerStatus(c.env, target.remoteId)
@@ -338,9 +322,7 @@ releases.post('/:id/instagram/status', async (c) => {
     const { mediaId, permalink } = await publishContainer(c.env, target.remoteId)
     await setTarget(db, id, 'instagram', { status: 'done', remoteId: mediaId, remoteUrl: permalink ?? undefined })
     await cleanTemp(c.env, id)
-    // A release started from a clip always adds its new links there.
-    const release = (await loadRelease(db, id))!
-    if (wantsItem === true || release.itemId) await linkItem(db, release)
+    await linkItem(db, (await loadRelease(db, id))!)
     console.log(JSON.stringify({ message: 'Distributed', id, platform: 'instagram', remoteId: mediaId, by: c.get('email') }))
     return c.json({ status: 'PUBLISHED', url: permalink })
   } catch (error) {
@@ -355,7 +337,7 @@ releases.post('/:id/instagram/status', async (c) => {
 releases.post('/:id/:platform/result', async (c) => {
   const { id, platform } = c.req.param()
   const db = c.env.DB
-  const body = ((await c.req.json().catch(() => null)) ?? {}) as { remoteId?: unknown; error?: unknown; createItem?: unknown }
+  const body = ((await c.req.json().catch(() => null)) ?? {}) as { remoteId?: unknown; error?: unknown }
 
   if (typeof body.error === 'string') {
     await setTarget(db, id, platform, { status: 'failed', error: body.error.slice(0, 500) })
@@ -375,12 +357,8 @@ releases.post('/:id/:platform/result', async (c) => {
     remoteUrl: `https://www.youtube.com/watch?v=${body.remoteId}`,
   })
 
-  let release = (await loadRelease(db, id))!
-  // A release started from a clip always adds its new links there.
-  if (body.createItem === true || release.itemId) {
-    await linkItem(db, release)
-    release = (await loadRelease(db, id))!
-  }
+  await linkItem(db, (await loadRelease(db, id))!)
+  const release = (await loadRelease(db, id))!
   console.log(JSON.stringify({ message: 'Distributed', id, platform, remoteId: body.remoteId, upload: status.uploadStatus, by: c.get('email') }))
   return c.json<{ release: Release }>({ release })
 })

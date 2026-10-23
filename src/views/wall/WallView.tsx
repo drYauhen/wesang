@@ -10,7 +10,7 @@ import './WallView.css'
 const FALLBACK_RATIO = 3 / 4
 
 export default function WallView({ items }: ViewProps) {
-  const clips = useMemo(() => items.filter((item) => item.kind === 'clip'), [items])
+  const songs = useMemo(() => items.filter((item) => item.kind === 'song'), [items])
   // Ratios measured in the browser for covers the API has no size for (older uploads).
   const [measured, setMeasured] = useState<Record<string, number>>({})
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -37,8 +37,8 @@ export default function WallView({ items }: ViewProps) {
   return (
     <div className="wall">
       <Masonry
-        aria-label="Clips"
-        items={clips}
+        aria-label="Songs"
+        items={songs}
         getKey={(item) => item.id}
         getAspectRatio={getAspectRatio}
         minColumnWidth={220}

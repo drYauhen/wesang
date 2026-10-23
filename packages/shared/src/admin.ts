@@ -132,7 +132,7 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
   const data = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
 
   const kind = asString(data.kind)
-  if (!isItemKind(kind)) errors.kind = 'Choose profile or clip.'
+  if (!isItemKind(kind)) errors.kind = 'Choose profile or song.'
   // Missing means published (older clients, manual creation).
   const isPublished = data.isPublished !== false
 

@@ -6,9 +6,9 @@ INSERT INTO items (id, kind, title, description, published_at, tags, sort_order)
   ('00000000-0000-4000-8000-000000000001', 'profile', 'We Sang on YouTube', 'Music videos', NULL, '[]', 0),
   ('00000000-0000-4000-8000-000000000002', 'profile', 'We Sang on TikTok', NULL, NULL, '[]', 1),
   ('00000000-0000-4000-8000-000000000003', 'profile', 'We Sang on Suno', 'Songs', NULL, '[]', 2),
-  ('00000000-0000-4000-8000-000000000101', 'clip', 'Test clip one', 'On every platform', '2026-09-01T00:00:00Z', '["test","disco"]', 0),
-  ('00000000-0000-4000-8000-000000000102', 'clip', 'Test clip two', 'No YouTube: TikTok becomes the default', '2026-09-15T00:00:00Z', '["test"]', 1),
-  ('00000000-0000-4000-8000-000000000103', 'clip', 'Test clip three', 'Per-item override: Suno first', '2026-10-01T00:00:00Z', '[]', 2);
+  ('00000000-0000-4000-8000-000000000101', 'song', 'Test song one', 'On every platform', '2026-09-01T00:00:00Z', '["test","disco"]', 0),
+  ('00000000-0000-4000-8000-000000000102', 'song', 'Test song two', 'No YouTube: TikTok becomes the default', '2026-09-15T00:00:00Z', '["test"]', 1),
+  ('00000000-0000-4000-8000-000000000103', 'song', 'Test song three', 'Per-item override: Suno first', '2026-10-01T00:00:00Z', '[]', 2);
 
 INSERT INTO item_links (id, item_id, platform, url, sort_order) VALUES
   ('l-001', '00000000-0000-4000-8000-000000000001', 'youtube', 'https://www.youtube.com/', NULL),

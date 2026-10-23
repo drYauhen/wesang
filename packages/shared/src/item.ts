@@ -1,6 +1,6 @@
 // Public data contract shared by the Worker API and the app. View-agnostic.
 
-export const ITEM_KINDS = ['profile', 'clip'] as const
+export const ITEM_KINDS = ['profile', 'song'] as const
 export type ItemKind = (typeof ITEM_KINDS)[number]
 
 export function isItemKind(value: string): value is ItemKind {

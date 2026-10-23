@@ -10,7 +10,7 @@ const SPEED_OPTIONS = FRAME_SPEEDS.map((speed) => ({
   label: `${speed.label} — ${(speed.intervalMs / 1000).toFixed(1)} s per frame`,
 }))
 
-/** Shown under the template: what Instagram would get for a clip with these links. */
+/** Shown under the template: what Instagram would get for a song with these links. */
 const EXAMPLE = {
   title: 'Neon Rain',
   body: 'A song about a city that never sleeps.',
@@ -111,7 +111,7 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
           <TextField
             name="descriptionTemplate"
             label="Template"
-            description="{body}: the text written for the video. {links}: one line per link of the clip. {title}: the title."
+            description="{body}: the text written for the video. {links}: one line per link of the song. {title}: the title."
             multiline
             value={template}
             onChange={(value) => {
@@ -130,7 +130,7 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
             }}
           />
           <div>
-            <p className="editor-hint">Example for Instagram (a clip with YouTube, Suno and Instagram links):</p>
+            <p className="editor-hint">Example for Instagram (a song with YouTube, Suno and Instagram links):</p>
             <pre className="description-preview">
               {renderDescription({
                 template,

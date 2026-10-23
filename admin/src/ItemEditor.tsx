@@ -4,6 +4,7 @@ import { validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, ty
 import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview, type Platform } from './api'
 import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
+import { SongPlatforms } from './SongPlatforms'
 
 interface ItemEditorProps {
   /** Existing item, or null to create one. */
@@ -18,7 +19,7 @@ interface ItemEditorProps {
 }
 
 const KIND_OPTIONS = [
-  { id: 'clip', label: 'Clip' },
+  { id: 'song', label: 'Song' },
   { id: 'profile', label: 'Profile' },
 ]
 
@@ -313,6 +314,8 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
           {previewStatus ?? 'Fill from link: empty title, description and date, plus the cover, from the first YouTube, TikTok or Vimeo link.'}
         </p>
       </fieldset>
+
+      {item?.kind === 'song' && <SongPlatforms song={item} />}
 
       {item ? (
         <>

@@ -18,7 +18,7 @@ function duration(seconds: number | null) {
   return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${s}` : `${m}:${s}`
 }
 
-/** Public videos of the configured channel; import the selected ones as hidden clips. */
+/** Public videos of the configured channel; import the selected ones as hidden songs. */
 export function ImportPage({ onImported, onClose }: ImportPageProps) {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [selected, setSelected] = useState<Set<string>>(new Set())

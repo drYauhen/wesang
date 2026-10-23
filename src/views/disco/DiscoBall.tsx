@@ -11,28 +11,28 @@ const CLICK_TOLERANCE = 6
 const HOVER_LIFT = 0.06
 
 export interface DiscoBallProps {
-  clips: Item[]
+  songs: Item[]
   auto: boolean
   /** Stop smoothly (hovered tile, open popover). */
   paused: boolean
   /** Highlighted tile. */
   activeId: string | null
-  /** Accent for clips without a thumbnail. */
+  /** Accent for songs without a thumbnail. */
   fallbackColor: string
   onHover: (item: Item | null, clientX?: number, clientY?: number) => void
   onSelect: (item: Item, clientX: number, clientY: number) => void
 }
 
-export function DiscoBall({ clips, auto, paused, activeId, fallbackColor, onHover, onSelect }: DiscoBallProps) {
+export function DiscoBall({ songs, auto, paused, activeId, fallbackColor, onHover, onSelect }: DiscoBallProps) {
   const group = useRef<Group>(null)
   const facets = useMemo(() => createFacets(1, 1), [])
   const isDragging = useBallControls(group, { auto, paused })
 
   const tiles = useMemo(() => {
-    const indices = spreadFacetIndices(facets, clips.length)
-    const byFacet = new Map(indices.map((facetIndex, i) => [facetIndex, clips[i]]))
+    const indices = spreadFacetIndices(facets, songs.length)
+    const byFacet = new Map(indices.map((facetIndex, i) => [facetIndex, songs[i]]))
     return facets.map((facet, index) => ({ facet, item: byFacet.get(index) ?? null }))
-  }, [facets, clips])
+  }, [facets, songs])
 
   // Inside every tile, so far-side tiles are hidden from the pointer too.
   const coreRadius = useMemo(
@@ -150,7 +150,7 @@ interface TileProps {
   onClick?: (event: ThreeEvent<MouseEvent>) => void
 }
 
-/** A clip tile: lifts out of the ball and glows while hovered. */
+/** A song tile: lifts out of the ball and glows while hovered. */
 function Tile({ facet, hovered, children, ...events }: TileProps) {
   const mesh = useRef<Mesh>(null)
   const lift = useRef(0)

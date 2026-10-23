@@ -43,7 +43,7 @@ async function linkedVideos(db: D1Database): Promise<Map<string, string>> {
   return map
 }
 
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
+const truncate = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
 
 export const youtube = new Hono<AdminEnv>()
 
@@ -95,10 +95,10 @@ youtube.post('/import/:videoId', async (c) => {
 
   const short = details.durationSeconds !== null && details.durationSeconds <= SHORT_MAX_SECONDS && (await isShort(videoId))
   const input = validateItemInput({
-    kind: 'clip',
+    kind: 'song',
     isPublished: false,
-    title: clip(details.title, LIMITS.title),
-    description: clip(details.description, LIMITS.description),
+    title: truncate(details.title, LIMITS.title),
+    description: truncate(details.description, LIMITS.description),
     publishedAt: details.publishedAt,
     tags: [],
     links: [

@@ -392,6 +392,33 @@ body {
   justify-self: start;
 }
 
+/* Song editor: where the song is + Publish. */
+.song-platforms {
+  display: grid;
+  gap: var(--ws-space-2);
+
+  & h3 {
+    margin: 0;
+    font-size: var(--ws-font-size-md);
+  }
+
+  & li .editor-hint {
+    margin-inline-start: auto;
+    text-align: end;
+  }
+}
+
+/* Publish page: what comes from the song. */
+.publish-song {
+  display: grid;
+  gap: var(--ws-space-2);
+  justify-items: start;
+
+  & p {
+    margin: 0;
+  }
+}
+
 .distribute-file {
   display: flex;
   flex-wrap: wrap;

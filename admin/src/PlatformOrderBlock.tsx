@@ -27,7 +27,7 @@ export function PlatformOrderBlock({ platforms, onPlatformsChange }: PlatformOrd
     <>
       <h2 className="settings-heading">Platform order</h2>
       <p className="editor-hint">
-        Global priority: the first platform a clip has a link for is its default button on the site.
+        Global priority: the first platform a song has a link for is its default button on the site.
       </p>
       {error && <p className="editor-error" role="alert">{error}</p>}
       <SortableList className="platform-order" aria-label="Platform priority" items={platforms} getTextValue={(p) => p.label} onReorder={reorder}>

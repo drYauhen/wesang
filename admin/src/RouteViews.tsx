@@ -4,17 +4,17 @@ import { LinkButton } from '@wesang/ui'
 import type { ItemKind } from '@wesang/shared'
 import { useAdmin } from './adminData'
 import type { AdminItem } from './api'
-import { DistributePage } from './DistributePage'
 import { ImportPage } from './ImportPage'
 import { ItemEditor } from './ItemEditor'
 import { ItemsPage } from './ItemsPage'
+import { PublishPage } from './PublishPage'
 import { SettingsPage } from './SettingsPage'
 
 // Route screens: connect the pages to the shared admin data and the URL. The route table is in router.tsx.
 
 const listPath = (kind: ItemKind) => (kind === 'profile' ? '/?kind=profile' : '/')
 
-const kindParam = (params: URLSearchParams): ItemKind => (params.get('kind') === 'profile' ? 'profile' : 'clip')
+const kindParam = (params: URLSearchParams): ItemKind => (params.get('kind') === 'profile' ? 'profile' : 'song')
 
 /** Adds or replaces one item in the shared list. */
 function useUpsert() {
@@ -81,9 +81,24 @@ export function ImportRoute() {
   return <ImportPage onClose={() => navigate('/')} onImported={upsert} />
 }
 
-export function DistributeRoute() {
+export function PublishRoute() {
+  const { id } = useParams()
   const { items, platforms } = useAdmin()
-  return <DistributePage items={items} platforms={platforms} onItemCreated={useUpsert()} />
+  const upsert = useUpsert()
+  const song = items.find((candidate) => candidate.id === id && candidate.kind === 'song')
+  if (!song) {
+    return (
+      <section className="page">
+        <p className="editor-error" role="alert">
+          This song does not exist (any more).
+        </p>
+        <LinkButton variant="secondary" href="/">
+          Back to the list
+        </LinkButton>
+      </section>
+    )
+  }
+  return <PublishPage song={song} platforms={platforms} onSongChange={upsert} />
 }
 
 export function SettingsRoute() {

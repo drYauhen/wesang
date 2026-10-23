@@ -12,10 +12,10 @@ function App() {
   const [viewId, setViewId] = useViewParam()
   const View = getView(viewId).component
 
-  // Until real clips with thumbnails exist, show demo content (roadmap step 6 removes this).
+  // Until real songs with thumbnails exist, show demo content (roadmap step 6 removes this).
   const realItems = itemsState.status === 'ready' ? itemsState.items : []
   const isDemo =
-    itemsState.status === 'ready' && !realItems.some((item) => item.kind === 'clip' && item.thumbnailUrl)
+    itemsState.status === 'ready' && !realItems.some((item) => item.kind === 'song' && item.thumbnailUrl)
   const items = isDemo ? DEMO_ITEMS : realItems
 
   return (

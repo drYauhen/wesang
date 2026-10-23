@@ -51,7 +51,7 @@ function prefersReducedMotion() {
 }
 
 export default function DiscoView({ items }: ViewProps) {
-  const clips = useMemo(() => items.filter((item) => item.kind === 'clip'), [items])
+  const songs = useMemo(() => items.filter((item) => item.kind === 'song'), [items])
   const colors = useTokenColors()
   const [auto, setAuto] = useState(() => !prefersReducedMotion())
   const [hover, setHover] = useState<Spot | null>(null)
@@ -107,7 +107,7 @@ export default function DiscoView({ items }: ViewProps) {
         >
           <Suspense fallback={null}>
             <DiscoBall
-              clips={clips}
+              songs={songs}
               auto={auto}
               activeId={isPopoverOpen ? (selected?.item.id ?? null) : hoveredId}
               paused={hover !== null || isPopoverOpen}
@@ -179,9 +179,9 @@ export default function DiscoView({ items }: ViewProps) {
       </div>
 
       {/* The canvas is not accessible: the same links for keyboard and screen readers. */}
-      <VisuallyHidden isFocusable elementType="nav" aria-label="Clips" className="disco-links">
+      <VisuallyHidden isFocusable elementType="nav" aria-label="Songs" className="disco-links">
         <ul>
-          {clips.map((item) => (
+          {songs.map((item) => (
             <li key={item.id}>
               {item.title}:{' '}
               {item.links.map((link) => (

@@ -1,11 +1,11 @@
 import type { Item, ItemLink } from '@wesang/shared'
 
-// Placeholder content shown until the API has clips (removed in roadmap step 6).
+// Placeholder content shown until the API has songs (removed in roadmap step 6).
 // Thumbnails are generated SVG data URLs, so they go through the same
 // thumbnailUrl -> texture path as real images.
 
 const PALETTE = ['#ff3d9a', '#2de2e6', '#ffd166', '#8a5cff', '#ff7a45', '#3dff9a']
-const CLIP_COUNT = 24
+const SONG_COUNT = 24
 const LINKS: Record<string, ItemLink> = {
   youtube: { platform: 'youtube', label: 'YouTube', url: 'https://www.youtube.com/' },
   tiktok: { platform: 'tiktok', label: 'TikTok', url: 'https://www.tiktok.com/' },
@@ -18,7 +18,7 @@ const LINKS: Record<string, ItemLink> = {
 }
 
 // Already in default priority order, like the API returns them. Varied on purpose:
-// some clips are everywhere, some miss YouTube, some have a single link.
+// some songs are everywhere, some miss YouTube, some have a single link.
 const LINK_SETS: ItemLink[][] = [
   [LINKS.youtube, LINKS.tiktok, LINKS.suno, LINKS.instagram, LINKS.spotify],
   [LINKS.youtube],
@@ -79,12 +79,12 @@ export const DEMO_ITEMS: Item[] = [
     }),
   ),
   ...Array.from(
-    { length: CLIP_COUNT },
+    { length: SONG_COUNT },
     (_, index): Item => ({
-      id: `demo-clip-${index + 1}`,
-      kind: 'clip',
+      id: `demo-song-${index + 1}`,
+      kind: 'song',
       title: `Demo song ${String(index + 1).padStart(2, '0')}`,
-      description: 'Placeholder clip',
+      description: 'Placeholder song',
       links: LINK_SETS[index % LINK_SETS.length],
       thumbnailUrl: thumbnail(index),
       thumbnailWidth: demoSize(index)[0],

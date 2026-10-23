@@ -72,7 +72,7 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
           selectedKeys={[kind]}
           onSelectionChange={(keys) => onKindChange([...keys][0] as ItemKind)}
         >
-          <ToggleButton id="clip">Clips</ToggleButton>
+          <ToggleButton id="song">Songs</ToggleButton>
           <ToggleButton id="profile">Profiles</ToggleButton>
         </ToggleButtonGroup>
         <div className="editor-actions">
@@ -97,7 +97,7 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
       {error && <p className="editor-error" role="alert">{error}</p>}
 
       <SortableList
-        aria-label={kind === 'clip' ? 'Clips' : 'Profiles'}
+        aria-label={kind === 'song' ? 'Songs' : 'Profiles'}
         items={visible}
         getTextValue={(item) => item.title}
         onReorder={reorder}

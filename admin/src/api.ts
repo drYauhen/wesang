@@ -79,7 +79,8 @@ export const api = {
   importYoutube: async (videoId: string) =>
     (await request<AdminItemResponse>(`/youtube/import/${videoId}`, { method: 'POST' })).item,
 
-  releases: async () => (await request<{ releases: Release[] }>('/releases')).releases,
+  releases: async (itemId?: string) =>
+    (await request<{ releases: Release[] }>(itemId ? `/releases?itemId=${encodeURIComponent(itemId)}` : '/releases')).releases,
   createRelease: (input: ReleaseInput) => request<{ release: Release }>('/releases', { method: 'POST', body: json(input) }),
   youtubeSession: (releaseId: string, size: number, type: string) =>
     request<{ uploadUrl: string }>(`/releases/${releaseId}/youtube/session`, { method: 'POST', body: json({ size, type }) }),
@@ -97,9 +98,9 @@ export const api = {
     }),
   instagramContainer: (releaseId: string, body: { key: string; uploadId: string; parts: Array<{ partNumber: number; etag: string }> }) =>
     request<{ containerId: string }>(`/releases/${releaseId}/instagram/container`, { method: 'POST', body: json(body) }),
-  instagramStatus: (releaseId: string, createItem: boolean) =>
-    request<{ status: string; url?: string | null }>(`/releases/${releaseId}/instagram/status`, { method: 'POST', body: json({ createItem }) }),
-  releaseResult: (releaseId: string, platform: string, result: { remoteId?: string; error?: string; createItem?: boolean }) =>
+  instagramStatus: (releaseId: string) =>
+    request<{ status: string; url?: string | null }>(`/releases/${releaseId}/instagram/status`, { method: 'POST' }),
+  releaseResult: (releaseId: string, platform: string, result: { remoteId?: string; error?: string }) =>
     request<{ release: Release }>(`/releases/${releaseId}/${platform}/result`, { method: 'POST', body: json(result) }),
   connections: async () => (await request<{ connections: Connection[] }>('/connections')).connections,
   disconnect: (platform: string) => request<void>(`/connections/${platform}`, { method: 'DELETE' }),
