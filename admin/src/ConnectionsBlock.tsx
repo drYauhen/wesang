@@ -10,6 +10,7 @@ const RESULT_TEXT: Record<string, string> = {
   'error:no-refresh-token': 'Google gave no long-lived access. Remove the app at myaccount.google.com/permissions and connect again.',
   'error:missing-client': 'GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET secrets are missing on the admin Worker.',
   'error:token': 'Google refused the sign-in code. Check the OAuth client settings.',
+  'error:no-channel': 'That Google sign-in has no YouTube channel. Connect again and choose the We Sang channel.',
   tiktok: 'TikTok connected.',
   'error:tiktok:access_denied': 'TikTok sign-in was cancelled.',
   'error:tiktok:state': 'The sign-in expired or came from elsewhere. Try again.',
@@ -23,12 +24,18 @@ const RESULT_TEXT: Record<string, string> = {
   'error:tiktok:token': 'TikTok refused the sign-in code. Check the app keys and the redirect URI (sandbox: the account must be a target user).',
 }
 
-/** Accounts the Distribute page can upload to. */
+function resultText(result: string): string {
+  // error:wrong-channel:<the channel that signed in>
+  if (result.startsWith('error:wrong-channel:')) {
+    return `That sign-in is the YouTube channel “${result.slice('error:wrong-channel:'.length)}”, not the project's channel (Settings → YouTube import). Nothing was changed. Connect again and choose the We Sang channel in Google's chooser.`
+  }
+  return RESULT_TEXT[result] ?? `Could not connect (${result}).`
+}
+
+/** Accounts the song tabs publish to. */
 export function ConnectionsBlock({ connectResult }: { connectResult: string | null }) {
   const [connections, setConnections] = useState<Connection[] | null>(null)
-  const [message, setMessage] = useState<string | null>(
-    connectResult ? (RESULT_TEXT[connectResult] ?? `Could not connect (${connectResult}).`) : null,
-  )
+  const [message, setMessage] = useState<string | null>(connectResult ? resultText(connectResult) : null)
 
   useEffect(() => {
     api

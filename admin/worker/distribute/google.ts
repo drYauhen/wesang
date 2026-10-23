@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import type { AccessVariables } from '../access.ts'
+import { normalizeYoutubeChannel, settingsFromRows } from '@wesang/shared'
 import { decryptJson, encryptJson } from './tokens.ts'
 
 // Google OAuth 2.0 (web server flow) for the YouTube channel. The refresh token
@@ -79,9 +80,10 @@ google.get('/start', (c) => {
     redirect_uri: redirectUri(c.req.url),
     response_type: 'code',
     scope: SCOPES.join(' '),
-    // A refresh token, every time (prompt=consent), so reconnecting always works.
+    // A refresh token, every time (consent), so reconnecting always works; always the account / channel chooser
+    // (select_account): one Google login can own several YouTube channels.
     access_type: 'offline',
-    prompt: 'consent',
+    prompt: 'select_account consent',
     include_granted_scopes: 'true',
     state,
   }).toString()
@@ -110,7 +112,29 @@ google.get('/callback', async (c) => {
     const me = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', {
       headers: { authorization: `Bearer ${tokens.access_token}` },
     })
-    const channel = ((await me.json().catch(() => null)) as { items?: Array<{ snippet: { title: string } }> } | null)?.items?.[0]
+    const channel = ((await me.json().catch(() => null)) as { items?: Array<{ id: string; snippet: { title: string; customUrl?: string } }> } | null)
+      ?.items?.[0]
+    const revoke = () =>
+      fetch('https://oauth2.googleapis.com/revoke', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: tokens.refresh_token! }),
+      }).catch(() => undefined)
+    if (!channel) {
+      await revoke()
+      return back('error:no-channel')
+    }
+
+    // The project's channel (Settings → YouTube import) is the only one we accept.
+    const { results } = await c.env.DB.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
+    const expected = settingsFromRows(results).youtubeChannel
+    const handle = channel.snippet.customUrl ? normalizeYoutubeChannel(channel.snippet.customUrl) : null
+    const matches = !expected || expected === channel.id || (handle !== null && handle.toLowerCase() === expected.toLowerCase())
+    if (!matches) {
+      await revoke()
+      console.warn(JSON.stringify({ message: 'YouTube connect refused: other channel', got: channel.snippet.title, handle, expected, by: c.get('email') }))
+      return back(`error:wrong-channel:${channel.snippet.title}${handle ? ` (${handle})` : ''}`)
+    }
 
     const stored: GoogleTokens = {
       refreshToken: tokens.refresh_token,
@@ -122,9 +146,9 @@ google.get('/callback', async (c) => {
        ON CONFLICT (platform) DO UPDATE SET account_name = excluded.account_name, token_data = excluded.token_data,
          connected_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
     )
-      .bind(channel?.snippet.title ?? null, await encryptJson(c.env, stored))
+      .bind(handle ? `${channel.snippet.title} (${handle})` : channel.snippet.title, await encryptJson(c.env, stored))
       .run()
-    console.log(JSON.stringify({ message: 'YouTube connected', channel: channel?.snippet.title, by: c.get('email') }))
+    console.log(JSON.stringify({ message: 'YouTube connected', channel: channel.snippet.title, handle, id: channel.id, by: c.get('email') }))
     return back('youtube')
   } catch (error) {
     console.error(JSON.stringify({ message: 'YouTube connect failed', error: String(error) }))
