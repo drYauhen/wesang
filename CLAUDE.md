@@ -3,7 +3,7 @@
 ## What this is
 
 Personal links hub for **We Sang** — Eugene's music project (songs made in Suno, AI music videos).
-One place for all links: YouTube, TikTok, Suno and other profiles, plus individual clips.
+One place for all links: YouTube, TikTok, Suno and other profiles, plus songs (each with its music videos on every platform).
 
 This is a for-fun project to play with technology. Low traffic expected. No deadlines.
 The page should be expressive and playful, not a plain link list.
@@ -18,7 +18,7 @@ The same data can be shown in different "views". The user can switch between the
 
 First view: **disco ball**.
 - Low-poly sphere (e.g. icosahedron, ~20–80 big facets), not hundreds of tiny tiles — images must be readable.
-- Each facet shows a thumbnail from a clip. If there are fewer clips than facets, extra facets are plain mirror.
+- Each facet shows a thumbnail from a song. If there are fewer songs than facets, extra facets are plain mirror.
 - Rotate with mouse / touch in any direction, zoom in/out, inertia.
 - Hover highlights a facet and shows a tooltip; click opens a popover with the links (rules below).
 - Mirror look: environment map, light bloom.
@@ -45,14 +45,16 @@ Separate Worker `admin` (workspace `admin/`) at `admin.wesang.workers.dev`, prot
 
 Login: Cloudflare identity for now; One-time PIN / Google to be added in Zero Trust (policy should be "Emails = 4eugene@gmail.com").
 
-Routing: React Router 8 (data mode, `createBrowserRouter`; `admin/src/router.tsx` has the route table). `/` items list (`?kind=profile`), `/items/new`, `/items/<id>`, `/items/import`, `/distribute`, `/settings` (OAuth callbacks return to `/settings?connect=<result>`); unknown paths redirect to `/`. `App.tsx` is the shell: loads items + platforms once and shares them with the routes through the outlet context (`useAdmin()` in `adminData.ts`); `RouteViews.tsx` connects the pages to that data and the URL. React Aria's `RouterProvider` (re-exported by `@wesang/ui`) makes every `href` component (LinkButton…) navigate client-side; `/api/*` hrefs stay full page loads (OAuth starts). No loaders yet — add them if a page needs its own data.
+**Songs are the core record.** A song (`items.kind = 'song'`, renamed from `clip` in `0009`) is the global record of one piece of music: title, description (the `{body}` of the description template), tags, date, cover, hover frames, its links on every platform, and its uploads (`releases.item_id`). Profiles (channel links) are the other kind. Later the song grows: audio releases (DistroKid / HyperFollow links), stats by ISRC, a chosen description template…
+
+Routing: React Router 8 (data mode, `createBrowserRouter`; `admin/src/router.tsx` has the route table). `/` items list (`?kind=profile`), `/items/new`, `/items/<id>`, `/items/<id>/publish`, `/items/import`, `/settings` (OAuth callbacks return to `/settings?connect=<result>`); unknown paths redirect to `/`. `App.tsx` is the shell: loads items + platforms once and shares them with the routes through the outlet context (`useAdmin()` in `adminData.ts`); `RouteViews.tsx` connects the pages to that data and the URL. React Aria's `RouterProvider` (re-exported by `@wesang/ui`) makes every `href` component (LinkButton…) navigate client-side; `/api/*` hrefs stay full page loads (OAuth starts). No loaders yet — add them if a page needs its own data.
 
 Publish / hide: `items.is_published`. The public API only ever returns published items (hidden = 404). Admin list: Hidden badge + Publish / Hide; editor switch. Manual new items default to published; YouTube imports are created hidden.
 
 YouTube channel import (admin → Items → Import from YouTube; `admin/worker/youtube.ts`, `youtube-api.ts`): channel from Settings (`youtubeChannel`), `YOUTUBE_API_KEY` needed. Lists public uploads (channels → uploads playlist → videos, 50 per call, 1 quota unit each), marks videos already linked by any item. Import = one request per video (Workers free plan: 50 subrequests per call) and does what all Fetch buttons do: title, description, date, cover, frames; Shorts (≤ 3 min and `/shorts/<id>` answers 200 — unofficial check) get a YouTube Shorts link. Unlisted / private videos would need OAuth. Images of hidden items are still served by `/media` if someone knows the (random UUID) URL.
 
 Only Eugene uses it. Must allow:
-- add / edit / delete / reorder links (profiles and clips)
+- add / edit / delete / reorder links (profiles and songs)
 - title, description, platform, URL, thumbnail, date, tags
 - upload images
 - covers live in R2 (`wesang-media`, binding `MEDIA`), key `items/<id>/<uuid>.<ext>`; own copy = no CORS problems for WebGL textures.
@@ -68,16 +70,16 @@ Only Eugene uses it. Must allow:
 
 ## Distribute (admin)
 
-Upload a video once, create it on several platforms (admin → Distribute). Platforms are data: `DISTRIBUTION_PLATFORMS` in `@wesang/shared` (fields, limits, delivery mode); the form renders them; a new platform = spec + adapter in `admin/worker/distribute/` + a delivery branch in `DistributePage`.
+Publishing happens per song: song editor → **Platforms** block (where the song is: its link, or the latest upload such as "Draft sent" for TikTok) → **Publish…** → `/items/<id>/publish` (`PublishPage`): choose the file and the platforms (default: connected platforms without a link or a finished upload), platform fields, description preview per platform, progress, the song's upload history. Title / description / tags come from the saved song. Every publish is its own upload, so each platform may get a different file (horizontal for YouTube, vertical cut for TikTok / Instagram). New public links are added to the song. Platforms are data: `DISTRIBUTION_PLATFORMS` in `@wesang/shared` (fields, limits, delivery mode); the page renders them; a new platform = spec + adapter in `admin/worker/distribute/` + a delivery branch in `admin/src/deliver.ts`.
 - Accounts: Settings → Connected accounts. YouTube via Google OAuth (`distribute/google.ts`), app "We Sang Admin" in Google Cloud project `wesang`, published **In production, unverified** (Google shows "hasn't verified" — Advanced → continue; never submit for verification). Scopes `youtube.upload`, `youtube.readonly`. Refresh token encrypted (AES-GCM, `TOKEN_ENCRYPTION_KEY`) in `connections`. Secrets: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY`. Redirect URIs: `https://admin.wesang.workers.dev/api/oauth/google/callback`, `http://localhost:5174/api/oauth/google/callback`. Privacy page for the consent screen: `public/privacy.html` (served at `/privacy`).
 - YouTube delivery is browser-direct: the Worker opens the resumable session (metadata, token, `Origin` = admin origin); the browser PUTs the file to the session URL (`admin/src/resumableUpload.ts`: progress, resume via `Content-Range: bytes */size`). No R2, no Worker traffic → free. Short vs regular is YouTube's call (vertical/square ≤ 3 min = Short).
 - TikTok via Login Kit (`distribute/tiktok.ts`), app "We Sang Publisher" in TikTok for Developers, used in **Sandbox** only (never submitted for review; only Target users can connect — the We Sang account). Scopes `user.info.basic`, `video.upload`. Secrets `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` (the sandbox pair). Redirect URI `https://admin.wesang.workers.dev/api/oauth/tiktok/callback` (TikTok wants https, so no local flow). URL prefix `https://hi.wesang.workers.dev/` verified with `public/tiktok<…>.txt` — keep that file. Access token 24 h, refresh token rotates (always store the new one).
 - TikTok delivery is server-stream: Content Posting API inbox upload (`/post/publish/inbox/video/init/`, FILE_UPLOAD). The browser sends 10 MB chunks to `PUT /api/releases/:id/tiktok/chunk` (`admin/src/chunkedUpload.ts`), the Worker streams each to TikTok's upload URL (only `*.tiktokapis.com`). Then the page polls the status until `SEND_TO_USER_INBOX`. The draft takes no metadata: caption and privacy are set in the TikTok app. Verified (Oct 2026, sandbox app, no review): the draft arrives as a notification in the app (Inbox → system notifications; it is not in profile Drafts until opened) and can be posted **publicly**.
 - Instagram via Instagram API with Instagram Login (`distribute/instagram.ts`): Meta app "We Sang Publisher", use case Instagram API, **Development mode** only (never Go Live / App Review; only accepted Instagram testers can connect). The We Sang account must be professional (Creator). Scopes `instagram_business_basic`, `instagram_business_content_publish`. Secrets `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` (the Instagram app pair from "API setup with Instagram login", not the Meta App ID). Redirect URI `https://admin.wesang.workers.dev/api/oauth/instagram/callback`. Long-lived token: 60 days, refreshed when < 30 days left; unused for 60 days = reconnect.
 - Instagram delivery is temporary-url: the browser puts the file into R2 (`distribute/<release>/…`, multipart, 10 MiB parts via `PUT /api/releases/:id/instagram/part`), Instagram fetches it from the public Worker (`PUBLIC_ORIGIN` var + `/media/…`), the page polls the container and the Worker publishes when it is `FINISHED`, then deletes the file (leftovers older than a day are swept on the next upload). **No drafts: the Reel is public immediately.** Caption = description + tags as hashtags (`instagramCaption`, ≤ 2200 chars, ≤ 30 hashtags).
-- Descriptions: one template in Settings (`descriptionTemplate` with `{title}` `{body}` `{links}`, `descriptionLinkLine` with `{label}` `{url}`), rendered per platform by `renderDescription` (`@wesang/shared`, used by the preview and by the Worker before each upload). `{links}` = the clip's links minus the target's own place (`samePlace`: YouTube also drops YouTube Shorts), so Instagram gets the YouTube link and never itself. The release / item stores only the body (the site shows links as buttons). Workflow: post to YouTube first, check it, then Distribute → **Start from** that clip → the form is filled, the connected platforms the clip is not on yet are chosen, previews per platform (TikTok: Copy caption, the inbox takes none); new links are added to that clip. The video file is chosen again (we never store videos).
+- Descriptions: one template in Settings (`descriptionTemplate` with `{title}` `{body}` `{links}`, `descriptionLinkLine` with `{label}` `{url}`), rendered per platform by `renderDescription` (`@wesang/shared`, used by the preview and by the Worker before each upload). `{links}` = the song's links minus the target's own place (`samePlace`: YouTube also drops YouTube Shorts), so Instagram gets the YouTube link and never itself. The song stores only the body (the site shows links as buttons). Workflow: create the song (with its Suno link), publish to YouTube, check it, then Publish again to the other platforms — their descriptions already carry the YouTube link. TikTok: Copy caption (the inbox takes none). The video file is chosen each time (we never store videos).
 - Later: "Update the YouTube description" when a new platform link appears (`videos.update` needs the `youtube` / `youtube.force-ssl` scope → reconnect once); Instagram and TikTok cannot edit captions via API (re-check). Several templates (clip / short / teaser…) only if one stops being enough.
-- Log: `releases` + `release_targets` (status per platform). Optional hidden We Sang clip linking to the result; cover / frames come later via Fill from link / Fetch missing frames (YouTube needs time to process).
+- Log: `releases` (always of a song; `GET /api/releases?itemId=`) + `release_targets` (status per platform). Cover / frames come later via Fill from link / Fetch missing frames (YouTube needs time to process).
 
 ## Stack
 
@@ -135,7 +137,7 @@ Where things go:
 
 ## Data model
 
-`items`: id, kind (`profile` | `clip`), title, description, thumbnail_key (R2), published_at, tags, sort_order, created_at, updated_at.
+`items`: id, kind (`profile` | `song`), title, description, thumbnail_key (R2), published_at, tags, sort_order, created_at, updated_at.
 `item_links`: item_id, platform, url, sort_order (nullable, per-item override). One link per platform per item.
 `platforms`: id, label, sort_order (global priority).
 
@@ -143,7 +145,7 @@ Link order rule: links with `item_links.sort_order` first (in that order), then 
 
 Site settings: `settings` table (key → JSON), defaults in `@wesang/shared` `DEFAULT_SETTINGS`; public `GET /api/settings`, admin `PUT /api/settings`. A new setting = add it to `SiteSettings`, defaults, `settingsFromRows`, `validateSettings` and the admin Settings page — no migration.
 
-Schema: `migrations/0001`–`0008` (`0007`: `is_published`; `0008`: `connections`, `releases`, `release_targets`) (`0004`: `items.cover_width/cover_height`, read from the file header on upload; `0005`: `frame_keys`, `preview_video_key`). `/media` serves byte ranges (video). The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `@wesang/shared` (`packages/shared`) and is used by the Workers and the apps. Import it only as `@wesang/shared`.
+Schema: `migrations/0001`–`0009` (`0007`: `is_published`; `0008`: `connections`, `releases`, `release_targets`; `0009`: `clip` → `song`, a table rebuild that keeps `item_links` / `releases.item_id` via backup tables — D1 cannot turn foreign keys off, and dropping a parent runs its ON DELETE actions) (`0004`: `items.cover_width/cover_height`, read from the file header on upload; `0005`: `frame_keys`, `preview_video_key`). `/media` serves byte ranges (video). The public API contract (camelCase, `thumbnailUrl` instead of the R2 key) lives in `@wesang/shared` (`packages/shared`) and is used by the Workers and the apps. Import it only as `@wesang/shared`.
 
 Database workflow:
 - D1 database `wesang`, binding `DB`. Schema changes = new file in `migrations/`.
@@ -164,16 +166,16 @@ Database workflow:
 3. ✅ D1 schema + public read API
 4. ✅ Disco ball view with static test data (demo items in `src/data/demoItems.ts`)
 5. ✅ Admin + R2 uploads + Cloudflare Access: items CRUD, links per platform, global platform priority, covers (upload / oEmbed import). Per-item link order: schema ready, no UI
-6. Connect disco ball to real data — mostly automatic: demo data shows only while no clip has a cover. Remove the demo fallback once real content exists
+6. Connect disco ball to real data — mostly automatic: demo data shows only while no song has a cover. Remove the demo fallback once real content exists
 7. More views, polish
 
 ## Open questions
 
 Decisions postponed on purpose. Revisit before the step they block.
 
-- **Profiles on the site.** Profiles (channel links) appear only in the list view; the disco ball shows clips only. Where should profiles live — a row of logo buttons in the header, a separate view, tiles on the ball?
-- **Clips without a cover on the ball.** Today they get an accent-coloured tile. Alternatives: hide them from the ball, or render the title on the tile.
-- **More than 80 clips.** The ball has 80 tiles; extra clips are silently not shown. Options: bigger sphere (detail 2 = 180 tiles, smaller images), pick latest 80, or paging / shuffle.
+- **Profiles on the site.** Profiles (channel links) appear only in the list view; the disco ball shows songs only. Where should profiles live — a row of logo buttons in the header, a separate view, tiles on the ball?
+- **Songs without a cover on the ball.** Today they get an accent-coloured tile. Alternatives: hide them from the ball, or render the title on the tile.
+- **More than 80 songs.** The ball has 80 tiles; extra songs are silently not shown. Options: bigger sphere (detail 2 = 180 tiles, smaller images), pick latest 80, or paging / shuffle.
 
 - **Login methods.** Admin login is Cloudflare identity only. Add One-time PIN and/or Google in Zero Trust and switch the Access policy to "Emails = 4eugene@gmail.com".
 - **Custom domain.** Not planned yet. Nothing blocks it as long as the "never hardcode the host" rule holds. When added: route it to Worker `hi` and put Access on it too.
@@ -183,7 +185,7 @@ Decisions postponed on purpose. Revisit before the step they block.
 
 Not urgent; technical reminders.
 
-- **Remove demo data** (`src/data/demoItems.ts` + the fallback in `App.tsx`) once real clips with covers exist (roadmap 6).
+- **Remove demo data** (`src/data/demoItems.ts` + the fallback in `App.tsx`) once real songs with covers exist (roadmap 6).
 - **Per-item link order UI** in the admin (schema and API already support `item_links.sort_order`).
 - **Tests.** None automated yet; checks so far were ad-hoc Playwright / curl scripts. Good first candidates: Vitest for `@wesang/shared` validation and the link-order SQL; a Playwright smoke test for the disco popover and the admin editor.
 - **Keep duplicates in sync:** `/media` handler (`worker/media.ts` ↔ `admin/worker/media.ts`), settings reads (`worker/settings.ts` ↔ `admin/worker/settings.ts`), build info in both `vite.config.ts`, devDependency versions in root and `admin/package.json`.
@@ -192,8 +194,8 @@ Not urgent; technical reminders.
 - **R2 orphans:** if the DB update fails right after an upload, the new object stays unreferenced (rare). A cleanup script could compare `items/` keys with `thumbnail_key`.
 - **Distribute — status and ideas.** YouTube, TikTok (inbox drafts, sandbox, public posting verified) and Instagram (Reels, development mode, publish immediately) work. Ideas, roughly by value:
   - **Retry one platform**: a failed target can be resent alone without uploading to the others again (targets already have their own status; needs a "Retry" in the history and a way to pick the file again).
-  - **Cover and frames for the created clip**: today the hidden clip gets them later by hand (Fill from link / Fetch missing frames). Could poll YouTube until processing ends and fetch them automatically.
-  - **TikTok link**: a draft has no URL, so the clip gets no TikTok link; add it by hand after posting. Automatic only via the Display API (`video.list` scope) — match by time.
+  - **Cover and frames after the first YouTube upload**: today the song gets them later by hand (Fill from link / Fetch missing frames). Could poll YouTube until processing ends and fetch them automatically.
+  - **TikTok link**: a draft has no URL, so the song gets no TikTok link; add it by hand after posting. Automatic only via the Display API (`video.list` scope) — match by time.
   - **Instagram safety**: it publishes at once. Maybe a confirmation step when Instagram is checked, and show the token expiry (60 days unused) in Connected accounts.
   - **Scheduling for TikTok / Instagram**: their APIs have none. Would need our own scheduler (Cron Trigger + the file kept in R2 until then; storage cost).
   - **TikTok without the relay**: check whether TikTok's upload URL allows CORS; if yes, the browser could PUT chunks directly (like YouTube) and skip the Worker.
@@ -212,12 +214,12 @@ Not urgent; technical reminders.
 - **DistroKid (Eugene distributes audio there, Musician plan) — findings Oct 2026, nothing built yet.**
   - No public API for artists. DistroKid has an internal / partner API only. Unofficial wrappers (reverse-engineered iOS app) exist — do not use: fragile, likely against the terms, risks the paid account that carries all audio distribution.
   - **Bank export = the useful part.** Bank → "See excruciating detail" → Download (TSV): store, artist, release / track, ISRC, UPC, quantity (streams / downloads), country (`OU` = outside the US), net earnings USD. Lag 45–90 days → monthly picture, not daily. Idea: admin "Stats" section — upload the TSV once a month, store rows in D1 (re-uploading a period must not duplicate), show streams / earnings by track, store, country, month and trends. Free, no API. Needs a real file first to confirm the columns; never commit such files (income data).
-  - **HyperFollow pages** (public page per release with links to every store): paste the URL in the admin → create a "song" item with the store links (+ cover). Check a real page's structure first. Songs (audio releases) would be a new item kind next to clips and profiles.
+  - **HyperFollow pages** (public page per release with links to every store): paste the URL in the admin → add the store links (+ cover) to a song, or create it. Check a real page's structure first.
   - **Not available anywhere:** fresh daily streams live only in Spotify for Artists / Apple Music for Artists — no API. Spotify Web API gives the catalogue (tracks, covers, dates, ISRC), no stream counts; its developer-mode rules were tightened in 2026 — re-check before use.
   - Cross-platform link lookup: Odesli (song.link) API went key-only in 2026 (keyless calls answer 401); alternatives exist (e.g. MusicLink, free tier) — verify before relying on any.
 - **YouTube API locally (for debugging the import / fetches):** Eugene can add `YOUTUBE_API_KEY=…` to `admin/.dev.vars` (git-ignored). Claude must never read that file or print the key — only run the dev server that uses it. Without it, YouTube calls locally return the "no key" state.
 - **Local dev quirks:** start the public dev server before the admin one (shared local state, SQLite lock on simultaneous start). A root `vite build` leaves `.wrangler/deploy/config.json`; a manual `wrangler deploy` in `packages/ui` then refuses to run — delete that generated file (CI is unaffected).
-- **Wall: infinite loading / paging** once there are many clips (today all items load at once).
+- **Wall: infinite loading / paging** once there are many songs (today all items load at once).
 - **TikTok details:** oEmbed no longer gives caption / thumbnail. The official route is the TikTok Display API (app registration + TikTok login) — only if TikTok becomes a main platform.
 - **Hover previews on mobile** (no hover): play when the panel is open after a tap, autoplay in view, or not at all — decide.
 - **Cover size from EXIF:** JPEG orientation is ignored when reading the size; a rotated phone photo could get swapped width/height.
