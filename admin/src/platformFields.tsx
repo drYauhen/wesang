@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button, Select, Switch, TextField } from '@wesang/ui'
 import type { FieldSpec } from '@wesang/shared'
 
-// Pieces of a platform tab: the platform's own fields and the description preview.
+// Pieces of a platform tab: the platform's own fields and a copy button.
 
 /** datetime-local value ↔ ISO (the input has no time zone; it is the browser's local time). */
 const toLocalInput = (iso: string | null) => (iso ? new Date(iso).toLocaleString('sv').slice(0, 16).replace(' ', 'T') : '')
@@ -62,30 +62,20 @@ export function PlatformField({
   )
 }
 
-/** What one platform will get: its rendered description, with the length against its limit. */
-export function DescriptionPreview({ text, limit, copy }: { text: string; limit: number; copy?: boolean }) {
+/** Copies a text to the clipboard (e.g. a TikTok caption: the inbox takes none). */
+export function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <details className="distribute-preview">
-      <summary>
-        Description preview · {text.length}
-        {limit > 0 && ` / ${limit}`} characters
-      </summary>
-      {limit > 0 && text.length > limit && <p className="editor-error">Too long for this platform.</p>}
-      <pre className="description-preview">{text || '(empty)'}</pre>
-      {copy && (
-        <Button
-          variant="secondary"
-          onPress={() =>
-            void navigator.clipboard.writeText(text).then(() => {
-              setCopied(true)
-              setTimeout(() => setCopied(false), 2000)
-            })
-          }
-        >
-          {copied ? 'Copied' : 'Copy caption'}
-        </Button>
-      )}
-    </details>
+    <Button
+      variant="secondary"
+      onPress={() =>
+        void navigator.clipboard.writeText(text).then(() => {
+          setCopied(true)
+          setTimeout(() => setCopied(false), 2000)
+        })
+      }
+    >
+      {copied ? 'Copied' : label}
+    </Button>
   )
 }

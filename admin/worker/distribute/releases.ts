@@ -1,6 +1,5 @@
 import { Hono, type Context } from 'hono'
 import {
-  instagramCaption,
   validateRelease,
   type ErrorResponse,
   type FieldErrors,
@@ -11,7 +10,6 @@ import {
 import type { AccessVariables } from '../access.ts'
 import { recordPost } from '../posts.ts'
 import { mediaUrl } from '../media.ts'
-import { describe } from './describe.ts'
 import { cleanTemp, containerStatus, createReelsContainer, publishContainer, tempPrefix } from './instagram.ts'
 import { NotConnectedError } from './google.ts'
 import { isTiktokUploadUrl, relayTiktokChunk, startTiktokUpload, tiktokPublishStatus } from './tiktok.ts'
@@ -168,7 +166,7 @@ releases.post('/:id/youtube/session', async (c) => {
   try {
     const uploadUrl = await startYoutubeUpload(c.env, {
       title: release.title,
-      description: await describe(c.env.DB, { itemId: release.itemId, title: release.title, body: release.description, platform: 'youtube' }),
+      description: release.description,
       tags: release.tags,
       options: target.options,
       size,
@@ -275,7 +273,7 @@ releases.post('/:id/instagram/container', async (c) => {
     await c.env.MEDIA.resumeMultipartUpload(key, uploadId).complete(parts)
     const containerId = await createReelsContainer(c.env, {
       videoUrl: `${c.env.PUBLIC_ORIGIN}${mediaUrl(key)}`,
-      caption: instagramCaption(await describe(c.env.DB, { itemId: release.itemId, title: release.title, body: release.description, platform: 'instagram' }), release.tags),
+      caption: release.description,
       shareToFeed: target.options.shareToFeed !== false,
     })
     await setTarget(c.env.DB, id, 'instagram', { status: 'processing', remoteId: containerId })

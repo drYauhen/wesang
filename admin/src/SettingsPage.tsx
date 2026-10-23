@@ -14,6 +14,7 @@ const SPEED_OPTIONS = FRAME_SPEEDS.map((speed) => ({
 const EXAMPLE = {
   title: 'Neon Rain',
   body: 'A song about a city that never sleeps.',
+  tags: ['synthwave', 'neon rain'],
   links: [
     { platform: 'youtube', url: 'https://www.youtube.com/watch?v=…' },
     { platform: 'suno', url: 'https://suno.com/song/…' },
@@ -95,8 +96,9 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
 
       <h2 className="settings-heading">Description template</h2>
       <p className="editor-hint">
-        Distribute builds each platform's description from this template. A platform never gets a link to itself:
-        Instagram gets the YouTube link, YouTube the Instagram one.
+        A writing aid: “Compose from template” in a platform tab builds a new text from it — the song's text, its links
+        (never the platform's own: Instagram gets the YouTube link, YouTube the Instagram one) and its tags. After that the
+        text is just text: it is sent and compared as it is, never rendered again.
       </p>
       {settings && (
         <Form
@@ -111,7 +113,7 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
           <TextField
             name="descriptionTemplate"
             label="Template"
-            description="{body}: the text written for the video. {links}: one line per link of the song. {title}: the title."
+            description="{body}: the song's text (We Sang tab). {links}: one line per link of the song. {hashtags}: its tags as #hashtags. {title}: the title."
             multiline
             value={template}
             onChange={(value) => {
@@ -130,7 +132,7 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
             }}
           />
           <div>
-            <p className="editor-hint">Example for Instagram (a song with YouTube, Suno and Instagram links):</p>
+            <p className="editor-hint">Example for Instagram (a song with YouTube, Suno and Instagram links, tags “synthwave, neon rain”):</p>
             <pre className="description-preview">
               {renderDescription({
                 template,

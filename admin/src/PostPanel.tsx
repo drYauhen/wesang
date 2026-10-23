@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { BrandIcon, Button, DropZone, FileTrigger, Form, MenuButton, MenuItem, ProgressBar, TextField } from '@wesang/ui'
 import {
   distributionPlatform,
-  instagramCaption,
   parseTags,
   renderDescription,
   validateRelease,
@@ -15,7 +14,7 @@ import {
 } from '@wesang/shared'
 import { api, ApiError, type AdminItem } from './api'
 import { deliver, type Progress } from './deliver'
-import { DescriptionPreview, PlatformField } from './platformFields'
+import { CopyButton, PlatformField } from './platformFields'
 import { optionDefaults, optionSummary } from './postOptions'
 import { ReleaseHistory } from './ReleaseHistory'
 
@@ -53,7 +52,7 @@ interface PostPanelProps {
 }
 
 /**
- * One song on one platform. A draft: its own text and options, a preview,
+ * One song on one platform. A draft: its own text (exactly what goes out; "Compose from template" helps write it) and options,
  * the file and Publish. Sent / published: what went out, read-only where the
  * platform cannot change it any more.
  */
@@ -125,19 +124,29 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
     }
   }
 
-  const tags = parseTags(tagsText)
-  const previewText = settings
-    ? renderDescription({
+  // Platforms with hashtags in the text keep no separate tags.
+  const tags = spec.text.tags === 'field' ? parseTags(tagsText) : []
+  /** The text before the last "Compose from template", for Undo. */
+  const [beforeCompose, setBeforeCompose] = useState<string | null>(null)
+
+  /** A new text from the template: the song's text, its links minus this platform's own, its tags as hashtags. */
+  function compose() {
+    if (!settings) return
+    setBeforeCompose(description)
+    setDescription(
+      renderDescription({
         template: settings.descriptionTemplate,
         linkLine: settings.descriptionLinkLine,
         title: title || song.title,
-        body: description,
+        body: song.description ?? '',
         links: song.links,
         labels,
+        tags: song.tags,
         target: post.platform,
-      })
-    : description
-  const preview = post.platform === 'instagram' ? instagramCaption(previewText, tags) : previewText
+      }),
+    )
+    setMessage('Composed from the template (Settings) with the song’s text, links and tags. Edit it freely: it goes out as it is.')
+  }
 
   function copyFrom(source: TextSource) {
     if (spec.text.title) setTitle(source.title)
@@ -366,20 +375,39 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
       <TextField
         name="description"
         label={spec.text.body}
-        description={isEditable ? 'Your text. The links of the song are added by the template (see the preview).' : undefined}
+        description={`${description.length}${spec.limits.description ? ` / ${spec.limits.description}` : ''} characters · exactly what goes to ${spec.label}${spec.text.tags === 'hashtags' ? ', #hashtags included' : ''}.`}
         multiline
         value={description}
-        onChange={setDescription}
+        onChange={(value) => {
+          setDescription(value)
+          setBeforeCompose(null)
+        }}
         isReadOnly={!isEditable}
       />
-      <TextField
-        name="tags"
-        label="Tags"
-        description={spec.text.tags === 'hashtags' ? 'Comma separated; added to the caption as #hashtags.' : 'Comma separated.'}
-        value={tagsText}
-        onChange={setTagsText}
-        isReadOnly={!isEditable}
-      />
+      {isEditable && (
+        <div className="editor-actions">
+          <Button variant="secondary" onPress={compose} isDisabled={!settings}>
+            Compose from template
+          </Button>
+          {beforeCompose !== null && (
+            <Button
+              variant="secondary"
+              onPress={() => {
+                setDescription(beforeCompose)
+                setBeforeCompose(null)
+                setMessage(null)
+              }}
+            >
+              Undo
+            </Button>
+          )}
+          <span className="editor-hint">Replaces the text: song text + links of the song (not {spec.label}'s own) + hashtags.</span>
+        </div>
+      )}
+      {post.platform === 'tiktok' && description && <CopyButton text={description} label="Copy caption" />}
+      {spec.text.tags === 'field' && (
+        <TextField name="tags" label="Tags" description="Comma separated." value={tagsText} onChange={setTagsText} isReadOnly={!isEditable} />
+      )}
 
       {spec.fields.length > 0 &&
         (isEditable ? (
@@ -401,8 +429,6 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
             ))}
           </ul>
         ))}
-
-      <DescriptionPreview text={preview} limit={spec.limits.description} copy={post.platform === 'tiktok'} />
 
       {post.status === 'sent' && (
         <div className="editor-field-with-action">

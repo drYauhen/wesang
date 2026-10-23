@@ -35,7 +35,7 @@ export interface PlatformSpec {
   oauth?: string
   /** 0 = the platform does not take this field (no limit checked). */
   limits: { title: number; description: number }
-  /** How a post's text looks there: a separate title or not, "Description" or "Caption", tags as a field or as hashtags in the text. */
+  /** How a post's text looks there: a separate title or not, "Description" or "Caption", tags as a field or only as #hashtags inside the text. */
   text: { title: boolean; body: 'Description' | 'Caption'; tags: 'field' | 'hashtags' }
   /** A published post can still be changed through the API (else its tab is read-only once published). */
   editableAfterPublish: boolean
@@ -105,7 +105,7 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     status: 'available',
     delivery: 'server-stream',
     oauth: 'tiktok',
-    // Inbox drafts take no metadata: the caption is kept here to copy, and set in the TikTok app.
+    // Inbox drafts take no metadata: the caption is kept here to copy into the TikTok app.
     limits: { title: 0, description: 2200 },
     text: { title: false, body: 'Caption', tags: 'hashtags' },
     editableAfterPublish: false,
@@ -118,7 +118,7 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     status: 'available',
     delivery: 'temporary-url',
     oauth: 'instagram',
-    // The caption is the description plus the tags as hashtags (instagramCaption).
+    // The caption is the text as it is (hashtags included).
     limits: { title: 0, description: 2200 },
     text: { title: false, body: 'Caption', tags: 'hashtags' },
     editableAfterPublish: false,
@@ -154,12 +154,6 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     fields: [],
   },
 ]
-
-/** Instagram caption: the description, then the tags as hashtags. */
-export function instagramCaption(description: string, tags: string[]): string {
-  const hashtags = tags.map((tag) => `#${tag.replace(/[^\p{L}\p{N}_]/gu, '')}`).filter((tag) => tag.length > 1)
-  return [description, hashtags.join(' ')].filter(Boolean).join('\n\n')
-}
 
 export function distributionPlatform(id: string): PlatformSpec | undefined {
   return DISTRIBUTION_PLATFORMS.find((platform) => platform.id === id)
@@ -332,11 +326,8 @@ export function validateRelease(raw: unknown): Validation<ReleaseInput> {
     errors['targets.youtube.publishAt'] = 'Scheduling needs visibility "Private".'
   }
 
-  if (targets.instagram) {
-    const caption = instagramCaption(description, tags)
-    if (caption.length > 2200) errors.description = `Instagram: description and hashtags together at most 2200 characters (now ${caption.length}).`
-    if ((caption.match(/#/g) ?? []).length > 30) errors.tags = 'Instagram: at most 30 hashtags.'
-  }
+  // Instagram: the caption is the text as it is.
+  if (targets.instagram && (description.match(/(^|\s)#[\p{L}\p{N}_]/gu) ?? []).length > 30) errors.description = 'Instagram: at most 30 hashtags.'
 
   const itemId = typeof data.itemId === 'string' ? data.itemId : ''
   if (!itemId) errors.itemId = 'A release belongs to a song.'

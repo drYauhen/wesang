@@ -2,7 +2,6 @@ import { Hono } from 'hono'
 import {
   checkOptions,
   distributionPlatform,
-  instagramCaption,
   validatePostInput,
   youtubeVideoId,
   type ErrorResponse,
@@ -13,7 +12,6 @@ import {
 } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
 import { connectedAccount } from './distribute/accounts.ts'
-import { bodyFrom, describe } from './distribute/describe.ts'
 import { instagramMedia } from './distribute/instagram.ts'
 import { NotConnectedError } from './distribute/google.ts'
 import { updateYoutubeVideo, youtubeOptions, youtubeVideo } from './distribute/youtube-upload.ts'
@@ -197,7 +195,7 @@ posts.post('/:id/posts/:platform/update', async (c) => {
   try {
     await updateYoutubeVideo(c.env, videoId, {
       title,
-      description: await describe(db, { itemId: id, title, body: description, platform }),
+      description,
       tags,
       options,
     })
@@ -235,7 +233,6 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
     // An older post: it turned out to be on the connected account.
     if (!post.accountId && account.id) await env.DB.prepare('UPDATE posts SET account_id = ? WHERE id = ?').bind(account.id, post.id).run()
   }
-  const rendered = await describe(env.DB, { itemId: post.itemId, title: post.title, body: post.description, platform: post.platform })
 
   if (post.platform === 'youtube') {
     const videoId = remoteVideoId(post)
@@ -253,7 +250,7 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
     const remote = youtubeOptions(video)
     if (post.options.privacy && remote.privacy !== post.options.privacy) differences.push(`Visibility on YouTube: ${String(remote.privacy)}`)
     if (typeof post.options.madeForKids === 'boolean' && remote.madeForKids !== post.options.madeForKids) differences.push(`Made for kids on YouTube: ${remote.madeForKids ? 'yes' : 'no'}`)
-    if (norm(video.snippet.description) !== norm(rendered)) differences.push('Description: YouTube has a different text than the template gives now (e.g. a new link) — Update to refresh it.')
+    if (norm(video.snippet.description) !== norm(post.description)) differences.push('Description: YouTube has a different text.')
     return differences.length > 0 ? result('changed', 'On YouTube, on the connected channel, but different:', differences) : result('ok', 'On YouTube, on the connected channel, as here.')
   }
 
@@ -265,8 +262,7 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
       return result('other-account', `This Reel belongs to @${media.username}, not the connected ${account.name}.`)
     }
     await adopt()
-    const caption = instagramCaption(rendered, post.tags)
-    return norm(media.caption ?? '') === norm(caption)
+    return norm(media.caption ?? '') === norm(post.description)
       ? result('ok', 'On Instagram, on the connected account, as here.')
       : result('changed', 'On Instagram, on the connected account, but the caption differs (Instagram captions cannot be changed through the API).', [
           `Caption on Instagram: “${(media.caption ?? '').slice(0, 140)}${(media.caption ?? '').length > 140 ? '…' : ''}”`,
@@ -287,7 +283,7 @@ posts.get('/:id/posts/:platform/check', async (c) => {
   }
 })
 
-/** YouTube: take the video as it is now into the post — title, tags, settings, and the description's own text (template lines removed). */
+/** YouTube: take the video as it is now into the post — title, description, tags, settings. */
 posts.post('/:id/posts/:platform/adopt', async (c) => {
   const { id, platform } = c.req.param()
   const db = c.env.DB
@@ -299,10 +295,9 @@ posts.post('/:id/posts/:platform/adopt', async (c) => {
   try {
     const video = await youtubeVideo(c.env, videoId)
     if (!video) return fail(404, 'YouTube does not know this video (any more).')
-    const description = await bodyFrom(db, { itemId: id, title: video.snippet.title, description: video.snippet.description })
     await db
       .prepare(`UPDATE posts SET title = ?, description = ?, tags = ?, options = ?, remote_id = ?, updated_at = ${NOW} WHERE id = ?`)
-      .bind(video.snippet.title, description, JSON.stringify(video.snippet.tags ?? []), JSON.stringify(youtubeOptions(video)), videoId, post.id)
+      .bind(video.snippet.title, video.snippet.description, JSON.stringify(video.snippet.tags ?? []), JSON.stringify(youtubeOptions(video)), videoId, post.id)
       .run()
     return c.json<{ post: Post }>({ post: (await loadPost(db, id, platform))! })
   } catch (error) {
