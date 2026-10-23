@@ -13,7 +13,8 @@ import { decryptJson, encryptJson } from './tokens.ts'
 type AdminEnv = { Bindings: Env; Variables: AccessVariables }
 
 const API = 'https://open.tiktokapis.com/v2'
-const SCOPES = ['user.info.basic', 'video.upload']
+// video.list (Display API): the account's own videos, for "New song from TikTok".
+const SCOPES = ['user.info.basic', 'video.upload', 'video.list']
 
 /** TikTok: chunks of 5–64 MB, the last one may be bigger; files under 5 MB go whole. */
 const CHUNK_BYTES = 10 * 1024 * 1024
@@ -155,6 +156,42 @@ export async function relayTiktokChunk(uploadUrl: string, request: Request): Pro
   })
   await piping.catch(() => undefined)
   return new Response(res.ok ? null : await res.text(), { status: res.status })
+}
+
+export interface TiktokVideo {
+  id: string
+  title?: string
+  video_description?: string
+  /** Unix seconds. */
+  create_time?: number
+  cover_image_url?: string
+  share_url?: string
+  duration?: number
+}
+
+/** The connected account's public videos, newest first (20 per call). */
+export async function tiktokOwnVideos(env: Env, limit = 100): Promise<TiktokVideo[]> {
+  const videos: TiktokVideo[] = []
+  let cursor: number | undefined
+  for (;;) {
+    let page: { videos?: TiktokVideo[]; cursor?: number; has_more?: boolean }
+    try {
+      page = await call(env, '/video/list/?fields=id,title,video_description,create_time,cover_image_url,share_url,duration', {
+        max_count: 20,
+        ...(cursor ? { cursor } : {}),
+      })
+    } catch (error) {
+      // A connection made before video.list was requested.
+      if (error instanceof Error && /scope/i.test(error.message)) {
+        throw new NotConnectedError('Listing TikTok videos needs the video.list permission: reconnect TikTok in Settings.')
+      }
+      throw error
+    }
+    videos.push(...(page.videos ?? []))
+    if (!page.has_more || !page.cursor || videos.length >= limit) break
+    cursor = page.cursor
+  }
+  return videos.slice(0, limit)
 }
 
 export type TiktokPublishStatus = 'PROCESSING_UPLOAD' | 'PROCESSING_DOWNLOAD' | 'SEND_TO_USER_INBOX' | 'PUBLISH_COMPLETE' | 'FAILED'

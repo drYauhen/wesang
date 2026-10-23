@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BrandIcon, Button, LinkButton, Switch } from '@wesang/ui'
+import { BrandIcon, Button, LinkButton, MenuButton, MenuItem, Switch } from '@wesang/ui'
 import { SONG_SOURCES, type SourceListResponse, type SourceVideo } from '@wesang/shared'
 import { api, type AdminItem } from './api'
 
@@ -45,6 +45,20 @@ export function SourcePage({ platform, onCreated, onClose }: SourcePageProps) {
     return onlyNew ? fresh : [...fresh, ...known]
   }, [load, onlyNew])
   const freshCount = load.status === 'ready' ? load.list.videos.filter((video) => !video.itemId).length : 0
+
+  /** A sent draft turned into this public video: the song's post takes its link (no new song). */
+  async function attach(video: SourceVideo, itemId: string) {
+    setBusy(video.remoteId)
+    setError(null)
+    try {
+      await api.savePost(itemId, platform, { remoteUrl: video.url })
+      const song = (await api.items()).find((candidate) => candidate.id === itemId)
+      if (song) onCreated(song)
+    } catch (cause) {
+      setError(`${video.title}: ${cause instanceof Error ? cause.message : 'failed'}`)
+      setBusy(null)
+    }
+  }
 
   async function create(video: SourceVideo) {
     setBusy(video.remoteId)
@@ -94,6 +108,12 @@ export function SourcePage({ platform, onCreated, onClose }: SourcePageProps) {
               {error}
             </p>
           )}
+          {load.list.waiting.length > 0 && (
+            <p className="editor-hint">
+              {load.list.waiting.length} song{load.list.waiting.length === 1 ? '' : 's'} sent a draft here and wait{load.list.waiting.length === 1 ? 's' : ''} for its
+              video ({load.list.waiting.map((song) => song.title).join(', ')}): if a New video is that draft, use Attach to instead of Create song.
+            </p>
+          )}
           <ul className="import-list">
             {videos.map((video) => (
               <li key={video.remoteId} data-new={video.itemId ? undefined : ''} data-added={video.itemId ? '' : undefined}>
@@ -113,6 +133,20 @@ export function SourcePage({ platform, onCreated, onClose }: SourcePageProps) {
                 ) : (
                   <>
                     <span className="row-badge source-new">New</span>
+                    {load.list.waiting.length > 0 && (
+                      <MenuButton
+                        label="Attach to"
+                        aria-label={`Attach ${video.title} to a song waiting for it`}
+                        isDisabled={busy !== null}
+                        onAction={(key) => void attach(video, String(key))}
+                      >
+                        {load.list.waiting.map((song) => (
+                          <MenuItem key={song.itemId} id={song.itemId} textValue={song.title}>
+                            {song.title}
+                          </MenuItem>
+                        ))}
+                      </MenuButton>
+                    )}
                     <Button onPress={() => void create(video)} isDisabled={busy !== null}>
                       {busy === video.remoteId ? 'Creating…' : 'Create song'}
                     </Button>

@@ -25,11 +25,13 @@ export interface SourceListResponse {
   videos: SourceVideo[]
   /** E.g. "Public videos only: connect YouTube to see all." */
   note: string | null
+  /** Songs whose post here was sent as a draft and still waits for its public video (TikTok): attach one instead of creating a song. */
+  waiting: Array<{ itemId: string; title: string }>
 }
 
 /** Platforms a song can start from, and why not where it cannot (yet). */
 export const SONG_SOURCES: Array<{ id: string; label: string; disabled?: string }> = [
   { id: 'youtube', label: 'YouTube' },
   { id: 'instagram', label: 'Instagram' },
-  { id: 'tiktok', label: 'TikTok', disabled: 'needs the video.list permission (TikTok Display API)' },
+  { id: 'tiktok', label: 'TikTok' },
 ]

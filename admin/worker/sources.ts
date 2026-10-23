@@ -16,6 +16,7 @@ import { importCover } from './covers.ts'
 import { connectedAccount } from './distribute/accounts.ts'
 import { NotConnectedError, youtubeAccessToken } from './distribute/google.ts'
 import { instagramOwnVideos, type InstagramMediaItem } from './distribute/instagram.ts'
+import { tiktokOwnVideos, type TiktokVideo } from './distribute/tiktok.ts'
 import { importYoutubeFrames } from './hover.ts'
 import { createItem, loadItem } from './items.ts'
 import { channelUploads, isShort, playlistVideoIds, videoDetails, YoutubeApiError, type VideoDetails, type YoutubeAuth } from './youtube-api.ts'
@@ -46,11 +47,15 @@ async function knownVideos(db: D1Database, platform: string): Promise<Map<string
   ])
   const map = new Map<string, string>()
   for (const row of [...posts.results, ...links.results]) {
-    const id = row.remote_id ?? (row.url && platform === 'youtube' ? youtubeVideoId(row.url) : row.url)
-    if (id) map.set(id, row.item_id)
+    if (row.remote_id) map.set(row.remote_id, row.item_id)
+    const fromUrl = row.url && (platform === 'youtube' ? youtubeVideoId(row.url) : platform === 'tiktok' ? tiktokVideoId(row.url) : row.url)
+    if (fromUrl) map.set(fromUrl, row.item_id)
   }
   return map
 }
+
+/** https://www.tiktok.com/@user/video/7412…?is_from_webapp=1 → 7412… */
+const tiktokVideoId = (url: string) => /\/video\/(\d+)/.exec(url)?.[1] ?? null
 
 /** The connected channel's token, else the API key with the channel from Settings (public videos only). */
 async function youtubeSource(env: Env): Promise<{ auth: YoutubeAuth; channel: string | 'mine'; ownOnly: boolean }> {
@@ -102,6 +107,23 @@ const instagramVideo = (media: InstagramMediaItem, itemId: string | null): Sourc
   url: media.permalink ?? '',
   itemId,
 })
+
+const tiktokSource = (video: TiktokVideo, itemId: string | null): SourceVideo => {
+  const description = video.video_description ?? ''
+  const date = video.create_time ? new Date(video.create_time * 1000).toISOString().slice(0, 10) : null
+  return {
+    remoteId: video.id,
+    title: video.title?.trim() ? truncate(video.title.trim(), LIMITS.title) : captionTitle(description, `TikTok ${date ?? ''}`.trim()),
+    description,
+    publishedAt: date,
+    thumbnailUrl: video.cover_image_url ?? null,
+    durationSeconds: video.duration ?? null,
+    privacy: null,
+    // Without the tracking query.
+    url: video.share_url ? video.share_url.split('?')[0] : '',
+    itemId,
+  }
+}
 
 /** Creates the song and its published post; returns the song id. */
 async function createSong(
@@ -169,6 +191,7 @@ sources.get('/:platform', async (c) => {
         accountName: title,
         videos,
         note: ownOnly ? null : 'Public videos only (API key). Connect YouTube in Settings to see private and unlisted ones too.',
+        waiting: [],
       })
     }
     if (platform === 'instagram') {
@@ -179,6 +202,23 @@ sources.get('/:platform', async (c) => {
         accountName: username ? `@${username}` : null,
         videos: media.map((item) => instagramVideo(item, known.get(item.id) ?? (item.permalink ? (known.get(item.permalink) ?? null) : null))),
         note: null,
+        waiting: [],
+      })
+    }
+    if (platform === 'tiktok') {
+      const known = await knownVideos(c.env.DB, 'tiktok')
+      const videos = await tiktokOwnVideos(c.env)
+      const account = await connectedAccount(c.env, 'tiktok').catch(() => null)
+      return c.json<SourceListResponse>({
+        platform,
+        accountName: account?.name ?? null,
+        videos: videos.map((video) => tiktokSource(video, known.get(video.id) ?? null)),
+        note: 'Public videos only: drafts and private videos are not listed by TikTok.',
+        waiting: (
+          await c.env.DB.prepare(
+            `SELECT i.id AS itemId, i.title FROM posts p JOIN items i ON i.id = p.item_id WHERE p.platform = 'tiktok' AND p.status = 'sent' ORDER BY p.updated_at DESC`,
+          ).all<{ itemId: string; title: string }>()
+        ).results,
       })
     }
     return fail(c, 501, `Starting a song from ${platform} is not built yet.`)
@@ -245,6 +285,28 @@ sources.post('/:platform/:remoteId', async (c) => {
       })
       if (video.thumbnailUrl) await importCover(c.env, id, video.thumbnailUrl)
       console.log(JSON.stringify({ message: 'Song from Instagram', id, mediaId: item.id, by: c.get('email') }))
+      return c.json<AdminItemResponse>({ item: (await loadItem(db, id))! }, 201)
+    }
+
+    if (platform === 'tiktok') {
+      if ((await knownVideos(db, 'tiktok')).get(remoteId)) return fail(c, 409, 'A song already has this TikTok.')
+      const found = (await tiktokOwnVideos(c.env)).find((candidate) => candidate.id === remoteId)
+      if (!found) return fail(c, 404, 'No such public video on the connected TikTok account.')
+      const video = tiktokSource(found, null)
+      if (!video.url) return fail(c, 502, 'TikTok gave no link for this video.')
+      const { text, tags } = splitCaption(video.description)
+      const id = await createSong(c.env, {
+        platform,
+        title: video.title,
+        text,
+        postText: video.description,
+        publishedAt: video.publishedAt,
+        tags,
+        link: { platform: 'tiktok', url: video.url, sortOrder: null },
+        post: { remoteId: found.id, url: video.url, title: '', tags: [], options: {} },
+      })
+      if (video.thumbnailUrl) await importCover(c.env, id, video.thumbnailUrl)
+      console.log(JSON.stringify({ message: 'Song from TikTok', id, videoId: found.id, by: c.get('email') }))
       return c.json<AdminItemResponse>({ item: (await loadItem(db, id))! }, 201)
     }
     return fail(c, 501, `Starting a song from ${platform} is not built yet.`)
