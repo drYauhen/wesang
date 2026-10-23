@@ -13,7 +13,7 @@ import {
 } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
 import { connectedAccount } from './distribute/accounts.ts'
-import { describe } from './distribute/describe.ts'
+import { bodyFrom, describe } from './distribute/describe.ts'
 import { instagramMedia } from './distribute/instagram.ts'
 import { NotConnectedError } from './distribute/google.ts'
 import { updateYoutubeVideo, youtubeOptions, youtubeVideo } from './distribute/youtube-upload.ts'
@@ -287,7 +287,7 @@ posts.get('/:id/posts/:platform/check', async (c) => {
   }
 })
 
-/** YouTube: take the video's current title, tags and settings into the post (the description stays ours). */
+/** YouTube: take the video as it is now into the post — title, tags, settings, and the description's own text (template lines removed). */
 posts.post('/:id/posts/:platform/adopt', async (c) => {
   const { id, platform } = c.req.param()
   const db = c.env.DB
@@ -299,9 +299,10 @@ posts.post('/:id/posts/:platform/adopt', async (c) => {
   try {
     const video = await youtubeVideo(c.env, videoId)
     if (!video) return fail(404, 'YouTube does not know this video (any more).')
+    const description = await bodyFrom(db, { itemId: id, title: video.snippet.title, description: video.snippet.description })
     await db
-      .prepare(`UPDATE posts SET title = ?, tags = ?, options = ?, remote_id = ?, updated_at = ${NOW} WHERE id = ?`)
-      .bind(video.snippet.title, JSON.stringify(video.snippet.tags ?? []), JSON.stringify(youtubeOptions(video)), videoId, post.id)
+      .prepare(`UPDATE posts SET title = ?, description = ?, tags = ?, options = ?, remote_id = ?, updated_at = ${NOW} WHERE id = ?`)
+      .bind(video.snippet.title, description, JSON.stringify(video.snippet.tags ?? []), JSON.stringify(youtubeOptions(video)), videoId, post.id)
       .run()
     return c.json<{ post: Post }>({ post: (await loadPost(db, id, platform))! })
   } catch (error) {

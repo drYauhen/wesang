@@ -112,11 +112,12 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
     try {
       const adopted = await api.adoptPost(song.id, post.platform)
       setTitle(adopted.title)
+      setDescription(adopted.description)
       setTagsText(adopted.tags.join(', '))
       setOptions({ ...optionDefaults(spec), ...adopted.options })
       onPostChange(adopted)
       setCheckVersion((version) => version + 1)
-      setMessage(`Took ${spec.label}'s title, tags and settings.`)
+      setMessage(`Took ${spec.label}'s version: title, description (without the template's link lines), tags and settings.`)
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not read the video.')
     } finally {
@@ -308,7 +309,7 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
               {check.state === 'changed' && post.platform === 'youtube' && !isEditing && (
                 <div className="editor-actions">
                   <Button variant="secondary" onPress={adopt} isDisabled={isBusy}>
-                    Take YouTube's title, tags and settings
+                    Take YouTube's version
                   </Button>
                 </div>
               )}
