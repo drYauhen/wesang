@@ -1,6 +1,18 @@
 import { Hono } from 'hono'
-import { distributionPlatform, validatePostInput, type ErrorResponse, type Post, type PostStatus } from '@wesang/shared'
+import {
+  checkOptions,
+  distributionPlatform,
+  validatePostInput,
+  youtubeVideoId,
+  type ErrorResponse,
+  type OptionValues,
+  type Post,
+  type PostStatus,
+} from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
+import { describe } from './distribute/describe.ts'
+import { NotConnectedError } from './distribute/google.ts'
+import { updateYoutubeVideo, youtubeOptions, youtubeVideo } from './distribute/youtube-upload.ts'
 
 // Posts: a song on one platform (its own text, options and state). The song
 // editor shows one tab per post. A published post on a platform whose posts
@@ -65,7 +77,7 @@ export async function recordPost(db: D1Database, releaseId: string, platform: st
     .run()
 }
 
-const fail = (status: 404 | 409 | 422, error: string, fields?: Record<string, string>) =>
+const fail = (status: 404 | 409 | 412 | 422 | 501 | 502, error: string, fields?: Record<string, string>) =>
   Response.json({ error, fields } satisfies ErrorResponse, { status })
 
 async function isSong(db: D1Database, id: string) {
@@ -110,7 +122,7 @@ posts.put('/:id/posts/:platform', async (c) => {
   }
 
   if (existing && existing.status !== 'draft') {
-    return fail(409, spec.editableAfterPublish ? `Updating a published ${spec.label} post is not built yet.` : `Published on ${spec.label}: it cannot be changed any more.`)
+    return fail(409, spec.editableAfterPublish ? `Published on ${spec.label}: use Update instead.` : `Published on ${spec.label}: it cannot be changed any more.`)
   }
   const result = validatePostInput(platform, body)
   if (!result.ok) return fail(422, 'Invalid input', result.errors as Record<string, string>)
@@ -123,6 +135,73 @@ posts.put('/:id/posts/:platform', async (c) => {
     )
     .bind(crypto.randomUUID(), id, platform, title, description, JSON.stringify(tags), JSON.stringify(options))
     .run()
+  return c.json<{ post: Post }>({ post: (await loadPost(db, id, platform))! })
+})
+
+/** The platform's id of a published post (older posts only kept the link). */
+const remoteVideoId = (post: Post) => post.remoteId ?? (post.remoteUrl ? youtubeVideoId(post.remoteUrl) : null)
+
+const upstreamFail = (error: unknown) =>
+  fail(error instanceof NotConnectedError ? 412 : 502, error instanceof Error ? error.message : String(error))
+
+/** A published post as the platform has it now: { title, description, tags, options } (YouTube only so far). */
+posts.get('/:id/posts/:platform/remote', async (c) => {
+  const { id, platform } = c.req.param()
+  const post = await loadPost(c.env.DB, id, platform)
+  if (!post || post.status !== 'published') return fail(404, 'No published post here.')
+  if (platform !== 'youtube') return fail(501, 'Reading back is only built for YouTube.')
+  const videoId = remoteVideoId(post)
+  if (!videoId) return fail(422, 'This post has no YouTube video id.')
+  try {
+    const video = await youtubeVideo(c.env, videoId)
+    if (!video) return fail(404, 'YouTube does not know this video (any more).')
+    return c.json({
+      title: video.snippet.title,
+      description: video.snippet.description,
+      tags: video.snippet.tags ?? [],
+      options: youtubeOptions(video) as OptionValues,
+    })
+  } catch (error) {
+    return upstreamFail(error)
+  }
+})
+
+/** Body: PostInput. Changes the published post on the platform, then keeps the new text here. */
+posts.post('/:id/posts/:platform/update', async (c) => {
+  const { id, platform } = c.req.param()
+  const db = c.env.DB
+  const spec = distributionPlatform(platform)
+  const post = await loadPost(db, id, platform)
+  if (!spec || !post || post.status !== 'published') return fail(404, 'No published post here.')
+  if (!spec.editableAfterPublish) return fail(409, `Published on ${spec.label}: it cannot be changed any more.`)
+  if (platform !== 'youtube') return fail(501, `Updating on ${spec.label} is not built yet.`)
+  const videoId = remoteVideoId(post)
+  if (!videoId) return fail(422, 'This post has no YouTube video id.')
+
+  const body = await c.req.json().catch(() => null)
+  const result = validatePostInput(platform, body)
+  const errors: Record<string, string> = result.ok ? {} : (result.errors as Record<string, string>)
+  // Strict now: the platform gets these values.
+  const options = checkOptions(spec, (body as { options?: unknown } | null)?.options, `targets.${platform}`, errors)
+  if (result.ok && spec.text.title && !result.value.title) errors.title = 'Title is required.'
+  if (!result.ok || Object.keys(errors).length > 0) return fail(422, 'Invalid input', errors)
+  const { title, description, tags } = result.value
+
+  try {
+    await updateYoutubeVideo(c.env, videoId, {
+      title,
+      description: await describe(db, { itemId: id, title, body: description, platform }),
+      tags,
+      options,
+    })
+  } catch (error) {
+    return upstreamFail(error)
+  }
+  await db
+    .prepare(`UPDATE posts SET title = ?, description = ?, tags = ?, options = ?, remote_id = ?, updated_at = ${NOW} WHERE id = ?`)
+    .bind(title, description, JSON.stringify(tags), JSON.stringify(options), videoId, post.id)
+    .run()
+  console.log(JSON.stringify({ message: 'Post updated', item: id, platform, videoId, by: c.get('email') }))
   return c.json<{ post: Post }>({ post: (await loadPost(db, id, platform))! })
 })
 

@@ -1,4 +1,4 @@
-import { youtubeAccessToken } from './google.ts'
+import { NotConnectedError, youtubeAccessToken } from './google.ts'
 
 // YouTube adapter (delivery: browser-direct). The Worker opens a resumable upload
 // session with the metadata and its own token; the browser then PUTs the file to
@@ -60,4 +60,83 @@ export async function youtubeVideoStatus(env: Env, videoId: string) {
   })
   const data = (await res.json().catch(() => null)) as { items?: Array<{ status: { uploadStatus: string; privacyStatus: string } }> } | null
   return data?.items?.[0]?.status ?? null
+}
+
+export interface VideoResource {
+  id: string
+  snippet: Record<string, unknown> & { title: string; description: string; tags?: string[]; categoryId: string }
+  status: Record<string, unknown> & { privacyStatus: string; selfDeclaredMadeForKids?: boolean; madeForKids?: boolean; publishAt?: string }
+}
+
+/** Fields videos.update keeps from the current video (sending a part replaces all of it). */
+const SNIPPET_WRITABLE = ['title', 'description', 'tags', 'categoryId', 'defaultLanguage', 'defaultAudioLanguage'] as const
+const STATUS_WRITABLE = ['privacyStatus', 'embeddable', 'license', 'publicStatsViewable', 'publishAt', 'selfDeclaredMadeForKids', 'containsSyntheticMedia'] as const
+
+const pick = (source: Record<string, unknown>, keys: readonly string[]) =>
+  Object.fromEntries(keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]))
+
+async function youtubeError(res: Response, fallback: string): Promise<Error> {
+  const body = (await res.json().catch(() => null)) as { error?: { message?: string; errors?: Array<{ reason?: string }> } } | null
+  const reason = body?.error?.errors?.[0]?.reason
+  if (res.status === 403 && (reason === 'insufficientPermissions' || reason === 'forbidden' || /scope/i.test(body?.error?.message ?? ''))) {
+    return new NotConnectedError('Editing needs a new YouTube permission: reconnect YouTube in Settings.')
+  }
+  return new Error(body?.error?.message ?? `${fallback} (HTTP ${res.status}).`)
+}
+
+/** An own video's snippet and status as YouTube has them now. */
+export async function youtubeVideo(env: Env, videoId: string): Promise<VideoResource | null> {
+  const { accessToken } = await youtubeAccessToken(env)
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,status&id=${encodeURIComponent(videoId)}`, {
+    headers: { authorization: `Bearer ${accessToken}` },
+  })
+  if (!res.ok) throw await youtubeError(res, 'YouTube refused to read the video')
+  const data = (await res.json()) as { items?: VideoResource[] }
+  return data.items?.[0] ?? null
+}
+
+export interface YoutubeChange {
+  title: string
+  description: string
+  tags: string[]
+  options: Record<string, string | boolean | null>
+}
+
+/** The body of videos.update: the current writable fields with our changes on top (a part sent is replaced whole). */
+export function youtubeUpdateBody(current: VideoResource, change: YoutubeChange) {
+  const { privacy, madeForKids, categoryId, publishAt } = change.options
+  const snippet: Record<string, unknown> = { ...pick(current.snippet, SNIPPET_WRITABLE), title: change.title, description: change.description, tags: change.tags }
+  if (typeof categoryId === 'string') snippet.categoryId = categoryId
+  const status: Record<string, unknown> = { ...pick(current.status, STATUS_WRITABLE) }
+  if (typeof privacy === 'string') status.privacyStatus = privacy
+  if (typeof madeForKids === 'boolean') status.selfDeclaredMadeForKids = madeForKids
+  // A schedule only exists for private videos that are not out yet.
+  if (status.privacyStatus === 'private' && typeof publishAt === 'string' && Date.parse(publishAt) > Date.now()) status.publishAt = new Date(publishAt).toISOString()
+  else delete status.publishAt
+  return { id: current.id, snippet, status }
+}
+
+/** Changes the text and our options of a published video; everything else stays as it is. */
+export async function updateYoutubeVideo(env: Env, videoId: string, change: YoutubeChange): Promise<VideoResource> {
+  const current = await youtubeVideo(env, videoId)
+  if (!current) throw new Error('YouTube does not know this video (any more).')
+  const { accessToken } = await youtubeAccessToken(env)
+  const res = await fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet,status', {
+    method: 'PUT',
+    headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json; charset=UTF-8' },
+    body: JSON.stringify(youtubeUpdateBody(current, change)),
+  })
+  if (!res.ok) throw await youtubeError(res, 'YouTube refused the update')
+  return (await res.json()) as VideoResource
+}
+
+/** Our YouTube options from the video as it is now (to start editing from the truth). */
+export function youtubeOptions(video: VideoResource): Record<string, string | boolean | null> {
+  const publishAt = video.status.publishAt && Date.parse(video.status.publishAt) > Date.now() ? video.status.publishAt : null
+  return {
+    privacy: video.status.privacyStatus,
+    madeForKids: video.status.selfDeclaredMadeForKids ?? video.status.madeForKids ?? false,
+    categoryId: video.snippet.categoryId,
+    publishAt,
+  }
 }

@@ -13,6 +13,8 @@ const SCOPES = [
   'https://www.googleapis.com/auth/youtube.upload',
   // To show which channel is connected.
   'https://www.googleapis.com/auth/youtube.readonly',
+  // To edit published videos (videos.update): title, description, tags, visibility.
+  'https://www.googleapis.com/auth/youtube.force-ssl',
 ]
 
 interface GoogleTokens {

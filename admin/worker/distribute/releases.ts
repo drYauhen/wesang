@@ -1,8 +1,6 @@
 import { Hono, type Context } from 'hono'
 import {
   instagramCaption,
-  renderDescription,
-  settingsFromRows,
   validateRelease,
   type ErrorResponse,
   type FieldErrors,
@@ -11,9 +9,9 @@ import {
   type TargetStatus,
 } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
-import { loadItem } from '../items.ts'
 import { recordPost } from '../posts.ts'
 import { mediaUrl } from '../media.ts'
+import { describe } from './describe.ts'
 import { cleanTemp, containerStatus, createReelsContainer, publishContainer, tempPrefix } from './instagram.ts'
 import { NotConnectedError } from './google.ts'
 import { isTiktokUploadUrl, relayTiktokChunk, startTiktokUpload, tiktokPublishStatus } from './tiktok.ts'
@@ -91,25 +89,6 @@ async function setTarget(db: D1Database, releaseId: string, platform: string, pa
 
 const fail = (c: Context<AdminEnv>, status: 404 | 409 | 412 | 422 | 502, error: string, fields?: FieldErrors) =>
   c.json<ErrorResponse>({ error, fields }, status)
-
-/** The release text rendered with the description template for one platform (the item's links minus the platform's own). */
-async function describe(db: D1Database, release: Release, platform: string): Promise<string> {
-  const [settingRows, platformRows] = await db.batch<{ key: string; value: string } | { id: string; label: string }>([
-    db.prepare('SELECT key, value FROM settings'),
-    db.prepare('SELECT id, label FROM platforms'),
-  ])
-  const settings = settingsFromRows(settingRows.results as Array<{ key: string; value: string }>)
-  const item = release.itemId ? await loadItem(db, release.itemId) : null
-  return renderDescription({
-    template: settings.descriptionTemplate,
-    linkLine: settings.descriptionLinkLine,
-    title: release.title,
-    body: release.description,
-    links: item?.links ?? [],
-    labels: Object.fromEntries((platformRows.results as Array<{ id: string; label: string }>).map((row) => [row.id, row.label])),
-    target: platform,
-  })
-}
 
 /** Adds the public links of the finished targets to the release's song (a platform it already links to is kept). */
 async function linkItem(db: D1Database, release: Release) {
@@ -189,7 +168,7 @@ releases.post('/:id/youtube/session', async (c) => {
   try {
     const uploadUrl = await startYoutubeUpload(c.env, {
       title: release.title,
-      description: await describe(c.env.DB, release, 'youtube'),
+      description: await describe(c.env.DB, { itemId: release.itemId, title: release.title, body: release.description, platform: 'youtube' }),
       tags: release.tags,
       options: target.options,
       size,
@@ -296,7 +275,7 @@ releases.post('/:id/instagram/container', async (c) => {
     await c.env.MEDIA.resumeMultipartUpload(key, uploadId).complete(parts)
     const containerId = await createReelsContainer(c.env, {
       videoUrl: `${c.env.PUBLIC_ORIGIN}${mediaUrl(key)}`,
-      caption: instagramCaption(await describe(c.env.DB, release, 'instagram'), release.tags),
+      caption: instagramCaption(await describe(c.env.DB, { itemId: release.itemId, title: release.title, body: release.description, platform: 'instagram' }), release.tags),
       shareToFeed: target.options.shareToFeed !== false,
     })
     await setTarget(c.env.DB, id, 'instagram', { status: 'processing', remoteId: containerId })
