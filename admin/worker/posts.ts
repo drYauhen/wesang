@@ -2,15 +2,19 @@ import { Hono } from 'hono'
 import {
   checkOptions,
   distributionPlatform,
+  instagramCaption,
   validatePostInput,
   youtubeVideoId,
   type ErrorResponse,
   type OptionValues,
   type Post,
+  type PostCheck,
   type PostStatus,
 } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
+import { connectedAccount } from './distribute/accounts.ts'
 import { describe } from './distribute/describe.ts'
+import { instagramMedia } from './distribute/instagram.ts'
 import { NotConnectedError } from './distribute/google.ts'
 import { updateYoutubeVideo, youtubeOptions, youtubeVideo } from './distribute/youtube-upload.ts'
 
@@ -34,6 +38,7 @@ interface PostRow {
   remote_id: string | null
   remote_url: string | null
   published_at: string | null
+  account_id: string | null
   updated_at: string
 }
 
@@ -49,6 +54,7 @@ const toPost = (row: PostRow): Post => ({
   remoteId: row.remote_id,
   remoteUrl: row.remote_url,
   publishedAt: row.published_at,
+  accountId: row.account_id,
   updatedAt: row.updated_at,
 })
 
@@ -64,14 +70,15 @@ async function loadPost(db: D1Database, itemId: string, platform: string) {
 export async function recordPost(db: D1Database, releaseId: string, platform: string) {
   await db
     .prepare(
-      `INSERT INTO posts (id, item_id, platform, title, description, tags, options, status, remote_id, remote_url, published_at)
+      `INSERT INTO posts (id, item_id, platform, title, description, tags, options, status, remote_id, remote_url, published_at, account_id)
        SELECT ?, r.item_id, t.platform, r.title, r.description, r.tags, t.options,
-              CASE t.platform WHEN 'tiktok' THEN 'sent' ELSE 'published' END, t.remote_id, t.remote_url, ${NOW}
+              CASE t.platform WHEN 'tiktok' THEN 'sent' ELSE 'published' END, t.remote_id, t.remote_url, ${NOW},
+              (SELECT account_id FROM connections WHERE platform = t.platform)
        FROM release_targets t JOIN releases r ON r.id = t.release_id
        WHERE t.release_id = ? AND t.platform = ? AND r.item_id IS NOT NULL
        ON CONFLICT (item_id, platform) DO UPDATE SET
          status = excluded.status, remote_id = excluded.remote_id, remote_url = excluded.remote_url,
-         options = excluded.options, published_at = excluded.published_at, updated_at = ${NOW}`,
+         options = excluded.options, published_at = excluded.published_at, account_id = excluded.account_id, updated_at = ${NOW}`,
     )
     .bind(crypto.randomUUID(), releaseId, platform)
     .run()
@@ -203,6 +210,103 @@ posts.post('/:id/posts/:platform/update', async (c) => {
     .run()
   console.log(JSON.stringify({ message: 'Post updated', item: id, platform, videoId, by: c.get('email') }))
   return c.json<{ post: Post }>({ post: (await loadPost(db, id, platform))! })
+})
+
+const sameTags = (a: string[], b: string[]) =>
+  a.length === b.length && [...a].map((tag) => tag.toLowerCase()).sort().join('\n') === [...b].map((tag) => tag.toLowerCase()).sort().join('\n')
+
+const norm = (text: string) => text.replace(/\r\n/g, '\n').trim()
+
+/** Compares a published post with the platform and the connected account. */
+async function checkPost(env: Env, post: Post): Promise<PostCheck> {
+  const checkedAt = new Date().toISOString()
+  const result = (state: PostCheck['state'], message: string, differences: string[] = []): PostCheck => ({ state, message, differences, checkedAt })
+  const spec = distributionPlatform(post.platform)
+  const label = spec?.label ?? post.platform
+  if (post.status === 'sent') return result('unchecked', `${label} drafts cannot be read through our access.`)
+  if (post.status !== 'published') return result('unchecked', 'Not published.')
+
+  const account = await connectedAccount(env, post.platform)
+  if (!account) return result('unchecked', `${label} is not connected.`)
+  if (post.accountId && account.id && post.accountId !== account.id) {
+    return result('other-account', `Published from another ${label} account than the one connected now (${account.name ?? account.id}).`)
+  }
+  const adopt = async () => {
+    // An older post: it turned out to be on the connected account.
+    if (!post.accountId && account.id) await env.DB.prepare('UPDATE posts SET account_id = ? WHERE id = ?').bind(account.id, post.id).run()
+  }
+  const rendered = await describe(env.DB, { itemId: post.itemId, title: post.title, body: post.description, platform: post.platform })
+
+  if (post.platform === 'youtube') {
+    const videoId = remoteVideoId(post)
+    if (!videoId) return result('unchecked', 'No YouTube video id stored for this post.')
+    const video = await youtubeVideo(env, videoId)
+    if (!video) return result('missing', 'Not on YouTube: deleted, or private on another channel.')
+    const channelId = video.snippet.channelId as string | undefined
+    if (account.id && channelId && channelId !== account.id) {
+      return result('other-account', `This video is on another channel (“${String(video.snippet.channelTitle ?? channelId)}”), not the connected ${account.name ?? 'one'}.`)
+    }
+    await adopt()
+    const differences: string[] = []
+    if (video.snippet.title !== post.title) differences.push(`Title on YouTube: “${video.snippet.title}”`)
+    if (!sameTags(video.snippet.tags ?? [], post.tags)) differences.push(`Tags on YouTube: ${(video.snippet.tags ?? []).join(', ') || '(none)'}`)
+    const remote = youtubeOptions(video)
+    if (post.options.privacy && remote.privacy !== post.options.privacy) differences.push(`Visibility on YouTube: ${String(remote.privacy)}`)
+    if (typeof post.options.madeForKids === 'boolean' && remote.madeForKids !== post.options.madeForKids) differences.push(`Made for kids on YouTube: ${remote.madeForKids ? 'yes' : 'no'}`)
+    if (norm(video.snippet.description) !== norm(rendered)) differences.push('Description: YouTube has a different text than the template gives now (e.g. a new link) — Update to refresh it.')
+    return differences.length > 0 ? result('changed', 'On YouTube, on the connected channel, but different:', differences) : result('ok', 'On YouTube, on the connected channel, as here.')
+  }
+
+  if (post.platform === 'instagram') {
+    if (!post.remoteId) return result('unchecked', 'No Instagram media id stored for this post.')
+    const media = await instagramMedia(env, post.remoteId)
+    if (!media) return result('missing', 'Not on Instagram (deleted), or not visible to the connected account.')
+    if (media.username && account.name && `@${media.username}`.toLowerCase() !== account.name.toLowerCase()) {
+      return result('other-account', `This Reel belongs to @${media.username}, not the connected ${account.name}.`)
+    }
+    await adopt()
+    const caption = instagramCaption(rendered, post.tags)
+    return norm(media.caption ?? '') === norm(caption)
+      ? result('ok', 'On Instagram, on the connected account, as here.')
+      : result('changed', 'On Instagram, on the connected account, but the caption differs (Instagram captions cannot be changed through the API).', [
+          `Caption on Instagram: “${(media.caption ?? '').slice(0, 140)}${(media.caption ?? '').length > 140 ? '…' : ''}”`,
+        ])
+  }
+  return result('unchecked', `Checking ${label} is not built.`)
+}
+
+/** Compares the post with the platform (see PostCheck). */
+posts.get('/:id/posts/:platform/check', async (c) => {
+  const { id, platform } = c.req.param()
+  const post = await loadPost(c.env.DB, id, platform)
+  if (!post) return fail(404, 'No such post.')
+  try {
+    return c.json<{ check: PostCheck }>({ check: await checkPost(c.env, post) })
+  } catch (error) {
+    return upstreamFail(error)
+  }
+})
+
+/** YouTube: take the video's current title, tags and settings into the post (the description stays ours). */
+posts.post('/:id/posts/:platform/adopt', async (c) => {
+  const { id, platform } = c.req.param()
+  const db = c.env.DB
+  const post = await loadPost(db, id, platform)
+  if (!post || post.status !== 'published') return fail(404, 'No published post here.')
+  if (platform !== 'youtube') return fail(501, 'Only YouTube can be read back.')
+  const videoId = remoteVideoId(post)
+  if (!videoId) return fail(422, 'This post has no YouTube video id.')
+  try {
+    const video = await youtubeVideo(c.env, videoId)
+    if (!video) return fail(404, 'YouTube does not know this video (any more).')
+    await db
+      .prepare(`UPDATE posts SET title = ?, tags = ?, options = ?, remote_id = ?, updated_at = ${NOW} WHERE id = ?`)
+      .bind(video.snippet.title, JSON.stringify(video.snippet.tags ?? []), JSON.stringify(youtubeOptions(video)), videoId, post.id)
+      .run()
+    return c.json<{ post: Post }>({ post: (await loadPost(db, id, platform))! })
+  } catch (error) {
+    return upstreamFail(error)
+  }
 })
 
 /** Removes a draft (a post that never left). */

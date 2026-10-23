@@ -204,11 +204,11 @@ tiktok.get('/callback', async (c) => {
     const name = ((await me.json().catch(() => null)) as { data?: { user?: { display_name?: string } } } | null)?.data?.user?.display_name
 
     await c.env.DB.prepare(
-      `INSERT INTO connections (platform, account_name, token_data) VALUES ('tiktok', ?, ?)
-       ON CONFLICT (platform) DO UPDATE SET account_name = excluded.account_name, token_data = excluded.token_data,
+      `INSERT INTO connections (platform, account_name, account_id, token_data) VALUES ('tiktok', ?, ?, ?)
+       ON CONFLICT (platform) DO UPDATE SET account_name = excluded.account_name, account_id = excluded.account_id, token_data = excluded.token_data,
          connected_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
     )
-      .bind(name ?? null, await encryptJson(c.env, tokens))
+      .bind(name ?? null, tokens.openId || null, await encryptJson(c.env, tokens))
       .run()
     console.log(JSON.stringify({ message: 'TikTok connected', account: name, by: c.get('email') }))
     return back('tiktok')

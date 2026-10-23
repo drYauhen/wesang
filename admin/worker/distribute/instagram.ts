@@ -123,6 +123,17 @@ export async function publishContainer(env: Env, containerId: string) {
   return { mediaId: id, permalink: media?.permalink ?? null }
 }
 
+/** A published media item as Instagram has it now; null when it is gone. */
+export async function instagramMedia(env: Env, mediaId: string) {
+  const { accessToken } = await instagramTokens(env)
+  return graph<{ id: string; caption?: string; permalink?: string; username?: string; timestamp?: string }>(
+    `${GRAPH}/${mediaId}?${new URLSearchParams({ fields: 'id,caption,permalink,username,timestamp', access_token: accessToken })}`,
+  ).catch((error: unknown) => {
+    if (error instanceof NotConnectedError) throw error
+    return null
+  })
+}
+
 export const instagram = new Hono<AdminEnv>()
 
 instagram.get('/start', (c) => {
@@ -174,11 +185,11 @@ instagram.get('/callback', async (c) => {
 
     const tokens: InstagramTokens = { accessToken: long.access_token, expiresAt: Date.now() + long.expires_in * 1000, userId: String(me.user_id) }
     await c.env.DB.prepare(
-      `INSERT INTO connections (platform, account_name, token_data) VALUES ('instagram', ?, ?)
-       ON CONFLICT (platform) DO UPDATE SET account_name = excluded.account_name, token_data = excluded.token_data,
+      `INSERT INTO connections (platform, account_name, account_id, token_data) VALUES ('instagram', ?, ?, ?)
+       ON CONFLICT (platform) DO UPDATE SET account_name = excluded.account_name, account_id = excluded.account_id, token_data = excluded.token_data,
          connected_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
     )
-      .bind(me.username ? `@${me.username}` : null, await encryptJson(c.env, tokens))
+      .bind(me.username ? `@${me.username}` : null, tokens.userId, await encryptJson(c.env, tokens))
       .run()
     console.log(JSON.stringify({ message: 'Instagram connected', account: me.username, by: c.get('email') }))
     return back('instagram')

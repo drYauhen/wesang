@@ -253,7 +253,24 @@ export interface Post {
   remoteId: string | null
   remoteUrl: string | null
   publishedAt: string | null
+  /** The platform account it went out from (YouTube channel id…); null for older posts until their first check. */
+  accountId: string | null
   updatedAt: string
+}
+
+/**
+ * A post compared with the platform:
+ *   ok            — there, on the connected account, as we have it
+ *   changed       — there, but differs (see `differences`)
+ *   missing       — not there (deleted, or private on another account)
+ *   other-account — went out from / lives on another account than the connected one
+ *   unchecked     — cannot be checked (not connected, TikTok drafts, no id stored)
+ */
+export interface PostCheck {
+  state: 'ok' | 'changed' | 'missing' | 'other-account' | 'unchecked'
+  message: string
+  differences: string[]
+  checkedAt: string
 }
 
 export interface PostInput {

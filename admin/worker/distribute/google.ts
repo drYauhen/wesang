@@ -142,11 +142,11 @@ google.get('/callback', async (c) => {
       expiresAt: Date.now() + (tokens.expires_in ?? 3600) * 1000,
     }
     await c.env.DB.prepare(
-      `INSERT INTO connections (platform, account_name, token_data) VALUES ('youtube', ?, ?)
-       ON CONFLICT (platform) DO UPDATE SET account_name = excluded.account_name, token_data = excluded.token_data,
+      `INSERT INTO connections (platform, account_name, account_id, token_data) VALUES ('youtube', ?, ?, ?)
+       ON CONFLICT (platform) DO UPDATE SET account_name = excluded.account_name, account_id = excluded.account_id, token_data = excluded.token_data,
          connected_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
     )
-      .bind(handle ? `${channel.snippet.title} (${handle})` : channel.snippet.title, await encryptJson(c.env, stored))
+      .bind(handle ? `${channel.snippet.title} (${handle})` : channel.snippet.title, channel.id, await encryptJson(c.env, stored))
       .run()
     console.log(JSON.stringify({ message: 'YouTube connected', channel: channel.snippet.title, handle, id: channel.id, by: c.get('email') }))
     return back('youtube')
