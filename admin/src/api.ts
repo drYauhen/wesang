@@ -14,6 +14,7 @@ import type {
   YoutubeVideosResponse,
   Connection,
   Post,
+  PostCheck,
   PostInput,
   Release,
   ReleaseInput,
@@ -88,6 +89,10 @@ export const api = {
     request<{ title: string; description: string; tags: string[]; options: Record<string, string | boolean | null> }>(
       `/items/${itemId}/posts/${platform}/remote`,
     ),
+  checkPost: async (itemId: string, platform: string) =>
+    (await request<{ check: PostCheck }>(`/items/${itemId}/posts/${platform}/check`)).check,
+  adoptPost: async (itemId: string, platform: string) =>
+    (await request<{ post: Post }>(`/items/${itemId}/posts/${platform}/adopt`, { method: 'POST' })).post,
   updatePost: async (itemId: string, platform: string, input: PostInput) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts/${platform}/update`, { method: 'POST', body: json(input) })).post,
   deletePost: (itemId: string, platform: string) => request<void>(`/items/${itemId}/posts/${platform}`, { method: 'DELETE' }),

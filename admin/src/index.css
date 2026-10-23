@@ -428,6 +428,31 @@ body {
   }
 }
 
+.post-check {
+  display: grid;
+  gap: var(--ws-space-2);
+  justify-items: start;
+  padding: var(--ws-space-2) var(--ws-space-3);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
+  font-size: var(--ws-font-size-sm);
+
+  & ul {
+    margin: 0;
+    padding-inline-start: var(--ws-space-4);
+  }
+
+  &[data-state='ok'] {
+    border-color: var(--ws-accent-secondary);
+  }
+
+  &[data-state='missing'],
+  &[data-state='other-account'] {
+    border-color: var(--ws-accent-default);
+    font-weight: var(--ws-font-weight-medium);
+  }
+}
+
 .post-options {
   margin: 0;
   padding-inline-start: var(--ws-space-4);

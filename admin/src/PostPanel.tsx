@@ -9,6 +9,7 @@ import {
   type FieldErrors,
   type OptionValues,
   type Post,
+  type PostCheck,
   type Release,
   type SiteSettings,
 } from '@wesang/shared'
@@ -67,6 +68,8 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
   const [isWorking, setWorking] = useState(false)
   const isBusy = progress?.state === 'uploading' || progress?.state === 'waiting' || isWorking
   const isEditable = isDraft || isEditing
+  const [check, setCheck] = useState<PostCheck | { error: string } | null>(null)
+  const [checkVersion, setCheckVersion] = useState(0)
 
   // This platform's uploads of the song; reloaded after a publish.
   useEffect(() => {
@@ -75,6 +78,36 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
       .then((all) => setHistory(all.filter((release) => release.targets.some((target) => target.platform === post.platform))))
       .catch(() => undefined)
   }, [song.id, post.platform, historyVersion])
+
+  // A post that left: compare it with the platform and the connected account.
+  useEffect(() => {
+    if (post.status === 'draft') return
+    let current = true
+    api
+      .checkPost(song.id, post.platform)
+      .then((result) => current && setCheck(result))
+      .catch((error: Error) => current && setCheck({ error: error.message }))
+    return () => {
+      current = false
+    }
+  }, [song.id, post.platform, post.status, checkVersion])
+
+  async function adopt() {
+    setWorking(true)
+    try {
+      const adopted = await api.adoptPost(song.id, post.platform)
+      setTitle(adopted.title)
+      setTagsText(adopted.tags.join(', '))
+      setOptions({ ...optionDefaults(spec), ...adopted.options })
+      onPostChange(adopted)
+      setCheckVersion((version) => version + 1)
+      setMessage(`Took ${spec.label}'s title, tags and settings.`)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not read the video.')
+    } finally {
+      setWorking(false)
+    }
+  }
 
   const tags = parseTags(tagsText)
   const previewText = settings
@@ -198,6 +231,7 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
       setErrors({})
       setEditing(false)
       onPostChange(updated)
+      setCheckVersion((version) => version + 1)
       setMessage(`Updated on ${spec.label}.`)
     } catch (error) {
       if (error instanceof ApiError) setErrors(error.fields)
@@ -236,6 +270,47 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
         {post.status === 'sent' && <span>Draft sent to the TikTok inbox {day(post.publishedAt)}. Post it in the app.</span>}
         {post.status === 'draft' && <span>Not published yet.</span>}
       </div>
+
+      {!isDraft && (
+        <div className="post-check" data-state={check && 'state' in check ? check.state : 'checking'} role="status">
+          {check === null ? (
+            <span>Checking on {spec.label}…</span>
+          ) : 'error' in check ? (
+            <span>Could not check: {check.error}</span>
+          ) : (
+            <>
+              <span>
+                {{ ok: '✓', changed: '≠', missing: '✕', 'other-account': '⚠', unchecked: '–' }[check.state]} {check.message}{' '}
+                <span className="editor-hint">({new Date(check.checkedAt).toLocaleTimeString()})</span>
+              </span>
+              {check.differences.length > 0 && (
+                <ul>
+                  {check.differences.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              )}
+              {check.state === 'changed' && post.platform === 'youtube' && !isEditing && (
+                <div className="editor-actions">
+                  <Button variant="secondary" onPress={adopt} isDisabled={isBusy}>
+                    Take YouTube's title, tags and settings
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+          <Button
+            variant="secondary"
+            onPress={() => {
+              setCheck(null)
+              setCheckVersion((version) => version + 1)
+            }}
+            isDisabled={isBusy}
+          >
+            Check again
+          </Button>
+        </div>
+      )}
 
       {!isDraft && !isEditing && (
         <div className="editor-actions">
