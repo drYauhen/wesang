@@ -7,7 +7,7 @@ import type { AdminItem } from './api'
 import { ImportPage } from './ImportPage'
 import { ItemEditor } from './ItemEditor'
 import { ItemsPage } from './ItemsPage'
-import { PublishPage } from './PublishPage'
+import { SongPage } from './SongPage'
 import { SettingsPage } from './SettingsPage'
 
 // Route screens: connect the pages to the shared admin data and the URL. The route table is in router.tsx.
@@ -37,7 +37,7 @@ export function ItemsRoute() {
 }
 
 export function ItemEditorRoute() {
-  const { id = 'new' } = useParams()
+  const { id = 'new', tab } = useParams()
   const [params] = useSearchParams()
   const { items, platforms } = useAdmin()
   const navigate = useNavigate()
@@ -55,6 +55,9 @@ export function ItemEditorRoute() {
         </LinkButton>
       </section>
     )
+  }
+  if (item?.kind === 'song') {
+    return <SongPage key={item.id} song={item} tab={tab} platforms={platforms} onSongChange={upsert} onClose={() => navigate(listPath('song'))} />
   }
   return (
     <ItemEditor
@@ -79,26 +82,6 @@ export function ImportRoute() {
   const navigate = useNavigate()
   const upsert = useUpsert()
   return <ImportPage onClose={() => navigate('/')} onImported={upsert} />
-}
-
-export function PublishRoute() {
-  const { id } = useParams()
-  const { items, platforms } = useAdmin()
-  const upsert = useUpsert()
-  const song = items.find((candidate) => candidate.id === id && candidate.kind === 'song')
-  if (!song) {
-    return (
-      <section className="page">
-        <p className="editor-error" role="alert">
-          This song does not exist (any more).
-        </p>
-        <LinkButton variant="secondary" href="/">
-          Back to the list
-        </LinkButton>
-      </section>
-    )
-  }
-  return <PublishPage song={song} platforms={platforms} onSongChange={upsert} />
 }
 
 export function SettingsRoute() {

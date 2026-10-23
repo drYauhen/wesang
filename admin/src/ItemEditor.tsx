@@ -4,7 +4,6 @@ import { validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, ty
 import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview, type Platform } from './api'
 import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
-import { SongPlatforms } from './SongPlatforms'
 
 interface ItemEditorProps {
   /** Existing item, or null to create one. */
@@ -16,6 +15,8 @@ interface ItemEditorProps {
   /** Item changed outside the form, e.g. its cover. */
   onItemChange: (item: AdminItem) => void
   onCancel: () => void
+  /** Off inside the song page, whose tabs already say what this is. */
+  showHeading?: boolean
 }
 
 const KIND_OPTIONS = [
@@ -49,7 +50,7 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
     : { kind, isPublished: true, title: '', description: null, publishedAt: null, tags: [], links: [{ platform: '', url: '', sortOrder: null }] }
 }
 
-export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange, onCancel }: ItemEditorProps) {
+export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange, onCancel, showHeading = true }: ItemEditorProps) {
   const [draft, setDraft] = useState(() => toDraft(item, defaultKind))
   const [tagsText, setTagsText] = useState(() => draft.tags.join(', '))
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -201,9 +202,11 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
       onSubmit={onSubmit}
       aria-label={item ? `Edit ${item.title}` : 'New item'}
     >
-      <h2>
-        {item ? 'Edit' : 'New'} {draft.kind}
-      </h2>
+      {showHeading && (
+        <h2>
+          {item ? 'Edit' : 'New'} {draft.kind}
+        </h2>
+      )}
 
       <div className="editor-title-row">
         <TextField name="title" label="Title" value={draft.title} onChange={(title) => update({ title })} autoFocus />
@@ -314,8 +317,6 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
           {previewStatus ?? 'Fill from link: empty title, description and date, plus the cover, from the first YouTube, TikTok or Vimeo link.'}
         </p>
       </fieldset>
-
-      {item?.kind === 'song' && <SongPlatforms song={item} />}
 
       {item ? (
         <>

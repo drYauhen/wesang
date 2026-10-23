@@ -13,6 +13,8 @@ import type {
   SiteSettings,
   YoutubeVideosResponse,
   Connection,
+  Post,
+  PostInput,
   Release,
   ReleaseInput,
 } from '@wesang/shared'
@@ -79,6 +81,10 @@ export const api = {
   importYoutube: async (videoId: string) =>
     (await request<AdminItemResponse>(`/youtube/import/${videoId}`, { method: 'POST' })).item,
 
+  posts: async (itemId: string) => (await request<{ posts: Post[] }>(`/items/${itemId}/posts`)).posts,
+  savePost: async (itemId: string, platform: string, input: PostInput | { remoteUrl: string }) =>
+    (await request<{ post: Post }>(`/items/${itemId}/posts/${platform}`, { method: 'PUT', body: json(input) })).post,
+  deletePost: (itemId: string, platform: string) => request<void>(`/items/${itemId}/posts/${platform}`, { method: 'DELETE' }),
   releases: async (itemId?: string) =>
     (await request<{ releases: Release[] }>(itemId ? `/releases?itemId=${encodeURIComponent(itemId)}` : '/releases')).releases,
   createRelease: (input: ReleaseInput) => request<{ release: Release }>('/releases', { method: 'POST', body: json(input) }),

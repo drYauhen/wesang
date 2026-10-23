@@ -392,31 +392,47 @@ body {
   justify-self: start;
 }
 
-/* Song editor: where the song is + Publish. */
-.song-platforms {
-  display: grid;
-  gap: var(--ws-space-2);
+/* Song page: one tab per platform + the We Sang tab. */
+.song-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
 
-  & h3 {
+  & h2 {
     margin: 0;
-    font-size: var(--ws-font-size-md);
-  }
-
-  & li .editor-hint {
-    margin-inline-start: auto;
-    text-align: end;
   }
 }
 
-/* Publish page: what comes from the song. */
-.publish-song {
-  display: grid;
-  gap: var(--ws-space-2);
-  justify-items: start;
+.tab-status {
+  padding: 0 var(--ws-space-1);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-bg-raised);
+  color: var(--ws-text-muted);
+  font-size: var(--ws-font-size-sm);
 
-  & p {
-    margin: 0;
+  &[data-status='published'] {
+    color: var(--ws-accent-secondary);
   }
+}
+
+.post-status {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  font-weight: var(--ws-font-weight-medium);
+
+  & a {
+    color: var(--ws-accent-secondary);
+  }
+}
+
+.post-options {
+  margin: 0;
+  padding-inline-start: var(--ws-space-4);
+  color: var(--ws-text-muted);
+  font-size: var(--ws-font-size-sm);
 }
 
 .distribute-file {
