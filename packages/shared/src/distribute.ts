@@ -35,6 +35,10 @@ export interface PlatformSpec {
   oauth?: string
   /** 0 = the platform does not take this field (no limit checked). */
   limits: { title: number; description: number }
+  /** How a post's text looks there: a separate title or not, "Description" or "Caption", tags as a field or as hashtags in the text. */
+  text: { title: boolean; body: 'Description' | 'Caption'; tags: 'field' | 'hashtags' }
+  /** A published post can still be changed through the API (else its tab is read-only once published). */
+  editableAfterPublish: boolean
   /** Platform-only fields, besides the common title / description / tags. */
   fields: FieldSpec[]
   /** Short note shown in the admin (e.g. why it is planned only). */
@@ -49,6 +53,8 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     delivery: 'browser-direct',
     oauth: 'google',
     limits: { title: 100, description: 5000 },
+    text: { title: true, body: 'Description', tags: 'field' },
+    editableAfterPublish: true,
     note: 'YouTube decides Short vs. regular video from the file: vertical or square and up to 3 minutes becomes a Short.',
     fields: [
       {
@@ -99,8 +105,10 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     status: 'available',
     delivery: 'server-stream',
     oauth: 'tiktok',
-    // Inbox drafts take no metadata: caption, sound and privacy are set in the TikTok app.
-    limits: { title: 0, description: 0 },
+    // Inbox drafts take no metadata: the caption is kept here to copy, and set in the TikTok app.
+    limits: { title: 0, description: 2200 },
+    text: { title: false, body: 'Caption', tags: 'hashtags' },
+    editableAfterPublish: false,
     fields: [],
     note: 'Goes to the TikTok inbox as a draft. Add the caption and post it in the TikTok app.',
   },
@@ -112,6 +120,8 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     oauth: 'instagram',
     // The caption is the description plus the tags as hashtags (instagramCaption).
     limits: { title: 0, description: 2200 },
+    text: { title: false, body: 'Caption', tags: 'hashtags' },
+    editableAfterPublish: false,
     fields: [
       {
         id: 'shareToFeed',
@@ -129,6 +139,8 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     status: 'planned',
     delivery: 'temporary-url',
     limits: { title: 255, description: 5000 },
+    text: { title: true, body: 'Description', tags: 'field' },
+    editableAfterPublish: true,
     fields: [],
   },
   {
@@ -137,6 +149,8 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     status: 'planned',
     delivery: 'browser-direct',
     limits: { title: 128, description: 5000 },
+    text: { title: true, body: 'Description', tags: 'field' },
+    editableAfterPublish: true,
     fields: [],
   },
 ]
@@ -191,6 +205,82 @@ export interface Connection {
   connectedAt: string
 }
 
+export type OptionValues = Record<string, string | boolean | null>
+
+/** A platform's own field values (defaults filled in); problems go into `errors` as `<prefix>.<field>`. */
+export function checkOptions(spec: PlatformSpec, raw: unknown, prefix: string, errors: Record<string, string>): OptionValues {
+  const values = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  const out: OptionValues = {}
+  for (const field of spec.fields) {
+    const value = values[field.id] ?? field.default ?? null
+    const key = `${prefix}.${field.id}`
+    if (field.type === 'boolean') {
+      if (typeof value !== 'boolean') errors[key] = 'Choose yes or no.'
+      out[field.id] = value === true
+    } else if (field.type === 'select') {
+      if (!field.options?.some((option) => option.id === value)) errors[key] = 'Choose an option.'
+      out[field.id] = typeof value === 'string' ? value : null
+    } else if (field.type === 'datetime') {
+      if (value !== null && (typeof value !== 'string' || Number.isNaN(Date.parse(value)))) errors[key] = 'Use a valid date and time.'
+      else if (typeof value === 'string' && Date.parse(value) < Date.now()) errors[key] = 'Choose a time in the future.'
+      out[field.id] = typeof value === 'string' ? value : null
+    } else {
+      if (field.required && (typeof value !== 'string' || !value.trim())) errors[key] = 'Required.'
+      out[field.id] = typeof value === 'string' ? value.trim() : null
+    }
+  }
+  return out
+}
+
+/** Comma-separated text or an array → trimmed, non-empty tags. */
+export function parseTags(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : []
+  return list.filter((tag): tag is string => typeof tag === 'string').map((tag) => tag.trim()).filter(Boolean)
+}
+
+export type PostStatus = 'draft' | 'sent' | 'published'
+
+/** A song on one platform: its own text and options, and where it stands there. */
+export interface Post {
+  id: string
+  itemId: string
+  platform: string
+  title: string
+  description: string
+  tags: string[]
+  options: OptionValues
+  status: PostStatus
+  remoteId: string | null
+  remoteUrl: string | null
+  publishedAt: string | null
+  updatedAt: string
+}
+
+export interface PostInput {
+  title: string
+  description: string
+  tags: string[]
+  options: OptionValues
+}
+
+/** A post's text and options as saved (a draft may be incomplete: completeness is checked on publish). */
+export function validatePostInput(platform: string, raw: unknown): Validation<PostInput> {
+  const spec = distributionPlatform(platform)
+  if (!spec) return { ok: false, errors: { platform: 'Unknown platform.' } }
+  const data = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  const errors: Record<string, string> = {}
+  const title = spec.text.title && typeof data.title === 'string' ? data.title.trim() : ''
+  const description = typeof data.description === 'string' ? data.description.trim() : ''
+  const tags = parseTags(data.tags)
+  if (spec.limits.title && title.length > spec.limits.title) errors.title = `At most ${spec.limits.title} characters.`
+  if (spec.limits.description && description.length > spec.limits.description) errors.description = `At most ${spec.limits.description} characters.`
+  // Lenient on drafts: a missing choice is only an error when publishing.
+  const optionErrors: Record<string, string> = {}
+  const options = checkOptions(spec, data.options, 'options', optionErrors)
+  if (Object.keys(errors).length > 0) return { ok: false, errors }
+  return { ok: true, value: { title, description, tags, options } }
+}
+
 /**
  * Checks the common fields against every chosen platform's limits and each
  * platform's own fields. Error keys: `title`, `targets.youtube.privacy`, …
@@ -200,7 +290,7 @@ export function validateRelease(raw: unknown): Validation<ReleaseInput> {
   const errors: Record<string, string> = {}
   const title = typeof data.title === 'string' ? data.title.trim() : ''
   const description = typeof data.description === 'string' ? data.description.trim() : ''
-  const tags = Array.isArray(data.tags) ? data.tags.filter((tag): tag is string => typeof tag === 'string').map((tag) => tag.trim()).filter(Boolean) : []
+  const tags = parseTags(data.tags)
   const rawTargets = (typeof data.targets === 'object' && data.targets !== null ? data.targets : {}) as Record<string, unknown>
 
   if (!title) errors.title = 'Title is required.'
@@ -217,27 +307,7 @@ export function validateRelease(raw: unknown): Validation<ReleaseInput> {
     if (spec.limits.title && title.length > spec.limits.title) errors.title = `${spec.label}: at most ${spec.limits.title} characters.`
     if (spec.limits.description && description.length > spec.limits.description) errors.description = `${spec.label}: at most ${spec.limits.description} characters.`
 
-    const values = (typeof rawTargets[id] === 'object' && rawTargets[id] !== null ? rawTargets[id] : {}) as Record<string, unknown>
-    const out: Record<string, string | boolean | null> = {}
-    for (const field of spec.fields) {
-      const value = values[field.id] ?? field.default ?? null
-      const key = `targets.${id}.${field.id}`
-      if (field.type === 'boolean') {
-        if (typeof value !== 'boolean') errors[key] = 'Choose yes or no.'
-        out[field.id] = value === true
-      } else if (field.type === 'select') {
-        if (!field.options?.some((option) => option.id === value)) errors[key] = 'Choose an option.'
-        out[field.id] = typeof value === 'string' ? value : null
-      } else if (field.type === 'datetime') {
-        if (value !== null && (typeof value !== 'string' || Number.isNaN(Date.parse(value)))) errors[key] = 'Use a valid date and time.'
-        else if (typeof value === 'string' && Date.parse(value) < Date.now()) errors[key] = 'Choose a time in the future.'
-        out[field.id] = typeof value === 'string' ? value : null
-      } else {
-        if (field.required && (typeof value !== 'string' || !value.trim())) errors[key] = 'Required.'
-        out[field.id] = typeof value === 'string' ? value.trim() : null
-      }
-    }
-    targets[id] = out
+    targets[id] = checkOptions(spec, rawTargets[id], `targets.${id}`, errors)
   }
 
   // YouTube: a scheduled publish only works for private videos.

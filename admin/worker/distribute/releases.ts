@@ -12,6 +12,7 @@ import {
 } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
 import { loadItem } from '../items.ts'
+import { recordPost } from '../posts.ts'
 import { mediaUrl } from '../media.ts'
 import { cleanTemp, containerStatus, createReelsContainer, publishContainer, tempPrefix } from './instagram.ts'
 import { NotConnectedError } from './google.ts'
@@ -84,6 +85,8 @@ async function setTarget(db: D1Database, releaseId: string, platform: string, pa
     )
     .bind(patch.status, patch.remoteId ?? null, patch.remoteUrl ?? null, patch.error ?? null, releaseId, platform)
     .run()
+  // The song's post on that platform follows.
+  if (patch.status === 'done') await recordPost(db, releaseId, platform)
 }
 
 const fail = (c: Context<AdminEnv>, status: 404 | 409 | 412 | 422 | 502, error: string, fields?: FieldErrors) =>

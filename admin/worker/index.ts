@@ -13,6 +13,7 @@ import { settings } from './settings.ts'
 import { youtube } from './youtube.ts'
 import { serveMedia } from './media.ts'
 import { platforms } from './platforms.ts'
+import { posts } from './posts.ts'
 
 const app = new Hono<{ Bindings: Env; Variables: AccessVariables }>()
 
@@ -24,6 +25,7 @@ app.get('/api/me', (c) => c.json({ email: c.get('email') }))
 app.route('/api/items', items)
 app.route('/api/items', covers)
 app.route('/api/items', hover)
+app.route('/api/items', posts)
 app.route('/api/frames', frames)
 app.route('/api/link-preview', previews)
 app.route('/api/platforms', platforms)
