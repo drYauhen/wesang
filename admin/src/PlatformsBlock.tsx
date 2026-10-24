@@ -88,7 +88,15 @@ export function PlatformsBlock({ platforms, onPlatformsChange, connectResult }: 
           {message}
         </p>
       )}
-      <SortableList className="platform-order" aria-label="Platforms" items={platforms} getTextValue={(platform) => platform.label} onReorder={reorder}>
+      <SortableList
+        className="platform-order"
+        aria-label="Platforms"
+        items={platforms}
+        // The rows show the connections, which arrive after the list.
+        dependencies={[connections]}
+        getTextValue={(platform) => platform.label}
+        onReorder={reorder}
+      >
         {(platform) => {
           const spec = distributionPlatform(platform.id)
           const connection = connections?.find((candidate) => candidate.platform === platform.id)
@@ -101,7 +109,9 @@ export function PlatformsBlock({ platforms, onPlatformsChange, connectResult }: 
                   <span className="editor-hint">
                     {spec.status === 'planned'
                       ? 'Publishing planned'
-                      : connection
+                      : connections === null
+                        ? '…'
+                        : connection
                         ? `Connected${connection.accountName ? ` as ${connection.accountName}` : ''}`
                         : 'Not connected'}
                   </span>
