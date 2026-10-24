@@ -1,0 +1,128 @@
+import { useEffect, useState } from 'react'
+import { BrandIcon, Button, LinkButton, SortableList } from '@wesang/ui'
+import { distributionPlatform, type Connection } from '@wesang/shared'
+import { api, type Platform } from './api'
+
+const RESULT_TEXT: Record<string, string> = {
+  youtube: 'YouTube connected.',
+  'error:access_denied': 'Google sign-in was cancelled.',
+  'error:state': 'The sign-in expired or came from elsewhere. Try again.',
+  'error:no-refresh-token': 'Google gave no long-lived access. Remove the app at myaccount.google.com/permissions and connect again.',
+  'error:missing-client': 'GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET secrets are missing on the admin Worker.',
+  'error:token': 'Google refused the sign-in code. Check the OAuth client settings.',
+  'error:no-channel': 'That Google sign-in has no YouTube channel. Connect again and choose the We Sang channel.',
+  tiktok: 'TikTok connected.',
+  'error:tiktok:access_denied': 'TikTok sign-in was cancelled.',
+  'error:tiktok:state': 'The sign-in expired or came from elsewhere. Try again.',
+  'error:tiktok:missing-client': 'TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET secrets are missing on the admin Worker.',
+  instagram: 'Instagram connected.',
+  'error:instagram:user_denied': 'Instagram sign-in was cancelled.',
+  'error:instagram:state': 'The sign-in expired or came from elsewhere. Try again.',
+  'error:instagram:missing-client': 'INSTAGRAM_APP_ID / INSTAGRAM_APP_SECRET secrets are missing on the admin Worker.',
+  'error:instagram:token':
+    'Instagram refused the sign-in. Check the app id / secret and the redirect URI; in development mode the account must be an accepted Instagram tester.',
+  'error:tiktok:token': 'TikTok refused the sign-in code. Check the app keys and the redirect URI (sandbox: the account must be a target user).',
+}
+
+function resultText(result: string): string {
+  // error:wrong-channel:<the channel that signed in>
+  if (result.startsWith('error:wrong-channel:')) {
+    return `That sign-in is the YouTube channel “${result.slice('error:wrong-channel:'.length)}”, not the project's channel (Settings → YouTube import). Nothing was changed. Connect again and choose the We Sang channel in Google's chooser.`
+  }
+  return RESULT_TEXT[result] ?? `Could not connect (${result}).`
+}
+
+interface PlatformsBlockProps {
+  platforms: Platform[]
+  onPlatformsChange: (platforms: Platform[]) => void
+  /** OAuth callback result from /settings?connect=… */
+  connectResult: string | null
+}
+
+/**
+ * Settings block: every platform in one list. Its order is the global priority
+ * (the first platform a song links to is its default button on the site); the
+ * platforms the admin publishes to carry their connection here as well.
+ */
+export function PlatformsBlock({ platforms, onPlatformsChange, connectResult }: PlatformsBlockProps) {
+  const [connections, setConnections] = useState<Connection[] | null>(null)
+  const [message, setMessage] = useState<string | null>(connectResult ? resultText(connectResult) : null)
+
+  useEffect(() => {
+    api
+      .connections()
+      .then(setConnections)
+      .catch((error: Error) => setMessage(error.message))
+  }, [])
+
+  async function reorder(next: Platform[]) {
+    const previous = platforms
+    onPlatformsChange(next.map((platform, sortOrder) => ({ ...platform, sortOrder })))
+    try {
+      await api.reorderPlatforms(next.map((platform) => platform.id))
+    } catch {
+      onPlatformsChange(previous)
+      setMessage('Could not save the new order.')
+    }
+  }
+
+  async function disconnect(platform: string) {
+    try {
+      await api.disconnect(platform)
+      setConnections((current) => current?.filter((connection) => connection.platform !== platform) ?? null)
+      setMessage('Disconnected.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not disconnect.')
+    }
+  }
+
+  return (
+    <>
+      <h2 className="settings-heading">Platforms</h2>
+      <p className="editor-hint">
+        Drag to set the priority: the first platform a song links to is its default button on the site. The ones the admin
+        publishes to are connected here.
+      </p>
+      {message && (
+        <p className="editor-hint" role="status">
+          {message}
+        </p>
+      )}
+      <SortableList className="platform-order" aria-label="Platforms" items={platforms} getTextValue={(platform) => platform.label} onReorder={reorder}>
+        {(platform) => {
+          const spec = distributionPlatform(platform.id)
+          const connection = connections?.find((candidate) => candidate.platform === platform.id)
+          return (
+            <>
+              <BrandIcon brand={platform.id} />
+              <span className="row-title">{platform.label}</span>
+              {spec && (
+                <span className="platform-connection">
+                  <span className="editor-hint">
+                    {spec.status === 'planned'
+                      ? 'Publishing planned'
+                      : connection
+                        ? `Connected${connection.accountName ? ` as ${connection.accountName}` : ''}`
+                        : 'Not connected'}
+                  </span>
+                  {spec.status === 'available' &&
+                    connections &&
+                    (connection ? (
+                      <Button variant="secondary" onPress={() => disconnect(platform.id)} aria-label={`Disconnect ${platform.label}`}>
+                        Disconnect
+                      </Button>
+                    ) : (
+                      // Full page navigation: the OAuth flow leaves the app and comes back.
+                      <LinkButton variant="secondary" href={`/api/oauth/${spec.oauth}/start`} aria-label={`Connect ${platform.label}`}>
+                        Connect
+                      </LinkButton>
+                    ))}
+                </span>
+              )}
+            </>
+          )
+        }}
+      </SortableList>
+    </>
+  )
+}

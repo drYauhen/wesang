@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BrandIcon, Button, DialogTrigger, LinkButton, MenuButton, MenuItem, Popover, SortableList, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
+import { BrandIcon, Button, DialogTrigger, LinkButton, MenuItem, Popover, SortableList, SplitButton, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import type { ItemKind } from '@wesang/shared'
 import { SONG_SOURCES, youtubeVideoId } from '@wesang/shared'
 import { api, mediaUrl, type AdminItem } from './api'
@@ -81,17 +81,22 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
               Fetch missing frames ({missingFrames})
             </Button>
           )}
-          {kind === 'song' && (
-            <MenuButton label="New song from" aria-label="New song from a platform" disabledKeys={SONG_SOURCES.filter((source) => source.disabled).map((source) => source.id)}>
-              {SONG_SOURCES.map((source) => (
-                <MenuItem key={source.id} id={source.id} href={`/items/import/${source.id}`} textValue={source.label}>
-                  <BrandIcon brand={source.id} /> {source.label}
-                  {source.disabled && ` — ${source.disabled}`}
+          {kind === 'song' ? (
+            // An empty song, or one started from a video already on a platform.
+            <SplitButton
+              href="/items/new"
+              menuLabel="New song from a platform"
+              menu={SONG_SOURCES.filter((source) => !source.disabled).map((source) => (
+                <MenuItem key={source.id} id={source.id} href={`/items/import/${source.id}`} textValue={`From ${source.label}`}>
+                  <BrandIcon brand={source.id} /> From {source.label}
                 </MenuItem>
               ))}
-            </MenuButton>
+            >
+              New song
+            </SplitButton>
+          ) : (
+            <LinkButton href="/items/new?kind=profile">New profile</LinkButton>
           )}
-          <LinkButton href={kind === 'profile' ? '/items/new?kind=profile' : '/items/new'}>New {kind}</LinkButton>
         </div>
       </div>
 

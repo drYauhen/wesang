@@ -261,10 +261,17 @@ body {
   max-width: 420px;
 }
 
-/* Same width as the connected accounts list. */
 .platform-order,
 .settings-template {
-  max-width: 640px;
+  max-width: 720px;
+}
+
+/* Settings → Platforms: the connection at the end of a row. */
+.platform-connection {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  margin-inline-start: auto;
 }
 
 /* A rendered description: line breaks as they will be posted. */
@@ -362,30 +369,6 @@ body {
   display: grid;
   flex: 1;
   min-width: 0;
-}
-
-.connections {
-  display: grid;
-  gap: var(--ws-space-1);
-  max-width: 640px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  & li {
-    display: flex;
-    align-items: center;
-    gap: var(--ws-space-3);
-    min-height: 44px;
-    padding: var(--ws-space-2) var(--ws-space-3);
-    border: 1px solid var(--ws-border-subtle);
-    border-radius: var(--ws-radius-md);
-    background: var(--ws-bg-surface);
-
-    &[data-planned] {
-      opacity: 0.55;
-    }
-  }
 }
 
 .settings-field > .ws-button {

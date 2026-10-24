@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button, Form, Select, TextField } from '@wesang/ui'
 import { FRAME_SPEEDS, renderDescription, type FrameSpeedId, type SiteSettings } from '@wesang/shared'
 import { api, type Platform } from './api'
-import { ConnectionsBlock } from './ConnectionsBlock'
-import { PlatformOrderBlock } from './PlatformOrderBlock'
+import { PlatformsBlock } from './PlatformsBlock'
 
 const SPEED_OPTIONS = FRAME_SPEEDS.map((speed) => ({
   id: speed.id,
@@ -90,9 +89,7 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
         !error && <p>Loading…</p>
       )}
 
-      <PlatformOrderBlock platforms={platforms} onPlatformsChange={onPlatformsChange} />
-
-      <ConnectionsBlock connectResult={connectResult} />
+      <PlatformsBlock platforms={platforms} onPlatformsChange={onPlatformsChange} connectResult={connectResult} />
 
       <h2 className="settings-heading">Description template</h2>
       <p className="editor-hint">
