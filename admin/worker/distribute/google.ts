@@ -125,7 +125,7 @@ google.get('/callback', async (c) => {
       return back('error:no-channel')
     }
 
-    // The project's channel (Settings → YouTube import) is the only one we accept.
+    // The project's channel (Settings → Platforms → YouTube ⚙) is the only one we accept.
     const { results } = await c.env.DB.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
     const expected = settingsFromRows(results).youtubeChannel
     const handle = channel.snippet.customUrl ? normalizeYoutubeChannel(channel.snippet.customUrl) : null

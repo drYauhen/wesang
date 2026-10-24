@@ -33,13 +33,11 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  const [channel, setChannel] = useState('')
   const [template, setTemplate] = useState('')
   const [linkLine, setLinkLine] = useState('')
 
   function show(loaded: SiteSettings) {
     setSettings(loaded)
-    setChannel(loaded.youtubeChannel ?? '')
     setTemplate(loaded.descriptionTemplate)
     setLinkLine(loaded.descriptionLinkLine)
   }
@@ -89,7 +87,13 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
         !error && <p>Loading…</p>
       )}
 
-      <PlatformsBlock platforms={platforms} onPlatformsChange={onPlatformsChange} connectResult={connectResult} />
+      <PlatformsBlock
+        platforms={platforms}
+        onPlatformsChange={onPlatformsChange}
+        connectResult={connectResult}
+        settings={settings}
+        onSettingsChange={show}
+      />
 
       <h2 className="settings-heading">Description template</h2>
       <p className="editor-hint">
@@ -146,33 +150,6 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
         </Form>
       )}
 
-      <h2 className="settings-heading">YouTube import</h2>
-      {settings && (
-        <Form
-          className="settings-field"
-          validationBehavior="aria"
-          validationErrors={fieldErrors.youtubeChannel ? { youtubeChannel: fieldErrors.youtubeChannel } : {}}
-          onSubmit={(event) => {
-            event.preventDefault()
-            void save({ ...settings, youtubeChannel: channel.trim() || null })
-          }}
-        >
-          <TextField
-            name="youtubeChannel"
-            label="Channel for the import"
-            description="Handle (@wesang), channel link or channel id (UC…)."
-            placeholder="@wesang"
-            value={channel}
-            onChange={(value) => {
-              setChannel(value)
-              clearError('youtubeChannel')
-            }}
-          />
-          <Button type="submit" variant="secondary">
-            Save channel
-          </Button>
-        </Form>
-      )}
       {status && (
         <p className="editor-hint" role="status">
           {status}

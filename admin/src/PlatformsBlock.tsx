@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import { BrandIcon, Button, LinkButton, SortableList } from '@wesang/ui'
-import { distributionPlatform, type Connection } from '@wesang/shared'
+import { BrandIcon, Button, DialogTrigger, LinkButton, Modal, SortableList } from '@wesang/ui'
+import { distributionPlatform, type Connection, type SiteSettings } from '@wesang/shared'
 import { api, type Platform } from './api'
+import { PlatformSettingsDialog } from './PlatformSettingsDialog'
+import { PLATFORMS_WITH_SETTINGS } from './platformSettings'
 
 const RESULT_TEXT: Record<string, string> = {
   youtube: 'YouTube connected.',
@@ -27,7 +29,7 @@ const RESULT_TEXT: Record<string, string> = {
 function resultText(result: string): string {
   // error:wrong-channel:<the channel that signed in>
   if (result.startsWith('error:wrong-channel:')) {
-    return `That sign-in is the YouTube channel “${result.slice('error:wrong-channel:'.length)}”, not the project's channel (Settings → YouTube import). Nothing was changed. Connect again and choose the We Sang channel in Google's chooser.`
+    return `That sign-in is the YouTube channel “${result.slice('error:wrong-channel:'.length)}”, not the project's channel (Settings → Platforms → YouTube ⚙). Nothing was changed. Connect again and choose the We Sang channel in Google's chooser.`
   }
   return RESULT_TEXT[result] ?? `Could not connect (${result}).`
 }
@@ -37,6 +39,9 @@ interface PlatformsBlockProps {
   onPlatformsChange: (platforms: Platform[]) => void
   /** OAuth callback result from /settings?connect=… */
   connectResult: string | null
+  /** For the platforms' own settings (⚙). */
+  settings: SiteSettings | null
+  onSettingsChange: (settings: SiteSettings) => void
 }
 
 /**
@@ -44,7 +49,7 @@ interface PlatformsBlockProps {
  * (the first platform a song links to is its default button on the site); the
  * platforms the admin publishes to carry their connection here as well.
  */
-export function PlatformsBlock({ platforms, onPlatformsChange, connectResult }: PlatformsBlockProps) {
+export function PlatformsBlock({ platforms, onPlatformsChange, connectResult, settings, onSettingsChange }: PlatformsBlockProps) {
   const [connections, setConnections] = useState<Connection[] | null>(null)
   const [message, setMessage] = useState<string | null>(connectResult ? resultText(connectResult) : null)
 
@@ -93,7 +98,7 @@ export function PlatformsBlock({ platforms, onPlatformsChange, connectResult }: 
         aria-label="Platforms"
         items={platforms}
         // The rows show the connections, which arrive after the list.
-        dependencies={[connections]}
+        dependencies={[connections, settings]}
         getTextValue={(platform) => platform.label}
         onReorder={reorder}
       >
@@ -128,6 +133,24 @@ export function PlatformsBlock({ platforms, onPlatformsChange, connectResult }: 
                       </LinkButton>
                     ))}
                 </span>
+              )}
+              {PLATFORMS_WITH_SETTINGS.has(platform.id) && settings && (
+                <DialogTrigger>
+                  <Button variant="secondary" aria-label={`${platform.label} settings`} className={spec ? undefined : 'platform-settings-alone'}>
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                      <path
+                        d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.3 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.3 2.5h4l.3-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6Z"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </Button>
+                  <Modal title={`${platform.label} settings`}>
+                    {({ close }) => <PlatformSettingsDialog platform={platform.id} settings={settings} onSaved={onSettingsChange} close={close} />}
+                  </Modal>
+                </DialogTrigger>
               )}
             </>
           )
