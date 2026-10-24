@@ -198,7 +198,7 @@ Not urgent; technical reminders.
   - **TikTok link**: a draft has no URL, so the song gets no TikTok link; add it by hand after posting. Automatic only via the Display API (`video.list` scope) — match by time.
   - **Update on YouTube** is built (Edit on a published YouTube tab); every published tab checks itself against the platform.
   - **Audit of all songs at once**: a Settings button running the post check over every published post and listing the problems.
-  - **Instagram safety**: it publishes at once. Maybe a confirmation step when Instagram is checked, and show the token expiry (60 days unused) in Connected accounts.
+  - **Instagram safety**: it publishes at once. Maybe a confirmation step when Instagram is checked, and show the token expiry (60 days unused) in Settings → Platforms.
   - **Scheduling for TikTok / Instagram**: their APIs have none. Would need our own scheduler (Cron Trigger + the file kept in R2 until then; storage cost).
   - **TikTok without the relay**: check whether TikTok's upload URL allows CORS; if yes, the browser could PUT chunks directly (like YouTube) and skip the Worker.
   - **Next platforms**: Facebook Page (unpublished / scheduled uploads possible), Vimeo (browser-direct). X is paid — postponed.
