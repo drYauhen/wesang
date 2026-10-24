@@ -20,6 +20,8 @@ export interface SortableListProps<T extends { id: string }> {
   /** Called with the items in their new order. */
   onReorder: (items: T[]) => void
   renderEmptyState?: () => ReactNode
+  /** Values the rows depend on besides `items` (rows are cached until one of these or `items` changes). */
+  dependencies?: ReadonlyArray<unknown>
   className?: string
 }
 
@@ -43,6 +45,7 @@ export function SortableList<T extends { id: string }>({
   children,
   onReorder,
   renderEmptyState,
+  dependencies,
   className,
   ...props
 }: SortableListProps<T>) {
@@ -60,6 +63,7 @@ export function SortableList<T extends { id: string }>({
     <GridList
       {...props}
       items={items}
+      dependencies={dependencies}
       dragAndDropHooks={dragAndDropHooks}
       renderEmptyState={renderEmptyState}
       className={cx('ws-sortable', className)}
