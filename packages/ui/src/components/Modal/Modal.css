@@ -1,0 +1,68 @@
+.ws-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: var(--ws-space-4);
+  background: color-mix(in srgb, var(--ws-bg-canvas) 70%, transparent);
+
+  &[data-entering] {
+    animation: ws-modal-fade var(--ws-duration-base) ease-out;
+  }
+
+  &[data-exiting] {
+    animation: ws-modal-fade var(--ws-duration-fast) ease-in reverse;
+  }
+}
+
+.ws-modal {
+  box-sizing: border-box;
+  width: min(480px, 100%);
+  max-height: calc(100dvh - 2 * var(--ws-space-4));
+  overflow: auto;
+  padding: var(--ws-space-6);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-bg-raised);
+  box-shadow: var(--ws-shadow-overlay);
+  color: var(--ws-text-primary);
+  font-family: var(--ws-font-family-sans);
+  font-size: var(--ws-font-size-md);
+
+  &[data-entering] {
+    animation: ws-modal-in var(--ws-duration-base) ease-out;
+  }
+}
+
+.ws-modal-dialog {
+  display: grid;
+  gap: var(--ws-space-4);
+  outline: none;
+}
+
+.ws-modal-title {
+  margin: 0;
+  font-size: var(--ws-font-size-lg);
+}
+
+@keyframes ws-modal-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ws-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-modal-overlay[data-entering],
+  .ws-modal-overlay[data-exiting],
+  .ws-modal[data-entering] {
+    animation: none;
+  }
+}
