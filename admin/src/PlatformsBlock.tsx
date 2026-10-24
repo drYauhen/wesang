@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BrandIcon, Button, DialogTrigger, LinkButton, Modal, SortableList } from '@wesang/ui'
+import { BrandIcon, Button, DialogTrigger, IconButton, LinkButton, Modal, SortableList } from '@wesang/ui'
 import { distributionPlatform, type Connection, type SiteSettings } from '@wesang/shared'
 import { api, type Platform } from './api'
 import { PlatformSettingsDialog } from './PlatformSettingsDialog'
@@ -31,6 +31,10 @@ function resultText(result: string): string {
   if (result.startsWith('error:wrong-channel:')) {
     return `That sign-in is the YouTube channel “${result.slice('error:wrong-channel:'.length)}”, not the project's channel (Settings → Platforms → YouTube ⚙). Nothing was changed. Connect again and choose the We Sang channel in Google's chooser.`
   }
+  // error:wrong-account:<the account that signed in> (Instagram, TikTok)
+  if (result.startsWith('error:wrong-account:')) {
+    return `That sign-in is the account “${result.slice('error:wrong-account:'.length)}”, not the project's account (⚙ of the platform below). Nothing was changed. Connect again with the We Sang account.`
+  }
   return RESULT_TEXT[result] ?? `Could not connect (${result}).`
 }
 
@@ -59,6 +63,8 @@ export function PlatformsBlock({ platforms, onPlatformsChange, connectResult, se
       .then(setConnections)
       .catch((error: Error) => setMessage(error.message))
   }, [])
+
+  const labels = Object.fromEntries(platforms.map((platform) => [platform.id, platform.label]))
 
   async function reorder(next: Platform[]) {
     const previous = platforms
@@ -136,8 +142,8 @@ export function PlatformsBlock({ platforms, onPlatformsChange, connectResult, se
               )}
               {PLATFORMS_WITH_SETTINGS.has(platform.id) && settings && (
                 <DialogTrigger>
-                  <Button variant="secondary" aria-label={`${platform.label} settings`} className={spec ? undefined : 'platform-settings-alone'}>
-                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                  <IconButton aria-label={`${platform.label} settings`}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path
                         d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.3 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.3 2.5h4l.3-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6Z"
                         fill="none"
@@ -146,9 +152,11 @@ export function PlatformsBlock({ platforms, onPlatformsChange, connectResult, se
                         strokeLinejoin="round"
                       />
                     </svg>
-                  </Button>
+                  </IconButton>
                   <Modal title={`${platform.label} settings`}>
-                    {({ close }) => <PlatformSettingsDialog platform={platform.id} settings={settings} onSaved={onSettingsChange} close={close} />}
+                    {({ close }) => (
+                      <PlatformSettingsDialog platform={platform.id} settings={settings} labels={labels} onSaved={onSettingsChange} close={close} />
+                    )}
                   </Modal>
                 </DialogTrigger>
               )}

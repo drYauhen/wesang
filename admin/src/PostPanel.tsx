@@ -135,8 +135,8 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
     setBeforeCompose(description)
     setDescription(
       renderDescription({
-        template: settings.descriptionTemplate,
-        linkLine: settings.descriptionLinkLine,
+        template: settings.templates[post.platform]?.template ?? '{body}',
+        linkLine: settings.templates[post.platform]?.linkLine ?? '{label}: {url}',
         title: title || song.title,
         body: song.description ?? '',
         links: song.links,
@@ -145,7 +145,7 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
         target: post.platform,
       }),
     )
-    setMessage('Composed from the template (Settings) with the song’s text, links and tags. Edit it freely: it goes out as it is.')
+    setMessage(`Composed from the ${spec.label} template (Settings → Platforms → ⚙) with the song’s text, links and tags. Edit it freely: it goes out as it is.`)
   }
 
   function copyFrom(source: TextSource) {

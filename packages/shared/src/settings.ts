@@ -2,6 +2,7 @@
 
 import type { Validation } from './admin.ts'
 import { DESCRIPTION_LINK_LINE_DEFAULT, DESCRIPTION_TEMPLATE_DEFAULT } from './description.ts'
+import { DISTRIBUTION_PLATFORMS, distributionPlatform } from './distribute.ts'
 
 /** Wall hover preview speed: how long each frame stays and how long the cross-fade takes. */
 export const FRAME_SPEEDS = [
@@ -19,22 +20,42 @@ export function frameSpeed(id: string): FrameSpeed {
   return FRAME_SPEEDS.find((speed) => speed.id === id) ?? FRAME_SPEEDS[2]
 }
 
+/** A platform's description template (a writing aid: "Compose from template"). */
+export interface DescriptionTemplate {
+  /** {title}, {body}, {links}, {hashtags}. */
+  template: string
+  /** One line of {links}: {label}, {url}. */
+  linkLine: string
+}
+
 export interface SiteSettings {
   wallFrameSpeed: FrameSpeedId
-  /** Channel for the admin's YouTube import: a handle like '@wesang' or a channel id 'UC…'. */
+  /** The project's YouTube channel: a handle like '@we_sang' or a channel id 'UC…'. Only this one can be connected. */
   youtubeChannel: string | null
-  /** Distribute description template: {title}, {body}, {links}. */
-  descriptionTemplate: string
-  /** One line of {links}: {label}, {url}. */
-  descriptionLinkLine: string
+  /** The project's Instagram account, '@name'. Only this one can be connected. */
+  instagramAccount: string | null
+  /** The project's TikTok account by display name (our scopes do not give the @username). Only this one can be connected. */
+  tiktokAccount: string | null
+  /** Description template per platform we publish to. */
+  templates: Record<string, DescriptionTemplate>
 }
+
+/** Where tags are part of the text (TikTok, Instagram) the default template ends with them. */
+export const defaultTemplate = (platform: string): DescriptionTemplate => ({
+  template: distributionPlatform(platform)?.text.tags === 'hashtags' ? DESCRIPTION_TEMPLATE_DEFAULT : '{body}\n\n{links}',
+  linkLine: DESCRIPTION_LINK_LINE_DEFAULT,
+})
+
+/** Platforms with a template: the ones we publish to. */
+export const TEMPLATE_PLATFORMS = DISTRIBUTION_PLATFORMS.filter((spec) => spec.status === 'available').map((spec) => spec.id)
 
 /** Used for keys not stored yet, so an empty settings table means "all defaults". */
 export const DEFAULT_SETTINGS: SiteSettings = {
   wallFrameSpeed: 'normal',
   youtubeChannel: null,
-  descriptionTemplate: DESCRIPTION_TEMPLATE_DEFAULT,
-  descriptionLinkLine: DESCRIPTION_LINK_LINE_DEFAULT,
+  instagramAccount: null,
+  tiktokAccount: null,
+  templates: Object.fromEntries(TEMPLATE_PLATFORMS.map((platform) => [platform, defaultTemplate(platform)])),
 }
 
 export const DESCRIPTION_TEMPLATE_MAX = 2000
@@ -55,21 +76,39 @@ export interface SettingsResponse {
   settings: SiteSettings
 }
 
+/** '@Name', 'name', an instagram.com link → '@name'; null if not recognisable. */
+export function normalizeInstagramAccount(value: string): string | null {
+  let text = value.trim()
+  const fromUrl = text.match(/instagram\.com\/([\w.]+)/)
+  if (fromUrl) text = fromUrl[1]
+  text = text.replace(/^@/, '')
+  return /^[\w.]{1,30}$/.test(text) ? `@${text.toLowerCase()}` : null
+}
+
+const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
+
 /** Stored rows (key → JSON value) merged onto the defaults; unknown or invalid values are ignored. */
 export function settingsFromRows(rows: Array<{ key: string; value: string }>): SiteSettings {
-  const settings: SiteSettings = { ...DEFAULT_SETTINGS }
-  for (const { key, value } of rows) {
-    if (key === 'wallFrameSpeed') {
-      const id = JSON.parse(value) as unknown
-      if (typeof id === 'string' && FRAME_SPEEDS.some((speed) => speed.id === id)) settings.wallFrameSpeed = id as FrameSpeedId
-    }
-    if (key === 'youtubeChannel') {
-      const channel = JSON.parse(value) as unknown
-      settings.youtubeChannel = typeof channel === 'string' ? normalizeYoutubeChannel(channel) : null
-    }
-    if (key === 'descriptionTemplate' || key === 'descriptionLinkLine') {
-      const text = JSON.parse(value) as unknown
-      if (typeof text === 'string' && text.trim()) settings[key] = text
+  const settings: SiteSettings = { ...DEFAULT_SETTINGS, templates: { ...DEFAULT_SETTINGS.templates } }
+  const parsed = Object.fromEntries(rows.map(({ key, value }) => [key, JSON.parse(value) as unknown]))
+  if (typeof parsed.wallFrameSpeed === 'string' && FRAME_SPEEDS.some((speed) => speed.id === parsed.wallFrameSpeed)) {
+    settings.wallFrameSpeed = parsed.wallFrameSpeed as FrameSpeedId
+  }
+  if (typeof parsed.youtubeChannel === 'string') settings.youtubeChannel = normalizeYoutubeChannel(parsed.youtubeChannel)
+  if (typeof parsed.instagramAccount === 'string') settings.instagramAccount = normalizeInstagramAccount(parsed.instagramAccount)
+  if (isText(parsed.tiktokAccount)) settings.tiktokAccount = parsed.tiktokAccount.trim()
+  // Before templates per platform there was one for all (descriptionTemplate / descriptionLinkLine). Every settings save
+  // wrote it, so only a template that differs from the old defaults was really chosen: then it is the starting point.
+  const OLD_DEFAULTS = ['{body}\n\n{links}', '{body}\n\n{links}\n\n{hashtags}', DESCRIPTION_LINK_LINE_DEFAULT]
+  const chosen = (value: unknown) => (isText(value) && !OLD_DEFAULTS.includes(value) ? value : null)
+  const legacy = chosen(parsed.descriptionTemplate)
+  const legacyLine = chosen(parsed.descriptionLinkLine)
+  const stored = (typeof parsed.templates === 'object' && parsed.templates !== null ? parsed.templates : {}) as Record<string, Partial<DescriptionTemplate>>
+  for (const platform of TEMPLATE_PLATFORMS) {
+    const own = stored[platform]
+    settings.templates[platform] = {
+      template: isText(own?.template) ? own.template : (legacy ?? settings.templates[platform].template),
+      linkLine: isText(own?.linkLine) ? own.linkLine : (legacyLine ?? settings.templates[platform].linkLine),
     }
   }
   return settings
@@ -84,13 +123,25 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
   }
   const rawChannel = typeof data.youtubeChannel === 'string' ? data.youtubeChannel.trim() : ''
   const youtubeChannel = rawChannel ? normalizeYoutubeChannel(rawChannel) : null
-  if (rawChannel && !youtubeChannel) errors.youtubeChannel = 'Use a handle like @wesang or a channel link.'
-  const descriptionTemplate = typeof data.descriptionTemplate === 'string' ? data.descriptionTemplate.trim() : ''
-  if (!descriptionTemplate.includes('{body}')) errors.descriptionTemplate = 'The template needs {body}: the text written for each video.'
-  else if (descriptionTemplate.length > DESCRIPTION_TEMPLATE_MAX) errors.descriptionTemplate = `At most ${DESCRIPTION_TEMPLATE_MAX} characters.`
-  const descriptionLinkLine = typeof data.descriptionLinkLine === 'string' ? data.descriptionLinkLine.trim() : ''
-  if (!descriptionLinkLine.includes('{url}')) errors.descriptionLinkLine = 'A link line needs {url}.'
-  else if (descriptionLinkLine.length > DESCRIPTION_LINK_LINE_MAX) errors.descriptionLinkLine = `At most ${DESCRIPTION_LINK_LINE_MAX} characters.`
+  if (rawChannel && !youtubeChannel) errors.youtubeChannel = 'Use a handle like @we_sang or a channel link.'
+  const rawInstagram = typeof data.instagramAccount === 'string' ? data.instagramAccount.trim() : ''
+  const instagramAccount = rawInstagram ? normalizeInstagramAccount(rawInstagram) : null
+  if (rawInstagram && !instagramAccount) errors.instagramAccount = 'Use the account name, like @hi_we_sang.'
+  const tiktokAccount = typeof data.tiktokAccount === 'string' && data.tiktokAccount.trim() ? data.tiktokAccount.trim().slice(0, 60) : null
+
+  const rawTemplates = (typeof data.templates === 'object' && data.templates !== null ? data.templates : {}) as Record<string, Partial<DescriptionTemplate>>
+  const templates: Record<string, DescriptionTemplate> = {}
+  for (const platform of TEMPLATE_PLATFORMS) {
+    const given = rawTemplates[platform] ?? defaultTemplate(platform)
+    const template = typeof given.template === 'string' ? given.template.trim() : ''
+    const linkLine = typeof given.linkLine === 'string' ? given.linkLine.trim() : ''
+    const key = `templates.${platform}`
+    if (!template.includes('{body}')) errors[`${key}.template`] = 'The template needs {body}: the song’s text.'
+    else if (template.length > DESCRIPTION_TEMPLATE_MAX) errors[`${key}.template`] = `At most ${DESCRIPTION_TEMPLATE_MAX} characters.`
+    if (!linkLine.includes('{url}')) errors[`${key}.linkLine`] = 'A link line needs {url}.'
+    else if (linkLine.length > DESCRIPTION_LINK_LINE_MAX) errors[`${key}.linkLine`] = `At most ${DESCRIPTION_LINK_LINE_MAX} characters.`
+    templates[platform] = { template, linkLine }
+  }
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, descriptionTemplate, descriptionLinkLine } }
+  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, templates } }
 }

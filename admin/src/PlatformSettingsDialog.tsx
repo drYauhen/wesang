@@ -1,20 +1,61 @@
 import { useState } from 'react'
 import { Button, Form, TextField } from '@wesang/ui'
-import type { SiteSettings } from '@wesang/shared'
+import { distributionPlatform, renderDescription, type SiteSettings } from '@wesang/shared'
 import { api } from './api'
 
-// Settings → Platforms → ⚙: what one platform needs to know. A new platform
-// setting = a branch here, its id in platformSettings.ts, the field in SiteSettings.
+// Settings → Platforms → ⚙: what one platform needs to know — the project's
+// account there (only that one can be connected) and its description template.
+// A new platform setting = a branch here, the field in SiteSettings.
+
+/** The template example: a song with these links and tags. */
+const EXAMPLE = {
+  title: 'Neon Rain',
+  body: 'A song about a city that never sleeps.',
+  tags: ['synthwave', 'neon rain'],
+  links: [
+    { platform: 'youtube', url: 'https://www.youtube.com/watch?v=…' },
+    { platform: 'suno', url: 'https://suno.com/song/…' },
+    { platform: 'instagram', url: 'https://www.instagram.com/reel/…' },
+    { platform: 'tiktok', url: 'https://www.tiktok.com/@…/video/…' },
+  ],
+}
+
+/** The account field of each platform: which SiteSettings key, how it is written. */
+const ACCOUNT_FIELDS: Record<string, { key: 'youtubeChannel' | 'instagramAccount' | 'tiktokAccount'; label: string; description: string; placeholder: string }> = {
+  youtube: {
+    key: 'youtubeChannel',
+    label: 'Project channel',
+    description: 'Handle (@we_sang), channel link or id (UC…). Only this channel can be connected; New song from YouTube lists it when YouTube is not connected.',
+    placeholder: '@we_sang',
+  },
+  instagram: {
+    key: 'instagramAccount',
+    label: 'Project account',
+    description: 'The account name (@hi_we_sang). Only this account can be connected.',
+    placeholder: '@hi_we_sang',
+  },
+  tiktok: {
+    key: 'tiktokAccount',
+    label: 'Project account (display name)',
+    description: 'The name TikTok shows (e.g. We Sang): our permissions do not include the @username. Only this account can be connected.',
+    placeholder: 'We Sang',
+  },
+}
 
 interface PlatformSettingsDialogProps {
   platform: string
   settings: SiteSettings
+  labels: Record<string, string>
   onSaved: (settings: SiteSettings) => void
   close: () => void
 }
 
-export function PlatformSettingsDialog({ platform, settings, onSaved, close }: PlatformSettingsDialogProps) {
-  const [channel, setChannel] = useState(settings.youtubeChannel ?? '')
+export function PlatformSettingsDialog({ platform, settings, labels, onSaved, close }: PlatformSettingsDialogProps) {
+  const spec = distributionPlatform(platform)
+  const account = ACCOUNT_FIELDS[platform]
+  const [accountValue, setAccountValue] = useState(account ? (settings[account.key] ?? '') : '')
+  const [template, setTemplate] = useState(settings.templates[platform]?.template ?? '')
+  const [linkLine, setLinkLine] = useState(settings.templates[platform]?.linkLine ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setSaving] = useState(false)
@@ -23,21 +64,29 @@ export function PlatformSettingsDialog({ platform, settings, onSaved, close }: P
     setSaving(true)
     setError(null)
     try {
-      onSaved(await api.updateSettings({ ...settings, youtubeChannel: channel.trim() || null }))
+      const next: SiteSettings = {
+        ...settings,
+        ...(account ? { [account.key]: accountValue.trim() || null } : {}),
+        templates: { ...settings.templates, [platform]: { template, linkLine } },
+      }
+      onSaved(await api.updateSettings(next))
       close()
     } catch (cause) {
       const fields = (cause as { fields?: Record<string, string> }).fields
-      if (fields && Object.keys(fields).length > 0) setErrors(fields)
-      else setError(cause instanceof Error ? cause.message : 'Could not save.')
+      if (fields && Object.keys(fields).length > 0) {
+        // Field names here are short (template), the server's are full (templates.youtube.template).
+        setErrors(Object.fromEntries(Object.entries(fields).map(([key, value]) => [key.replace(`templates.${platform}.`, ''), value])))
+      } else setError(cause instanceof Error ? cause.message : 'Could not save.')
     } finally {
       setSaving(false)
     }
   }
 
-  if (platform !== 'youtube') return null
+  const clear = (key: string) => setErrors((current) => Object.fromEntries(Object.entries(current).filter(([name]) => name !== key)))
+
   return (
     <Form
-      className="settings-field"
+      className="platform-settings"
       validationBehavior="aria"
       validationErrors={errors}
       onSubmit={(event) => {
@@ -45,18 +94,59 @@ export function PlatformSettingsDialog({ platform, settings, onSaved, close }: P
         void save()
       }}
     >
-      <TextField
-        name="youtubeChannel"
-        label="Project channel"
-        description="Handle (@we_sang), channel link or id (UC…). Only this channel can be connected; New song from YouTube lists it when YouTube is not connected."
-        placeholder="@we_sang"
-        value={channel}
-        onChange={(value) => {
-          setChannel(value)
-          setErrors({})
-        }}
-        autoFocus
-      />
+      {account && (
+        <>
+          <h3>Account</h3>
+          <TextField
+            name={account.key}
+            label={account.label}
+            description={account.description}
+            placeholder={account.placeholder}
+            value={accountValue}
+            onChange={(value) => {
+              setAccountValue(value)
+              clear(account.key)
+            }}
+            autoFocus
+          />
+        </>
+      )}
+
+      {settings.templates[platform] && (
+        <>
+          <h3>Description template</h3>
+          <p className="editor-hint">
+            A writing aid: “Compose from template” in a {spec?.label ?? platform} tab builds a new text from it. After that the
+            text is just text.
+          </p>
+          <TextField
+            name="template"
+            label="Template"
+            description="{body}: the song's text. {links}: one line per link of the song (never this platform's own). {hashtags}: the song's tags as #hashtags. {title}: the title."
+            multiline
+            value={template}
+            onChange={(value) => {
+              setTemplate(value)
+              clear('template')
+            }}
+          />
+          <TextField
+            name="linkLine"
+            label="Link line"
+            description="{label}: the platform name. {url}: the link."
+            value={linkLine}
+            onChange={(value) => {
+              setLinkLine(value)
+              clear('linkLine')
+            }}
+          />
+          <div>
+            <p className="editor-hint">Example (a song on YouTube, Suno, Instagram and TikTok, tags “synthwave, neon rain”):</p>
+            <pre className="description-preview">{renderDescription({ template, linkLine, ...EXAMPLE, labels, target: platform })}</pre>
+          </div>
+        </>
+      )}
+
       {error && (
         <p className="editor-error" role="alert">
           {error}

@@ -261,9 +261,19 @@ body {
   max-width: 420px;
 }
 
-.platform-order,
-.settings-template {
+.platform-order {
   max-width: 720px;
+}
+
+/* ⚙ dialog of a platform: account + description template. */
+.platform-settings {
+  display: grid;
+  gap: var(--ws-space-3);
+
+  & h3 {
+    margin: var(--ws-space-2) 0 0;
+    font-size: var(--ws-font-size-md);
+  }
 }
 
 /* Settings → Platforms: the connection at the end of a row. */

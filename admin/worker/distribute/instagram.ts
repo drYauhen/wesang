@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import type { AccessVariables } from '../access.ts'
 import { NotConnectedError } from './google.ts'
+import { settingsFromRows } from '@wesang/shared'
 import { decryptJson, encryptJson } from './tokens.ts'
 
 // Instagram: Instagram API with Instagram Login (professional account, no Facebook
@@ -210,6 +211,13 @@ instagram.get('/callback', async (c) => {
     const me = await graph<{ user_id: string; username?: string }>(
       `${GRAPH}/me?${new URLSearchParams({ fields: 'user_id,username', access_token: long.access_token })}`,
     )
+    // The project's account (Settings → Platforms → Instagram ⚙) is the only one we accept.
+    const { results } = await c.env.DB.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
+    const expected = settingsFromRows(results).instagramAccount
+    if (expected && `@${(me.username ?? '').toLowerCase()}` !== expected) {
+      console.warn(JSON.stringify({ message: 'Instagram connect refused: other account', got: me.username, expected, by: c.get('email') }))
+      return back(`error:wrong-account:${me.username ? `@${me.username}` : 'an account without a name'}`)
+    }
 
     const tokens: InstagramTokens = { accessToken: long.access_token, expiresAt: Date.now() + long.expires_in * 1000, userId: String(me.user_id) }
     await c.env.DB.prepare(

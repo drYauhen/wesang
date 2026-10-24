@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import type { AccessVariables } from '../access.ts'
 import { NotConnectedError } from './google.ts'
+import { settingsFromRows } from '@wesang/shared'
 import { decryptJson, encryptJson } from './tokens.ts'
 
 // TikTok: Login Kit (OAuth v2) + Content Posting API "Upload" (inbox drafts).
@@ -239,6 +240,14 @@ tiktok.get('/callback', async (c) => {
     )
     const me = await fetch(`${API}/user/info/?fields=open_id,display_name`, { headers: { authorization: `Bearer ${tokens.accessToken}` } })
     const name = ((await me.json().catch(() => null)) as { data?: { user?: { display_name?: string } } } | null)?.data?.user?.display_name
+    // The project's account (Settings → Platforms → TikTok ⚙, by display name) is the only one we accept.
+    const { results } = await c.env.DB.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
+    const expected = settingsFromRows(results).tiktokAccount
+    if (expected && (name ?? '').trim().toLowerCase() !== expected.toLowerCase()) {
+      await revokeTiktok(c.env, await encryptJson(c.env, tokens))
+      console.warn(JSON.stringify({ message: 'TikTok connect refused: other account', got: name, expected, by: c.get('email') }))
+      return back(`error:wrong-account:${name ?? 'an account without a name'}`)
+    }
 
     await c.env.DB.prepare(
       `INSERT INTO connections (platform, account_name, account_id, token_data) VALUES ('tiktok', ?, ?, ?)
