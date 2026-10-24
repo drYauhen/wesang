@@ -1,0 +1,42 @@
+.ws-icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ws-text-muted);
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color var(--ws-duration-fast),
+    color var(--ws-duration-fast);
+
+  & svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  &[data-hovered],
+  &[data-focus-visible] {
+    background: var(--ws-bg-surface);
+    color: var(--ws-text-primary);
+  }
+
+  &[data-pressed] {
+    background: var(--ws-border-subtle);
+  }
+
+  &[data-focus-visible] {
+    outline: 2px solid var(--ws-focus-ring);
+    outline-offset: 2px;
+  }
+
+  &[data-disabled] {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
