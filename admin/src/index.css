@@ -257,6 +257,122 @@ body {
   max-width: 720px;
 }
 
+/* Settings → a heading with its action. */
+.settings-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
+  max-width: 720px;
+}
+
+/* Settings → Platforms → Requirements: the compatibility registry. */
+.requirements {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
+.requirements-scroll {
+  overflow: auto;
+  max-height: calc(100dvh - 240px);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
+}
+
+.requirements-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ws-font-size-sm);
+}
+
+.requirements-corner,
+.requirements-platform {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--ws-space-2) var(--ws-space-3);
+  background: var(--ws-bg-raised);
+  border-bottom: 1px solid var(--ws-border-strong);
+  text-align: start;
+  vertical-align: bottom;
+}
+
+.requirements-platform {
+  min-width: 220px;
+}
+
+.requirements-platform-name {
+  display: block;
+  font-size: var(--ws-font-size-md);
+}
+
+.requirements-row[data-group-start] .requirements-label,
+.requirements-row[data-group-start] .requirements-cell {
+  border-top: 1px solid var(--ws-border-subtle);
+}
+
+.requirements-label {
+  padding: var(--ws-space-2) var(--ws-space-3);
+  color: var(--ws-text-muted);
+  font-weight: var(--ws-font-weight-medium);
+  text-align: start;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.requirements-group {
+  display: block;
+  margin-block-end: var(--ws-space-1);
+  color: var(--ws-text-primary);
+  font-size: var(--ws-font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.requirements-cell {
+  padding: var(--ws-space-2) var(--ws-space-3);
+  vertical-align: top;
+}
+
+.requirement {
+  display: grid;
+  gap: 2px;
+}
+
+.requirement-source {
+  margin-inline-start: var(--ws-space-1);
+  color: var(--ws-accent-secondary);
+  text-decoration: none;
+}
+
+.requirement-note {
+  display: block;
+  color: var(--ws-text-muted);
+  font-size: var(--ws-font-size-sm);
+  font-weight: normal;
+
+  &[data-due] {
+    color: var(--ws-accent-default);
+    font-weight: var(--ws-font-weight-medium);
+  }
+}
+
+.requirement-none {
+  color: var(--ws-text-muted);
+}
+
+.requirement-items {
+  display: grid;
+  gap: var(--ws-space-1);
+  margin: 0;
+  padding-inline-start: var(--ws-space-4);
+}
+
+.requirement-item {
+  padding: 0;
+}
+
 /* ⚙ dialog of a platform: account + description template. */
 .platform-settings {
   display: grid;

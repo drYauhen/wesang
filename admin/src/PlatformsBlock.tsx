@@ -3,6 +3,7 @@ import { BrandIcon, Button, DialogTrigger, IconButton, LinkButton, Modal, Sortab
 import { distributionPlatform, type Connection, type SiteSettings } from '@wesang/shared'
 import { api, type Platform } from './api'
 import { PlatformSettingsDialog } from './PlatformSettingsDialog'
+import { RequirementsTable } from './RequirementsTable'
 import { PLATFORMS_WITH_SETTINGS } from './platformSettings'
 
 const RESULT_TEXT: Record<string, string> = {
@@ -89,7 +90,24 @@ export function PlatformsBlock({ platforms, onPlatformsChange, connectResult, se
 
   return (
     <>
-      <h2 className="settings-heading">Platforms</h2>
+      <div className="settings-heading-row">
+        <h2 className="settings-heading">Platforms</h2>
+        <DialogTrigger>
+          <Button variant="secondary">Requirements</Button>
+          <Modal title="Platform requirements" size="lg">
+            {({ close }) => (
+              <>
+                <RequirementsTable />
+                <div className="editor-actions">
+                  <Button variant="secondary" onPress={close}>
+                    Close
+                  </Button>
+                </div>
+              </>
+            )}
+          </Modal>
+        </DialogTrigger>
+      </div>
       <p className="editor-hint">
         Drag to set the priority: the first platform a song links to is its default button on the site. The ones the admin
         publishes to are connected here.
