@@ -3,6 +3,7 @@ import { Button, Checkbox, DialogTrigger, IconButton, Modal, Tooltip, TooltipTri
 import type { DriveSongFolder, DriveVideo, SongVideosResponse } from '@wesang/shared'
 import { api, type AdminItem } from './api'
 import { compatibility, facts, fullName } from './videoFacts'
+import { PlayVideoButton } from './VideoPlayer'
 
 /** ⚠ with the reasons when a file does not fit some platforms (from the compatibility registry). */
 export function CompatibilityMark({ video }: { video: DriveVideo }) {
@@ -223,6 +224,7 @@ export function SongVideosField({ song }: { song: AdminItem }) {
                     </span>
                   </span>
                   {!video.missing && <CompatibilityMark video={video} />}
+                  {!video.missing && <PlayVideoButton songId={song.id} video={video} />}
                 </li>
               ))}
             </ul>

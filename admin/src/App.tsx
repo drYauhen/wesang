@@ -7,6 +7,16 @@ import { api, type AdminItem, type Platform } from './api'
 // Admin shell: loads the items and platforms once, renders the section switch
 // and the current route below it. Routes get the data through useAdmin() (adminData.ts).
 
+/**
+ * React Aria resolves every link's href through this hook. React Router's useHref
+ * treats everything as an app path, so an external URL (https:, mailto:…) would
+ * become /current/path/https:/… — those stay as they are.
+ */
+function useAppHref(href: string) {
+  const internal = useHref(href)
+  return /^[a-z][a-z\d+.-]*:/i.test(href) ? href : internal
+}
+
 type State =
   | { status: 'loading' }
   | { status: 'error'; message: string }
@@ -44,7 +54,7 @@ export function App() {
     // Links of the design system navigate through React Router; API paths (OAuth starts) are real page loads.
     <RouterProvider
       navigate={(to: string, options?: NavigateOptions) => (to.startsWith('/api/') ? window.location.assign(to) : navigate(to, options))}
-      useHref={useHref}
+      useHref={useAppHref}
     >
       <main className="admin">
         <header className="admin-header">

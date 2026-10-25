@@ -289,6 +289,20 @@ body {
   gap: var(--ws-space-3);
 }
 
+/* A song's video, watched in a modal. */
+.video-player {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
+.video-player-media {
+  display: block;
+  width: 100%;
+  max-height: 70dvh;
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-bg-canvas);
+}
+
 /* Settings → Google Drive: the status of the root folder. */
 .drive-status {
   display: grid;
