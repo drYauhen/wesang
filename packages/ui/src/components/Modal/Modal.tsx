@@ -7,6 +7,8 @@ export interface ModalProps extends Omit<ModalOverlayProps, 'className' | 'child
   title: string
   /** Content, or a function receiving `{ close }`. */
   children: DialogProps['children']
+  /** md: forms (480px); lg: tables and wide content (1040px). */
+  size?: 'md' | 'lg'
   className?: string
 }
 
@@ -15,10 +17,10 @@ export interface ModalProps extends Omit<ModalOverlayProps, 'className' | 'child
  * `isDismissable`, a click outside) closes it. Use inside `DialogTrigger`, or
  * standalone with `isOpen` + `onOpenChange`.
  */
-export function Modal({ title, children, className, isDismissable = true, ...props }: ModalProps) {
+export function Modal({ title, children, size = 'md', className, isDismissable = true, ...props }: ModalProps) {
   return (
     <ModalOverlay {...props} isDismissable={isDismissable} className="ws-modal-overlay">
-      <AriaModal className={cx('ws-modal', className)}>
+      <AriaModal className={cx('ws-modal', className)} data-size={size}>
         <Dialog className="ws-modal-dialog">
           {(renderProps) => (
             <>

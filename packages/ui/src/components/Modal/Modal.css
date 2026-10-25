@@ -30,6 +30,10 @@
   font-family: var(--ws-font-family-sans);
   font-size: var(--ws-font-size-md);
 
+  &[data-size='lg'] {
+    width: min(1040px, 100%);
+  }
+
   &[data-entering] {
     animation: ws-modal-in var(--ws-duration-base) ease-out;
   }

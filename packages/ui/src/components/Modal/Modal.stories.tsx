@@ -34,3 +34,5 @@ type Story = StoryObj<typeof meta>
 /** Blocks the page; Escape or a click outside closes it. */
 export const Default: Story = {}
 export const NotDismissable: Story = { args: { isDismissable: false } }
+/** For tables and other wide content. */
+export const Large: Story = { args: { size: 'lg', title: 'Platform requirements' } }
