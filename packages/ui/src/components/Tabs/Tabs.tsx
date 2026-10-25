@@ -15,7 +15,11 @@ export interface TabsProps extends Omit<AriaTabsProps, 'className'> {
   className?: string
 }
 
-/** Tabs: a `TabList` of `Tab`s and one `TabPanel` per tab (same `id`s). A `Tab` with `href` is a link (route-driven tabs). */
+/**
+ * Tabs: a `TabList` of `Tab`s and one `TabPanel` per tab (same `id`s). A `Tab`
+ * with `href` is a link (route-driven tabs). `TabPanel shouldForceMount` keeps an
+ * inactive panel mounted (hidden), so what was typed there survives a switch.
+ */
 export function Tabs({ className, ...props }: TabsProps) {
   return <AriaTabs {...props} className={cx('ws-tabs', className)} />
 }

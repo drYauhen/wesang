@@ -53,6 +53,11 @@
 .ws-tab-panel {
   outline: none;
 
+  /* shouldForceMount keeps an inactive panel (and its unsaved state) on the page: hidden and inert. */
+  &[data-inert] {
+    display: none;
+  }
+
   &[data-focus-visible] {
     outline: 2px solid var(--ws-focus-ring);
     outline-offset: 4px;
