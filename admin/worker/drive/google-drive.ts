@@ -177,3 +177,26 @@ export async function driveRange(env: Env, fileId: string, start: number, end: n
   void res.body.pipeTo(writable).catch(() => undefined)
   return readable
 }
+
+/**
+ * A Drive file as an HTTP response for a <video> element: the browser's Range
+ * header goes to Drive, the answer (206 with Content-Range, or 200) comes back
+ * as it is, streamed — seeking works and only the watched part is moved.
+ */
+export async function driveStream(env: Env, fileId: string, range: string | null, method: 'GET' | 'HEAD'): Promise<Response> {
+  const token = await accessToken(env)
+  const res = await fetch(`${API}/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, {
+    method,
+    headers: { authorization: `Bearer ${token}`, ...(range ? { range } : {}) },
+  })
+  if (!res.ok && res.status !== 206) throw new DriveError(`Google Drive refused the file (HTTP ${res.status}).`)
+  const headers = new Headers()
+  for (const name of ['content-type', 'content-length', 'content-range', 'last-modified', 'etag']) {
+    const value = res.headers.get(name)
+    if (value) headers.set(name, value)
+  }
+  headers.set('accept-ranges', 'bytes')
+  // Private: the admin only, never kept by a shared cache.
+  headers.set('cache-control', 'private, max-age=300')
+  return new Response(method === 'HEAD' ? null : res.body, { status: res.status, headers })
+}

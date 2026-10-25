@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { settingsFromRows, type DriveSongFolder, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
-import { DriveError, DriveNotConfiguredError, folderInfo, folderVideos, rootFolders } from './google-drive.ts'
+import { DriveError, DriveNotConfiguredError, driveStream, folderInfo, folderVideos, rootFolders } from './google-drive.ts'
 
 // A song's videos on Drive: the folder it is bound to and the files confirmed
 // from it. Binding is always explicit (PUT with the checked file ids).
@@ -171,6 +171,18 @@ driveSongs.put('/items/:id/videos', async (c) => {
   } catch (error) {
     if (error instanceof DriveError || error instanceof DriveNotConfiguredError) return driveFail(error)
     throw error
+  }
+})
+
+/** A bound video for the admin's player (byte ranges, so seeking works). Only files bound to this song. */
+driveSongs.on(['GET', 'HEAD'], '/items/:id/videos/:fileId/stream', async (c) => {
+  const { id, fileId } = c.req.param()
+  const bound = await c.env.DB.prepare('SELECT 1 FROM song_videos WHERE item_id = ? AND file_id = ?').bind(id, fileId).first()
+  if (!bound) return fail(404, 'Not a video of this song.')
+  try {
+    return await driveStream(c.env, fileId, c.req.header('range') ?? null, c.req.method === 'HEAD' ? 'HEAD' : 'GET')
+  } catch (error) {
+    return driveFail(error)
   }
 })
 
