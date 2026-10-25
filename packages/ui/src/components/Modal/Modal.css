@@ -45,9 +45,22 @@
   outline: none;
 }
 
+.ws-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
+}
+
 .ws-modal-title {
   margin: 0;
   font-size: var(--ws-font-size-lg);
+}
+
+/* Optical alignment: the icon's round hover background sits in the corner padding. */
+.ws-modal-close {
+  margin-block-start: calc(-1 * var(--ws-space-2));
+  margin-inline-end: calc(-1 * var(--ws-space-2));
 }
 
 @keyframes ws-modal-fade {
