@@ -116,6 +116,12 @@ export const api = {
       method: 'POST',
       body: json({ size, type }),
     }),
+  youtubeDriveChunk: (releaseId: string, body: { uploadUrl: string; fileId: string; start: number; end: number; total: number }) =>
+    request<{ next: number } | { done: true; id: string | null }>(`/releases/${releaseId}/youtube/drive-chunk`, { method: 'POST', body: json(body) }),
+  tiktokDriveChunk: (releaseId: string, body: { uploadUrl: string; fileId: string; start: number; end: number; total: number }) =>
+    request<{ status: number }>(`/releases/${releaseId}/tiktok/drive-chunk`, { method: 'POST', body: json(body) }),
+  instagramDrivePart: (releaseId: string, body: { key: string; uploadId: string; part: number; fileId: string; start: number; end: number }) =>
+    request<{ partNumber: number; etag: string }>(`/releases/${releaseId}/instagram/drive-part`, { method: 'POST', body: json(body) }),
   instagramContainer: (releaseId: string, body: { key: string; uploadId: string; parts: Array<{ partNumber: number; etag: string }> }) =>
     request<{ containerId: string }>(`/releases/${releaseId}/instagram/container`, { method: 'POST', body: json(body) }),
   instagramStatus: (releaseId: string) =>

@@ -1,51 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Button, Checkbox, DialogTrigger, IconButton, Modal, Tooltip, TooltipTrigger } from '@wesang/ui'
-import {
-  aspectLabel,
-  fileExtension,
-  formatBytes,
-  formatSeconds,
-  PLATFORM_REQUIREMENTS,
-  videoProblems,
-  type DriveSongFolder,
-  type DriveVideo,
-  type SongVideosResponse,
-} from '@wesang/shared'
+import type { DriveSongFolder, DriveVideo, SongVideosResponse } from '@wesang/shared'
 import { api, type AdminItem } from './api'
-
-/** "16:9 · 3:42 min · 1920×1080 · 410 MB" — whatever Drive knows. */
-function facts(video: DriveVideo): string {
-  return [
-    video.width && video.height ? aspectLabel(video.width, video.height) : null,
-    video.durationSeconds !== null ? formatSeconds(Math.round(video.durationSeconds)) : null,
-    video.width && video.height ? `${video.width}×${video.height}` : null,
-    video.sizeBytes !== null ? formatBytes(video.sizeBytes) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
-
-/** Per platform of the registry, what does not fit. */
-function compatibility(video: DriveVideo): Array<{ platform: string; problems: string[] }> {
-  return Object.values(PLATFORM_REQUIREMENTS)
-    .map((requirements) => ({
-      platform: requirements.label,
-      problems: videoProblems(
-        {
-          sizeBytes: video.sizeBytes ?? undefined,
-          durationSeconds: video.durationSeconds ?? undefined,
-          width: video.width ?? undefined,
-          height: video.height ?? undefined,
-          container: fileExtension(video.name) || undefined,
-        },
-        requirements,
-      ),
-    }))
-    .filter((entry) => entry.problems.length > 0)
-}
+import { compatibility, facts, fullName } from './videoFacts'
 
 /** ⚠ with the reasons when a file does not fit some platforms (from the compatibility registry). */
-function CompatibilityMark({ video }: { video: DriveVideo }) {
+export function CompatibilityMark({ video }: { video: DriveVideo }) {
   const issues = compatibility(video)
   if (issues.length === 0) return null
   return (
@@ -68,7 +28,6 @@ function CompatibilityMark({ video }: { video: DriveVideo }) {
   )
 }
 
-const fullName = (video: DriveVideo) => (video.path ? `${video.path}/${video.name}` : video.name)
 
 interface BindDialogProps {
   song: AdminItem

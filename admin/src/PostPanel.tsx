@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BrandIcon, Button, DropZone, FileTrigger, Form, MenuButton, MenuItem, ProgressBar, TextField } from '@wesang/ui'
+import { BrandIcon, Button, Form, MenuButton, MenuItem, ProgressBar, TextField } from '@wesang/ui'
 import {
   distributionPlatform,
   parseTags,
@@ -13,10 +13,11 @@ import {
   type SiteSettings,
 } from '@wesang/shared'
 import { api, ApiError, type AdminItem } from './api'
-import { deliver, type Progress } from './deliver'
+import { deliver, type Progress, type VideoSource } from './deliver'
 import { CopyButton, PlatformField } from './platformFields'
 import { optionDefaults, optionSummary } from './postOptions'
 import { ReleaseHistory } from './ReleaseHistory'
+import { VideoSourcePicker } from './VideoSourcePicker'
 
 /** Checks kept for a while: switching tabs back and forth does not ask the platform again. */
 const CHECK_TTL_MS = 10 * 60_000
@@ -26,7 +27,6 @@ const cachedCheck = (key: string) => {
   return hit && Date.now() - Date.parse(hit.checkedAt) < CHECK_TTL_MS ? hit : null
 }
 
-const size = (bytes: number) => (bytes > 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : `${(bytes / 1e6).toFixed(1)} MB`)
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : '')
 
 /** Where the text of another tab comes from, for "Copy from". */
@@ -65,7 +65,7 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
   const [options, setOptions] = useState<OptionValues>(() => ({ ...optionDefaults(spec), ...post.options }))
   const [errors, setErrors] = useState<FieldErrors>({})
   const [message, setMessage] = useState<string | null>(null)
-  const [file, setFile] = useState<File | null>(null)
+  const [source, setSource] = useState<VideoSource | null>(null)
   const [progress, setProgress] = useState<Progress | null>(null)
   const [history, setHistory] = useState<Release[]>([])
   const [historyVersion, setHistoryVersion] = useState(0)
@@ -170,8 +170,8 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
   }
 
   async function publish() {
-    if (!file) {
-      setMessage('Choose the video file for this platform.')
+    if (!source) {
+      setMessage(`Choose the video for ${spec.label}.`)
       return
     }
     const result = validateRelease({
@@ -198,7 +198,7 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
       return
     }
     setProgress({ state: 'waiting', fraction: 0 })
-    await deliver(release, file, (_platform, patch) => setProgress((current) => ({ ...(current ?? { state: 'waiting', fraction: 0 }), ...patch })))
+    await deliver(release, source, (_platform, patch) => setProgress((current) => ({ ...(current ?? { state: 'waiting', fraction: 0 }), ...patch })))
 
     // The post (status, link) and the song (its new link) changed on the server.
     const [posts, items] = await Promise.all([api.posts(song.id).catch(() => []), api.items().catch(() => [])])
@@ -450,25 +450,7 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
 
       {isDraft && (
         <>
-          <DropZone
-            className="distribute-file"
-            acceptedTypes={['video/mp4', 'video/quicktime', 'video/webm', 'video/x-matroska', 'video/x-msvideo']}
-            onDropFiles={(files) => setFile(files[0])}
-            aria-label="Drop the video file"
-          >
-            {file ? (
-              <span>
-                <strong>{file.name}</strong> · {size(file.size)}
-              </span>
-            ) : (
-              <span className="editor-hint">The video for {spec.label}: drop it here</span>
-            )}
-            <FileTrigger acceptedFileTypes={['video/*']} onSelect={(files) => files?.[0] && setFile(files[0])}>
-              <Button variant="secondary" isDisabled={isBusy}>
-                {file ? 'Choose another file' : 'Choose a file'}
-              </Button>
-            </FileTrigger>
-          </DropZone>
+          <VideoSourcePicker song={song} platform={post.platform} platformLabel={spec.label} value={source} onChange={setSource} isDisabled={isBusy} />
           {spec.note && <p className="editor-hint">{spec.note}</p>}
           {!isConnected && <p className="editor-error">Connect {spec.label} in Settings first.</p>}
         </>
