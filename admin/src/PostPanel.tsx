@@ -49,6 +49,10 @@ interface PostPanelProps {
   onPostChange: (post: Post) => void
   onSongChange: (song: AdminItem) => void
   onRemoved: () => void
+  /** The tab is the selected one. Panels stay mounted (unsaved edits survive a switch); their requests wait for the first visit. */
+  isActive: boolean
+  /** Told whether the tab holds changes not saved yet. */
+  onDirtyChange: (dirty: boolean) => void
 }
 
 /**
@@ -56,7 +60,10 @@ interface PostPanelProps {
  * the file and Publish. Sent / published: what went out, read-only where the
  * platform cannot change it any more.
  */
-export function PostPanel({ song, post, sources, labels, settings, isConnected, onPostChange, onSongChange, onRemoved }: PostPanelProps) {
+export function PostPanel({ song, post, sources, labels, settings, isConnected, onPostChange, onSongChange, onRemoved, isActive, onDirtyChange }: PostPanelProps) {
+  // Requests (history, the platform check, the song's Drive videos) start on the first visit.
+  const [visited, setVisited] = useState(isActive)
+  if (isActive && !visited) setVisited(true)
   const spec = distributionPlatform(post.platform)!
   const isDraft = post.status === 'draft'
   const [title, setTitle] = useState(post.title)
@@ -82,15 +89,16 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
 
   // This platform's uploads of the song; reloaded after a publish.
   useEffect(() => {
+    if (!visited) return
     api
       .releases(song.id)
       .then((all) => setHistory(all.filter((release) => release.targets.some((target) => target.platform === post.platform))))
       .catch(() => undefined)
-  }, [song.id, post.platform, historyVersion])
+  }, [song.id, post.platform, historyVersion, visited])
 
   // A post that left: compare it with the platform and the connected account.
   useEffect(() => {
-    if (post.status === 'draft') return
+    if (post.status === 'draft' || !visited) return
     // "Check again" (version > 0) always asks; otherwise a recent result is enough.
     if (checkVersion === 0 && cachedCheck(checkKey)) return
     let current = true
@@ -104,7 +112,7 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
     return () => {
       current = false
     }
-  }, [song.id, post.platform, post.status, checkVersion, checkKey])
+  }, [song.id, post.platform, post.status, checkVersion, checkKey, visited])
 
   async function adopt() {
     setWorking(true)
@@ -123,6 +131,17 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
       setWorking(false)
     }
   }
+
+  // Unsaved = an editable tab whose fields differ from the post as saved.
+  const isDirty =
+    isEditable &&
+    (title !== post.title ||
+      description !== post.description ||
+      tagsText !== post.tags.join(', ') ||
+      JSON.stringify(options) !== JSON.stringify({ ...optionDefaults(spec), ...post.options }))
+  useEffect(() => {
+    onDirtyChange(isDirty)
+  }, [isDirty, onDirtyChange])
 
   // Platforms with hashtags in the text keep no separate tags.
   const tags = spec.text.tags === 'field' ? parseTags(tagsText) : []
@@ -450,7 +469,7 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
 
       {isDraft && (
         <>
-          <VideoSourcePicker song={song} platform={post.platform} platformLabel={spec.label} value={source} onChange={setSource} isDisabled={isBusy} />
+          {visited && <VideoSourcePicker song={song} platform={post.platform} platformLabel={spec.label} value={source} onChange={setSource} isDisabled={isBusy} />}
           {spec.note && <p className="editor-hint">{spec.note}</p>}
           {!isConnected && <p className="editor-error">Connect {spec.label} in Settings first.</p>}
         </>

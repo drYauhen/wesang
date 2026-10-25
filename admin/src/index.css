@@ -556,6 +556,18 @@ body {
   margin: 0;
 }
 
+/* We Sang first; its margin pushes the platform tabs to the right. */
+.song-tab-site {
+  margin-inline-end: auto;
+}
+
+/* A tab with unsaved edits. */
+.tab-dirty {
+  color: var(--ws-accent-default);
+  font-size: var(--ws-font-size-sm);
+  line-height: 1;
+}
+
 .tab-status {
   padding: 0 var(--ws-space-1);
   border-radius: var(--ws-radius-sm);

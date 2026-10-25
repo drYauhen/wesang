@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { BrandIcon, Button, Form, Select, Switch, TextField } from '@wesang/ui'
 import { validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, type ItemKind, type LinkInput } from '@wesang/shared'
 import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview, type Platform } from './api'
@@ -18,6 +18,8 @@ interface ItemEditorProps {
   onCancel: () => void
   /** Off inside the song page, whose tabs already say what this is. */
   showHeading?: boolean
+  /** Told whether the form differs from the saved item (a song page marks its tab). */
+  onDirtyChange?: (dirty: boolean) => void
 }
 
 const KIND_OPTIONS = [
@@ -51,9 +53,16 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
     : { kind, isPublished: true, title: '', description: null, publishedAt: null, tags: [], links: [{ platform: '', url: '', sortOrder: null }] }
 }
 
-export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange, onCancel, showHeading = true }: ItemEditorProps) {
+export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange, onCancel, showHeading = true, onDirtyChange }: ItemEditorProps) {
   const [draft, setDraft] = useState(() => toDraft(item, defaultKind))
   const [tagsText, setTagsText] = useState(() => draft.tags.join(', '))
+
+  // Unsaved = the form fields differ from the item as saved (cover / frames save at once and do not count).
+  const saved = toDraft(item, defaultKind)
+  const isDirty = JSON.stringify({ ...draft, tags: [] }) !== JSON.stringify({ ...saved, tags: [] }) || tagsText !== saved.tags.join(', ')
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
   const [errors, setErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [isSaving, setSaving] = useState(false)
