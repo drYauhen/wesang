@@ -46,7 +46,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 const json = (body: unknown) => JSON.stringify(body)
 
+/** Per platform: posts to collect, collected, what went wrong. */
+export type StatsSummary = Record<string, { posts: number; collected: number; withoutId: number; error: string | null }>
+
+export interface StatsStatus {
+  lastRun: { startedAt: string; finishedAt: string | null; trigger: string; summary: StatsSummary } | null
+  stored: { snapshots: number; days: number; first: string | null }
+}
+
 export const api = {
+  statsStatus: () => request<StatsStatus>('/stats/status'),
+  collectStats: () => request<{ summary: StatsSummary }>('/stats/collect', { method: 'POST' }),
   me: () => request<{ email: string }>('/me'),
 
   items: async () => (await request<AdminItemListResponse>('/items')).items,

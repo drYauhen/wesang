@@ -4,6 +4,7 @@ import { FRAME_SPEEDS, type FrameSpeedId, type SiteSettings } from '@wesang/shar
 import { api, type Platform } from './api'
 import { DriveBlock } from './DriveBlock'
 import { PlatformsBlock } from './PlatformsBlock'
+import { StatsBlock } from './StatsBlock'
 
 const SPEED_OPTIONS = FRAME_SPEEDS.map((speed) => ({
   id: speed.id,
@@ -70,6 +71,8 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
       />
 
       <DriveBlock settings={settings} onSettingsChange={setSettings} />
+
+      <StatsBlock />
 
       {status && (
         <p className="editor-hint" role="status">
