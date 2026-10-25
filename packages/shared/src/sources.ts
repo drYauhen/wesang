@@ -47,3 +47,61 @@ export interface DriveStatus {
   folderCount: number | null
   error: string | null
 }
+
+/** A video file on Drive, as listed (inside a song's folder, subfolders included). */
+export interface DriveVideo {
+  fileId: string
+  name: string
+  /** Subfolders below the song's folder ('' at its top), e.g. 'shorts/final'. */
+  path: string
+  mimeType: string
+  sizeBytes: number | null
+  durationSeconds: number | null
+  width: number | null
+  height: number | null
+  /** Changes when the file's content is replaced. */
+  md5: string | null
+  modifiedTime: string | null
+}
+
+/** A video the song is bound to (confirmed), compared with Drive now. */
+export interface SongVideo extends DriveVideo {
+  confirmedAt: string
+  /** Not in the folder any more (deleted, moved out, or not readable). */
+  missing: boolean
+  /** Its content changed on Drive since it was confirmed (md5 differs); the facts shown are the current ones. */
+  changed: boolean
+}
+
+export interface SongVideosResponse {
+  folder: { id: string; name: string } | null
+  videos: SongVideo[]
+  /** Drive could not be read right now: the videos are as stored. */
+  driveError: string | null
+}
+
+/** A folder of the root, and the song bound to it if any. */
+export interface DriveSongFolder {
+  id: string
+  name: string
+  modifiedTime: string
+  itemId: string | null
+  itemTitle: string | null
+}
+
+/** "16:9", "9:16", "1:1", "4:5"… — or the ratio with two decimals. */
+export function aspectLabel(width: number, height: number): string {
+  const known: Array<[string, number]> = [
+    ['16:9', 16 / 9],
+    ['9:16', 9 / 16],
+    ['1:1', 1],
+    ['4:5', 4 / 5],
+    ['4:3', 4 / 3],
+    ['21:9', 21 / 9],
+  ]
+  const ratio = width / height
+  return known.find(([, value]) => Math.abs(value - ratio) < 0.02)?.[0] ?? `${ratio.toFixed(2)}:1`
+}
+
+/** The extension of a file name, lower case ('mp4'); '' without one. */
+export const fileExtension = (name: string) => (/\.([a-z0-9]+)$/i.exec(name)?.[1] ?? '').toLowerCase()

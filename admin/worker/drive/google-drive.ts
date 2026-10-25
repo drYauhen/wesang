@@ -1,3 +1,5 @@
+import type { DriveVideo } from '@wesang/shared'
+
 // Google Drive as the songs' video source, read through a service account that
 // Eugene shares only the root folder with (Viewer): the admin sees that folder
 // and nothing else of the Drive. Key: the GOOGLE_DRIVE_SERVICE_ACCOUNT secret
@@ -93,4 +95,71 @@ export async function rootFolders(env: Env, rootId: string): Promise<{ root: { i
     pageToken = page.nextPageToken
   } while (pageToken)
   return { root, folders }
+}
+
+interface DriveFileRow {
+  id: string
+  name: string
+  mimeType: string
+  size?: string
+  md5Checksum?: string
+  modifiedTime?: string
+  videoMediaMetadata?: { width?: number; height?: number; durationMillis?: string }
+}
+
+/** A folder's name and parents (to check it belongs to the root). */
+export async function folderInfo(env: Env, folderId: string): Promise<{ id: string; name: string; parents: string[] }> {
+  const token = await accessToken(env)
+  const folder = await driveGet<{ id: string; name: string; mimeType: string; parents?: string[] }>(token, `files/${encodeURIComponent(folderId)}`, {
+    fields: 'id,name,mimeType,parents',
+  })
+  if (folder.mimeType !== FOLDER) throw new DriveError(`“${folder.name}” is not a folder.`)
+  return { id: folder.id, name: folder.name, parents: folder.parents ?? [] }
+}
+
+/**
+ * The video files of a folder and its subfolders (breadth first). Bounded so a
+ * deep tree stays within the Workers subrequest limit (50 per request).
+ */
+export async function folderVideos(env: Env, folderId: string, limits = { depth: 4, listings: 40 }): Promise<DriveVideo[]> {
+  const token = await accessToken(env)
+  const videos: DriveVideo[] = []
+  const queue: Array<{ id: string; path: string; depth: number }> = [{ id: folderId, path: '', depth: 0 }]
+  let listings = 0
+  while (queue.length > 0 && listings < limits.listings) {
+    const { id, path, depth } = queue.shift()!
+    let pageToken: string | undefined
+    do {
+      listings++
+      const page = await driveGet<{ files?: DriveFileRow[]; nextPageToken?: string }>(token, 'files', {
+        q: `'${id}' in parents and trashed = false and (mimeType = '${FOLDER}' or mimeType contains 'video/')`,
+        fields: 'nextPageToken,files(id,name,mimeType,size,md5Checksum,modifiedTime,videoMediaMetadata(width,height,durationMillis))',
+        orderBy: 'name',
+        pageSize: '1000',
+        includeItemsFromAllDrives: 'true',
+        ...(pageToken ? { pageToken } : {}),
+      })
+      for (const file of page.files ?? []) {
+        if (file.mimeType === FOLDER) {
+          if (depth < limits.depth) queue.push({ id: file.id, path: path ? `${path}/${file.name}` : file.name, depth: depth + 1 })
+          continue
+        }
+        const meta = file.videoMediaMetadata
+        videos.push({
+          fileId: file.id,
+          name: file.name,
+          path,
+          mimeType: file.mimeType,
+          sizeBytes: file.size ? Number(file.size) : null,
+          durationSeconds: meta?.durationMillis ? Math.round(Number(meta.durationMillis) / 100) / 10 : null,
+          width: meta?.width ?? null,
+          height: meta?.height ?? null,
+          md5: file.md5Checksum ?? null,
+          modifiedTime: file.modifiedTime ?? null,
+        })
+      }
+      pageToken = page.nextPageToken
+    } while (pageToken && listings < limits.listings)
+  }
+  return videos
 }

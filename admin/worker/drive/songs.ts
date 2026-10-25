@@ -1,0 +1,186 @@
+import { Hono } from 'hono'
+import { settingsFromRows, type DriveSongFolder, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
+import type { AccessVariables } from '../access.ts'
+import { DriveError, DriveNotConfiguredError, folderInfo, folderVideos, rootFolders } from './google-drive.ts'
+
+// A song's videos on Drive: the folder it is bound to and the files confirmed
+// from it. Binding is always explicit (PUT with the checked file ids).
+
+type AdminEnv = { Bindings: Env; Variables: AccessVariables }
+
+const NOW = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
+
+interface VideoRow {
+  file_id: string
+  name: string
+  path: string
+  mime_type: string
+  size_bytes: number | null
+  duration_ms: number | null
+  width: number | null
+  height: number | null
+  md5: string | null
+  modified_time: string | null
+  confirmed_at: string
+}
+
+const fail = (status: 404 | 409 | 412 | 422 | 502, error: string) => Response.json({ error } satisfies ErrorResponse, { status })
+
+const driveFail = (error: unknown) =>
+  fail(error instanceof DriveNotConfiguredError ? 412 : 502, error instanceof Error ? error.message : String(error))
+
+async function rootId(db: D1Database) {
+  const { results } = await db.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
+  return settingsFromRows(results).driveRootFolder
+}
+
+const stored = (row: VideoRow): DriveVideo & { confirmedAt: string } => ({
+  fileId: row.file_id,
+  name: row.name,
+  path: row.path,
+  mimeType: row.mime_type,
+  sizeBytes: row.size_bytes,
+  durationSeconds: row.duration_ms === null ? null : row.duration_ms / 1000,
+  width: row.width,
+  height: row.height,
+  md5: row.md5,
+  modifiedTime: row.modified_time,
+  confirmedAt: row.confirmed_at,
+})
+
+export const driveSongs = new Hono<AdminEnv>()
+
+/** The root's folders, each with the song bound to it (one folder per song). */
+driveSongs.get('/drive/song-folders', async (c) => {
+  const root = await rootId(c.env.DB)
+  if (!root) return fail(412, 'Set the Google Drive root folder in Settings first.')
+  try {
+    const { folders } = await rootFolders(c.env, root)
+    const { results } = await c.env.DB.prepare('SELECT id, title, drive_folder_id FROM items WHERE drive_folder_id IS NOT NULL').all<{
+      id: string
+      title: string
+      drive_folder_id: string
+    }>()
+    const bound = new Map(results.map((row) => [row.drive_folder_id, row]))
+    return c.json<{ folders: DriveSongFolder[] }>({
+      folders: folders.map((folder) => ({ ...folder, itemId: bound.get(folder.id)?.id ?? null, itemTitle: bound.get(folder.id)?.title ?? null })),
+    })
+  } catch (error) {
+    return driveFail(error)
+  }
+})
+
+/** The videos of a folder of the root, live (for the binding dialog). */
+driveSongs.get('/drive/folders/:folderId/videos', async (c) => {
+  const root = await rootId(c.env.DB)
+  if (!root) return fail(412, 'Set the Google Drive root folder in Settings first.')
+  try {
+    const folder = await folderInfo(c.env, c.req.param('folderId'))
+    if (!folder.parents.includes(root)) return fail(422, 'Choose a folder directly inside the root folder.')
+    return c.json<{ videos: DriveVideo[] }>({ videos: await folderVideos(c.env, folder.id) })
+  } catch (error) {
+    return driveFail(error)
+  }
+})
+
+/** The song's folder and confirmed videos, compared with Drive now (missing, changed). */
+driveSongs.get('/items/:id/videos', async (c) => {
+  const id = c.req.param('id')
+  const db = c.env.DB
+  const item = await db.prepare(`SELECT drive_folder_id, drive_folder_name FROM items WHERE id = ? AND kind = 'song'`).bind(id).first<{
+    drive_folder_id: string | null
+    drive_folder_name: string | null
+  }>()
+  if (!item) return fail(404, 'No such song.')
+  const { results } = await db.prepare('SELECT * FROM song_videos WHERE item_id = ? ORDER BY path, name').bind(id).all<VideoRow>()
+  const folder = item.drive_folder_id ? { id: item.drive_folder_id, name: item.drive_folder_name ?? '' } : null
+  if (!folder) return c.json<SongVideosResponse>({ folder: null, videos: [], driveError: null })
+
+  let live: Map<string, DriveVideo> | null = null
+  let driveError: string | null = null
+  try {
+    live = new Map((await folderVideos(c.env, folder.id)).map((video) => [video.fileId, video]))
+  } catch (error) {
+    driveError = error instanceof Error ? error.message : String(error)
+  }
+  const videos: SongVideo[] = results.map((row) => {
+    const own = stored(row)
+    const now = live?.get(row.file_id)
+    // The current facts when Drive answered; a renamed file keeps its binding.
+    return now
+      ? { ...now, confirmedAt: own.confirmedAt, missing: false, changed: Boolean(own.md5 && now.md5 && own.md5 !== now.md5) }
+      : { ...own, missing: live !== null, changed: false }
+  })
+  return c.json<SongVideosResponse>({ folder, videos, driveError })
+})
+
+/** Body: { folderId, fileIds }. Binds the song to the folder and exactly these files (the confirm of the dialog). */
+driveSongs.put('/items/:id/videos', async (c) => {
+  const id = c.req.param('id')
+  const db = c.env.DB
+  if (!(await db.prepare(`SELECT 1 FROM items WHERE id = ? AND kind = 'song'`).bind(id).first())) return fail(404, 'No such song.')
+  const body = ((await c.req.json().catch(() => null)) ?? {}) as { folderId?: unknown; fileIds?: unknown }
+  if (typeof body.folderId !== 'string' || !Array.isArray(body.fileIds) || !body.fileIds.every((file) => typeof file === 'string')) {
+    return fail(422, 'Expected { folderId, fileIds }.')
+  }
+  const root = await rootId(db)
+  if (!root) return fail(412, 'Set the Google Drive root folder in Settings first.')
+
+  try {
+    const folder = await folderInfo(c.env, body.folderId)
+    if (!folder.parents.includes(root)) return fail(422, 'Choose a folder directly inside the root folder.')
+    const other = await db.prepare('SELECT title FROM items WHERE drive_folder_id = ? AND id != ?').bind(folder.id, id).first<{ title: string }>()
+    if (other) return fail(409, `This folder belongs to “${other.title}”.`)
+    const wanted = new Set(body.fileIds as string[])
+    const chosen = (await folderVideos(c.env, folder.id)).filter((video) => wanted.has(video.fileId))
+    if (chosen.length !== wanted.size) return fail(422, 'Some of the chosen files are not videos of this folder (any more). Reload the list.')
+
+    await db.batch([
+      db.prepare('UPDATE items SET drive_folder_id = ?, drive_folder_name = ?, updated_at = ' + NOW + ' WHERE id = ?').bind(folder.id, folder.name, id),
+      // Only the chosen files stay; the ones kept keep their confirmation date.
+      db
+        .prepare(`DELETE FROM song_videos WHERE item_id = ? AND file_id NOT IN (SELECT value FROM json_each(?))`)
+        .bind(id, JSON.stringify([...wanted])),
+      ...chosen.map((video) =>
+        db
+          .prepare(
+            `INSERT INTO song_videos (id, item_id, file_id, name, path, mime_type, size_bytes, duration_ms, width, height, md5, modified_time)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (item_id, file_id) DO UPDATE SET name = excluded.name, path = excluded.path, mime_type = excluded.mime_type,
+               size_bytes = excluded.size_bytes, duration_ms = excluded.duration_ms, width = excluded.width, height = excluded.height,
+               md5 = excluded.md5, modified_time = excluded.modified_time`,
+          )
+          .bind(
+            crypto.randomUUID(),
+            id,
+            video.fileId,
+            video.name,
+            video.path,
+            video.mimeType,
+            video.sizeBytes,
+            video.durationSeconds === null ? null : Math.round(video.durationSeconds * 1000),
+            video.width,
+            video.height,
+            video.md5,
+            video.modifiedTime,
+          ),
+      ),
+    ])
+    console.log(JSON.stringify({ message: 'Song videos bound', item: id, folder: folder.id, files: chosen.length, by: c.get('email') }))
+    return c.json({ ok: true })
+  } catch (error) {
+    if (error instanceof DriveError || error instanceof DriveNotConfiguredError) return driveFail(error)
+    throw error
+  }
+})
+
+/** Unbinds the song from its folder and all its videos. */
+driveSongs.delete('/items/:id/videos', async (c) => {
+  const id = c.req.param('id')
+  const db = c.env.DB
+  await db.batch([
+    db.prepare('DELETE FROM song_videos WHERE item_id = ?').bind(id),
+    db.prepare(`UPDATE items SET drive_folder_id = NULL, drive_folder_name = NULL, updated_at = ${NOW} WHERE id = ?`).bind(id),
+  ])
+  return c.body(null, 204)
+})
