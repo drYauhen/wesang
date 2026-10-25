@@ -24,7 +24,7 @@ export function TextField({ label, description, placeholder, multiline = false, 
     <AriaTextField {...props} className={cx('ws-field', className)}>
       <Label className="ws-field-label">{label}</Label>
       {multiline ? (
-        <TextArea className="ws-field-control" placeholder={placeholder} />
+        <TextArea className="ws-field-control ws-field-control-multiline" placeholder={placeholder} />
       ) : (
         <Input className="ws-field-control" placeholder={placeholder} />
       )}

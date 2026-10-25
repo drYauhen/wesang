@@ -3,6 +3,7 @@
   color-scheme: dark;
 }
 
+/* stylelint-disable-next-line selector-max-type -- base layer */
 body {
   background: var(--ws-bg-canvas);
   color: var(--ws-text-primary);

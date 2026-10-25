@@ -66,7 +66,7 @@
   }
 }
 
-textarea.ws-field-control {
+.ws-field-control-multiline {
   min-height: 5lh;
   resize: vertical;
 }

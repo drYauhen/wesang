@@ -8,7 +8,10 @@ export interface IconButtonProps extends Omit<AriaButtonProps, 'className' | 'ar
   className?: string
 }
 
-/** A round, borderless button around one icon; its background shows on hover, press and focus only. */
+/**
+ * A round, borderless button around one icon; its background shows on hover,
+ * press and focus only. The icon brings its own size (e.g. `<svg width="18" height="18">`).
+ */
 export function IconButton({ className, ...props }: IconButtonProps) {
   return <AriaButton {...props} className={cx('ws-icon-button', className)} />
 }
