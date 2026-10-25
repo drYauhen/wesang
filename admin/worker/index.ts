@@ -5,6 +5,7 @@ import { covers, previews } from './covers.ts'
 import { connections } from './distribute/connections.ts'
 import { google } from './distribute/google.ts'
 import { instagram } from './distribute/instagram.ts'
+import { driveRelay } from './distribute/drive-relay.ts'
 import { releases } from './distribute/releases.ts'
 import { tiktok } from './distribute/tiktok.ts'
 import { drive } from './drive/routes.ts'
@@ -40,6 +41,7 @@ app.route('/api/oauth/google', google)
 app.route('/api/oauth/tiktok', tiktok)
 app.route('/api/oauth/instagram', instagram)
 app.route('/api/releases', releases)
+app.route('/api/releases', driveRelay)
 
 app.notFound((c) => c.json<ErrorResponse>({ error: 'Not found' }, 404))
 

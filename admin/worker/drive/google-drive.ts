@@ -163,3 +163,17 @@ export async function folderVideos(env: Env, folderId: string, limits = { depth:
   }
   return videos
 }
+
+/** Bytes start…end-1 of a Drive file, as a stream of known length (for passing on to an upload). */
+export async function driveRange(env: Env, fileId: string, start: number, end: number): Promise<ReadableStream<Uint8Array>> {
+  const token = await accessToken(env)
+  const res = await fetch(`${API}/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, {
+    headers: { authorization: `Bearer ${token}`, range: `bytes=${start}-${end - 1}` },
+  })
+  if (res.status !== 206 && res.status !== 200) throw new DriveError(`Google Drive refused the download (HTTP ${res.status}).`)
+  if (!res.body) throw new DriveError('Google Drive sent no data.')
+  // A fixed length, so the next hop gets Content-Length instead of a chunked body.
+  const { readable, writable } = new FixedLengthStream(end - start)
+  void res.body.pipeTo(writable).catch(() => undefined)
+  return readable
+}
