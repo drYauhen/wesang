@@ -51,6 +51,7 @@ export function WallCard({ item, isActive, onActivate, onMeasure, frameIntervalM
       <div className="wall-card-media">
         {item.thumbnailUrl ? (
           <img
+            className="wall-card-cover"
             src={item.thumbnailUrl}
             alt=""
             loading="lazy"
@@ -84,7 +85,7 @@ export function WallCard({ item, isActive, onActivate, onMeasure, frameIntervalM
       </div>
 
       <div className="wall-card-panel">
-        {item.description && <p>{item.description}</p>}
+        {item.description && <p className="wall-card-description">{item.description}</p>}
         <ItemLinksButton item={item} compact />
       </div>
     </article>

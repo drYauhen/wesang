@@ -17,7 +17,7 @@ export function ItemDetails({ item, onLinkOpen }: ItemDetailsProps) {
       {item.thumbnailUrl && <img className="item-details-cover" src={item.thumbnailUrl} alt="" />}
       <div className="item-details-body">
         <strong className="item-details-title">{item.title}</strong>
-        {item.description && <p>{item.description}</p>}
+        {item.description && <p className="item-details-description">{item.description}</p>}
         {meta && <p className="item-details-meta">{meta}</p>}
       </div>
       <ItemLinksButton item={item} onLinkOpen={onLinkOpen} />

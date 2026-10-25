@@ -180,12 +180,12 @@ export default function DiscoView({ items }: ViewProps) {
 
       {/* The canvas is not accessible: the same links for keyboard and screen readers. */}
       <VisuallyHidden isFocusable elementType="nav" aria-label="Songs" className="disco-links">
-        <ul>
+        <ul className="disco-links-list">
           {songs.map((item) => (
             <li key={item.id}>
               {item.title}:{' '}
               {item.links.map((link) => (
-                <a key={link.platform} href={link.url} target="_blank" rel="noreferrer">
+                <a key={link.platform} className="disco-links-link" href={link.url} target="_blank" rel="noreferrer">
                   {link.label}
                 </a>
               ))}

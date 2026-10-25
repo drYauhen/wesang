@@ -8,7 +8,7 @@ export function ItemSummary({ item }: { item: Item }) {
   return (
     <div className="item-summary">
       <strong>{item.title}</strong>
-      {item.description && <span>{item.description}</span>}
+      {item.description && <span className="item-summary-description">{item.description}</span>}
       {(item.links.length > 0 || year) && (
         <span className="item-summary-meta">
           {item.links.map((link) => (

@@ -47,7 +47,7 @@ export function HoverPreview({ frames, videoUrl, intervalMs, fadeMs }: HoverPrev
   return frames.map((src, i) => (
     <img
       key={src}
-      className="wall-card-preview"
+      className="wall-card-preview wall-card-frame"
       style={{ '--wall-frame-fade': `${fadeMs}ms` } as CSSProperties}
       data-visible={i === index ? '' : undefined}
       src={src}

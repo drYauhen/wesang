@@ -22,7 +22,7 @@ function App() {
     <>
       <div className="app">
         <header className="app-header">
-          <h1>We Sang</h1>
+          <h1 className="app-title">We Sang</h1>
           <ViewSwitcher value={viewId} onChange={setViewId} />
         </header>
 
@@ -30,7 +30,7 @@ function App() {
           {itemsState.status === 'loading' && <p className="app-status">Loading…</p>}
           {itemsState.status === 'error' && (
             <div className="app-status">
-              <p>Could not load links.</p>
+              <p className="app-status-text">Could not load links.</p>
               <Button variant="secondary" onPress={itemsState.reload}>
                 Retry
               </Button>

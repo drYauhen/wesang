@@ -19,14 +19,14 @@
   overflow: hidden;
   border-radius: var(--ws-radius-md);
   background: var(--ws-bg-surface);
+}
 
-  & img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform var(--ws-duration-base) ease-out;
-  }
+.wall-card-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--ws-duration-base) ease-out;
 }
 
 /* Hover preview: video or frames over the cover (frames cross-fade). */
@@ -38,7 +38,7 @@
   object-fit: cover;
 }
 
-img.wall-card-preview {
+.wall-card-frame {
   opacity: 0;
   /* --wall-frame-fade comes from the frame speed setting. */
   transition: opacity var(--wall-frame-fade, var(--ws-duration-base)) ease-in-out;
@@ -108,16 +108,16 @@ img.wall-card-preview {
   transition:
     opacity var(--ws-duration-fast),
     transform var(--ws-duration-fast);
+}
 
-  & p {
-    margin: 0;
-    font-size: var(--ws-font-size-sm);
-    color: var(--ws-text-muted);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
+.wall-card-description {
+  margin: 0;
+  font-size: var(--ws-font-size-sm);
+  color: var(--ws-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .wall-card:is(:hover, :focus-within, [data-active]) {
@@ -126,7 +126,7 @@ img.wall-card-preview {
     border-end-end-radius: 0;
   }
 
-  & .wall-card-media img {
+  & :is(.wall-card-cover, .wall-card-frame) {
     transform: scale(1.03);
   }
 
@@ -138,12 +138,12 @@ img.wall-card-preview {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wall-card-media img,
+  .wall-card-cover,
   .wall-card-panel {
     transition: none;
   }
 
-  .wall-card:hover .wall-card-media img {
+  .wall-card:hover :is(.wall-card-cover, .wall-card-frame) {
     transform: none;
   }
 }

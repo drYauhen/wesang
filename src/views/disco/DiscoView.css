@@ -23,13 +23,11 @@
     cursor: pointer;
   }
 
-  /* Fade the edges so bloom never shows the canvas rectangle. */
-  & canvas {
-    mask-image:
-      linear-gradient(to right, transparent, #000 10%, #000 90%, transparent),
-      linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
-    mask-composite: intersect;
-  }
+  /* Fade the edges so bloom never shows the canvas rectangle (the canvas, made by R3F, takes no class: masked here). */
+  mask-image:
+    linear-gradient(to right, transparent, #000 10%, #000 90%, transparent),
+    linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
+  mask-composite: intersect;
 }
 
 .disco-anchor {
@@ -64,17 +62,17 @@
   border-radius: var(--ws-radius-md);
   background: var(--ws-bg-surface);
   box-shadow: var(--ws-shadow-overlay);
+}
 
-  & ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    display: grid;
-    gap: var(--ws-space-1);
-  }
+.disco-links-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--ws-space-1);
+}
 
-  & a {
-    margin-inline-end: var(--ws-space-2);
-    color: var(--ws-text-primary);
-  }
+.disco-links-link {
+  margin-inline-end: var(--ws-space-2);
+  color: var(--ws-text-primary);
 }

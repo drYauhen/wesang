@@ -8,7 +8,7 @@ export function BuildInfo({ isDemo = false }: { isDemo?: boolean }) {
   return (
     <footer className="build-info">
       {hasCommit ? (
-        <a href={`${REPO_URL}/commit/${sha}`} target="_blank" rel="noreferrer">
+        <a className="build-info-link" href={`${REPO_URL}/commit/${sha}`} target="_blank" rel="noreferrer">
           {shortSha}
         </a>
       ) : (
