@@ -195,6 +195,16 @@ export async function tiktokOwnVideos(env: Env, limit = 100): Promise<TiktokVide
   return videos.slice(0, limit)
 }
 
+/** Current totals of up to 20 of the account's videos (no history: TikTok gives totals only). */
+export async function tiktokVideoStats(env: Env, videoIds: string[]) {
+  const data = await call<{ videos?: Array<{ id: string; view_count?: number; like_count?: number; comment_count?: number; share_count?: number }> }>(
+    env,
+    '/video/query/?fields=id,view_count,like_count,comment_count,share_count',
+    { filters: { video_ids: videoIds.slice(0, 20) } },
+  )
+  return data.videos ?? []
+}
+
 export type TiktokPublishStatus = 'PROCESSING_UPLOAD' | 'PROCESSING_DOWNLOAD' | 'SEND_TO_USER_INBOX' | 'PUBLISH_COMPLETE' | 'FAILED'
 
 export async function tiktokPublishStatus(env: Env, publishId: string) {

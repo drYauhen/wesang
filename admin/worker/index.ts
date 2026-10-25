@@ -13,6 +13,8 @@ import { driveSongs } from './drive/songs.ts'
 import { frames, hover } from './hover.ts'
 import { items } from './items.ts'
 import { settings } from './settings.ts'
+import { collectStats } from './stats/collect.ts'
+import { stats } from './stats/routes.ts'
 import { serveMedia } from './media.ts'
 import { platforms } from './platforms.ts'
 import { posts } from './posts.ts'
@@ -35,6 +37,7 @@ app.route('/api/platforms', platforms)
 app.route('/api/settings', settings)
 app.route('/api/sources', sources)
 app.route('/api/drive', drive)
+app.route('/api/stats', stats)
 app.route('/api', driveSongs)
 app.route('/api/connections', connections)
 app.route('/api/oauth/google', google)
@@ -50,4 +53,10 @@ app.onError((error, c) => {
   return c.json<ErrorResponse>({ error: 'Internal error' }, 500)
 })
 
-export default app
+export default {
+  fetch: app.fetch,
+  /** Statistics twice a day (wrangler.jsonc triggers.crons). */
+  scheduled(_controller, env, ctx) {
+    ctx.waitUntil(collectStats(env, 'cron'))
+  },
+} satisfies ExportedHandler<Env>

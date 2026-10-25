@@ -16,6 +16,8 @@ const SCOPES = [
   'https://www.googleapis.com/auth/youtube.readonly',
   // To edit published videos (videos.update): title, description, tags, visibility.
   'https://www.googleapis.com/auth/youtube.force-ssl',
+  // Statistics per day (YouTube Analytics API).
+  'https://www.googleapis.com/auth/yt-analytics.readonly',
 ]
 
 interface GoogleTokens {

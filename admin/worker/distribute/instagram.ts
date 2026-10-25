@@ -15,7 +15,8 @@ type AdminEnv = { Bindings: Env; Variables: AccessVariables }
 
 /** Unversioned: the app's own Graph API version. */
 const GRAPH = 'https://graph.instagram.com'
-const SCOPES = ['instagram_business_basic', 'instagram_business_content_publish']
+// manage_insights: the Reels' statistics.
+const SCOPES = ['instagram_business_basic', 'instagram_business_content_publish', 'instagram_business_manage_insights']
 
 /** Long-lived tokens last 60 days; refresh once less than this is left (allowed after 24 h). */
 const REFRESH_BEFORE_MS = 30 * 86_400_000
@@ -161,6 +162,19 @@ export async function instagramOwnVideos(env: Env, limit = 200): Promise<{ usern
   }
   const me = await graph<{ username?: string }>(`${GRAPH}/me?${new URLSearchParams({ fields: 'username', access_token: accessToken })}`).catch(() => null)
   return { username: me?.username ?? null, media: media.slice(0, limit) }
+}
+
+/** A Reel's lifetime totals (insights; up to 48 h late, some metrics estimated). */
+export async function instagramMediaStats(env: Env, mediaId: string) {
+  const { accessToken } = await instagramTokens(env)
+  const data = await graph<{ data?: Array<{ name: string; values?: Array<{ value: number }>; total_value?: { value: number } }> }>(
+    `${GRAPH}/${mediaId}/insights?${new URLSearchParams({ metric: 'views,reach,likes,comments,shares,saved', access_token: accessToken })}`,
+  )
+  const value = (name: string) => {
+    const metric = data.data?.find((entry) => entry.name === name)
+    return metric?.total_value?.value ?? metric?.values?.[0]?.value ?? null
+  }
+  return { views: value('views'), reach: value('reach'), likes: value('likes'), comments: value('comments'), shares: value('shares'), saves: value('saved') }
 }
 
 export const instagram = new Hono<AdminEnv>()

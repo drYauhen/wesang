@@ -18,6 +18,10 @@
 		}
 	},
 	"upload_source_maps": true,
+	// Statistics of the published posts: a snapshot twice a day (UTC).
+	"triggers": {
+		"crons": ["10 0,12 * * *"]
+	},
 	"vars": {
 		// Cloudflare Access: https://<team>.cloudflareaccess.com and the application AUD tag.
 		// Empty = every API request is rejected (fail closed).

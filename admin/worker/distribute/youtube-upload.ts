@@ -79,7 +79,7 @@ async function youtubeError(res: Response, fallback: string): Promise<Error> {
   const body = (await res.json().catch(() => null)) as { error?: { message?: string; errors?: Array<{ reason?: string }> } } | null
   const reason = body?.error?.errors?.[0]?.reason
   if (res.status === 403 && (reason === 'insufficientPermissions' || reason === 'forbidden' || /scope/i.test(body?.error?.message ?? ''))) {
-    return new NotConnectedError('Editing needs a new YouTube permission: reconnect YouTube in Settings.')
+    return new NotConnectedError('This needs a new YouTube permission: reconnect YouTube in Settings → Platforms.')
   }
   return new Error(body?.error?.message ?? `${fallback} (HTTP ${res.status}).`)
 }
@@ -139,4 +139,38 @@ export function youtubeOptions(video: VideoResource): Record<string, string | bo
     categoryId: video.snippet.categoryId,
     publishAt,
   }
+}
+
+/** Current totals of up to 50 own videos (Data API, real time). */
+export async function youtubeVideoTotals(env: Env, videoIds: string[]) {
+  const { accessToken } = await youtubeAccessToken(env)
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${videoIds.slice(0, 50).map(encodeURIComponent).join(',')}`, {
+    headers: { authorization: `Bearer ${accessToken}` },
+  })
+  if (!res.ok) throw await youtubeError(res, 'YouTube refused the statistics')
+  const data = (await res.json()) as { items?: Array<{ id: string; statistics: { viewCount?: string; likeCount?: string; commentCount?: string } }> }
+  return (data.items ?? []).map((item) => ({
+    id: item.id,
+    views: item.statistics.viewCount === undefined ? null : Number(item.statistics.viewCount),
+    likes: item.statistics.likeCount === undefined ? null : Number(item.statistics.likeCount),
+    comments: item.statistics.commentCount === undefined ? null : Number(item.statistics.commentCount),
+  }))
+}
+
+/** Numbers per day of one own video (YouTube Analytics; days in Pacific time; the last ~3 days are not ready yet). */
+export async function youtubeDailyStats(env: Env, videoId: string, startDate: string, endDate: string) {
+  const { accessToken } = await youtubeAccessToken(env)
+  const params = new URLSearchParams({
+    ids: 'channel==MINE',
+    startDate,
+    endDate,
+    metrics: 'views,likes,comments,shares,estimatedMinutesWatched',
+    dimensions: 'day',
+    filters: `video==${videoId}`,
+    sort: 'day',
+  })
+  const res = await fetch(`https://youtubeanalytics.googleapis.com/v2/reports?${params}`, { headers: { authorization: `Bearer ${accessToken}` } })
+  if (!res.ok) throw await youtubeError(res, 'YouTube Analytics refused the report')
+  const data = (await res.json()) as { rows?: Array<[string, number, number, number, number, number]> }
+  return (data.rows ?? []).map(([day, views, likes, comments, shares, minutes]) => ({ day, views, likes, comments, shares, minutesWatched: minutes }))
 }
