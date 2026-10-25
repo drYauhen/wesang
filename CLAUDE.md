@@ -91,7 +91,7 @@ Only Eugene uses it. Must allow:
 - **Workers + Hono** — public Worker `hi`: read-only `/api/*` + `/media/*`; admin Worker `admin`: everything that writes
 - **Cloudflare Access** — protects the whole admin Worker. No custom auth code (only JWT verification).
 - **3D:** Three.js via React Three Fiber + drei (`useTexture`, `Environment` / `Lightformer`), @react-three/postprocessing for bloom; own rotation controls (free rotation, no poles), R3F raycasting for hover/click
-- **Linter:** Oxlint
+- **Linters:** Oxlint (TS / React) and Stylelint (CSS: classes only); `npm run lint` runs both
 - **Design system catalogue:** Storybook 10 (react-vite) in `packages/ui` → https://ui.wesang.workers.dev (public, static assets only, Worker `ui`). Stories live next to components (`*.stories.tsx`), `src/stories/` has Introduction and the Tokens page (generated from the DTCG JSON). Addons: docs (autodocs for every component), a11y (axe). New component = add a story
 - Deploy: Workers Builds — push to `main` builds and deploys both Workers; other branches get Preview URLs. Repo: `github.com/drYauhen/wesang`
   - `hi`: root directory `/`, build `npm run build`, deploy `npx wrangler deploy`, watch paths include `*`, exclude `admin/*`
@@ -129,7 +129,8 @@ Hard rules:
 3. Everything public is exported through `package.json` `"exports"`. Anything not exported is private.
 4. `react` and `react-dom` are `peerDependencies` of `@wesang/ui`, not dependencies.
 5. Tokens are DTCG JSON (2025.10 object values: colors `{colorSpace, components, hex}`, dimensions/durations `{value, unit}`) → built to CSS custom properties (`--ws-*`) with Style Dictionary 5. Components use only token variables, no hardcoded colors / sizes.
-6. The ui package has its own build-ready setup (TS config, entry points). For now the app may consume source directly through Vite; when extracting, add a library build (Vite library mode or tsup) and publish.
+6. **Styles hang on classes only** (design system and apps): no tag selectors (`& p`, `.list li`, `img.x`), no ids. Every styled element gets its own class; states go on attributes of that same element (`.ws-tab[data-selected]`). The base layer (`:root`, a `body` reset) is the only exception, each tag rule marked `/* stylelint-disable-next-line selector-max-type -- base layer */`. Elements we cannot give a class (the R3F `<canvas>`) are styled through their container. Enforced by Stylelint (`stylelint.config.mjs`: `selector-max-type: 0`, `selector-max-id: 0`), part of `npm run lint`.
+7. The ui package has its own build-ready setup (TS config, entry points). For now the app may consume source directly through Vite; when extracting, add a library build (Vite library mode or tsup) and publish.
 
 Where things go:
 - Generic, reusable UI (buttons, inputs, cards, layout, typography, theme) → `@wesang/ui`
