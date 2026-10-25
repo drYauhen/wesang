@@ -12,6 +12,7 @@ import type {
   SettingsResponse,
   SiteSettings,
   SourceListResponse,
+  DriveStatus,
   Connection,
   Post,
   PostCheck,
@@ -118,6 +119,7 @@ export const api = {
     request<{ status: string; url?: string | null }>(`/releases/${releaseId}/instagram/status`, { method: 'POST' }),
   releaseResult: (releaseId: string, platform: string, result: { remoteId?: string; error?: string }) =>
     request<{ release: Release }>(`/releases/${releaseId}/${platform}/result`, { method: 'POST', body: json(result) }),
+  driveStatus: async () => (await request<{ status: DriveStatus }>('/drive/status')).status,
   connections: async () => (await request<{ connections: Connection[] }>('/connections')).connections,
   disconnect: (platform: string) => request<void>(`/connections/${platform}`, { method: 'DELETE' }),
 

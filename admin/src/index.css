@@ -267,6 +267,29 @@ body {
   max-width: 720px;
 }
 
+/* Settings → Google Drive: the status of the root folder. */
+.drive-status {
+  display: grid;
+  gap: var(--ws-space-2);
+  justify-items: start;
+  max-width: 720px;
+  padding: var(--ws-space-3);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-bg-surface);
+
+  &[data-state='ok'] {
+    border-color: var(--ws-accent-secondary);
+  }
+}
+
+.drive-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2);
+}
+
 /* Settings → Platforms → Requirements: the compatibility registry. */
 .requirements {
   display: grid;

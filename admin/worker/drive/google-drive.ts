@@ -1,0 +1,96 @@
+// Google Drive as the songs' video source, read through a service account that
+// Eugene shares only the root folder with (Viewer): the admin sees that folder
+// and nothing else of the Drive. Key: the GOOGLE_DRIVE_SERVICE_ACCOUNT secret
+// (the service account's JSON key). Scope: drive.readonly.
+
+const SCOPE = 'https://www.googleapis.com/auth/drive.readonly'
+const API = 'https://www.googleapis.com/drive/v3'
+
+export class DriveNotConfiguredError extends Error {}
+export class DriveError extends Error {}
+
+interface ServiceAccount {
+  client_email: string
+  private_key: string
+}
+
+export function serviceAccount(env: Env): ServiceAccount | null {
+  const raw = (env as { GOOGLE_DRIVE_SERVICE_ACCOUNT?: string }).GOOGLE_DRIVE_SERVICE_ACCOUNT
+  if (!raw) return null
+  try {
+    const key = JSON.parse(raw) as Partial<ServiceAccount>
+    return key.client_email && key.private_key ? { client_email: key.client_email, private_key: key.private_key } : null
+  } catch {
+    return null
+  }
+}
+
+const base64url = (bytes: Uint8Array | string) =>
+  btoa(typeof bytes === 'string' ? bytes : String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '')
+
+/** "-----BEGIN PRIVATE KEY-----…" → the PKCS#8 bytes. */
+function pemToDer(pem: string): Uint8Array {
+  const body = pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')
+  return Uint8Array.from(atob(body), (char) => char.charCodeAt(0))
+}
+
+/** A short-lived access token: a JWT signed with the service account's key, exchanged at Google (OAuth 2.0 JWT bearer). */
+async function accessToken(env: Env): Promise<string> {
+  const account = serviceAccount(env)
+  if (!account) throw new DriveNotConfiguredError('Add the GOOGLE_DRIVE_SERVICE_ACCOUNT secret (the service account JSON key) to the admin Worker.')
+  const now = Math.floor(Date.now() / 1000)
+  const unsigned = `${base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64url(
+    JSON.stringify({ iss: account.client_email, scope: SCOPE, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }),
+  )}`
+  const key = await crypto.subtle.importKey('pkcs8', pemToDer(account.private_key), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign'])
+  const signature = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned)))
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${base64url(signature)}` }),
+  })
+  const data = (await res.json().catch(() => ({}))) as { access_token?: string; error_description?: string; error?: string }
+  if (!res.ok || !data.access_token) throw new DriveError(`Google refused the service account: ${data.error_description ?? data.error ?? `HTTP ${res.status}`}`)
+  return data.access_token
+}
+
+async function driveGet<T>(token: string, path: string, params: Record<string, string>): Promise<T> {
+  const res = await fetch(`${API}/${path}?${new URLSearchParams({ supportsAllDrives: 'true', ...params })}`, { headers: { authorization: `Bearer ${token}` } })
+  if (res.status === 404) throw new DriveError('Not found, or not shared with the service account.')
+  const data = (await res.json().catch(() => ({}))) as T & { error?: { message?: string } }
+  if (!res.ok) throw new DriveError(`Google Drive: ${data.error?.message ?? `HTTP ${res.status}`}`)
+  return data
+}
+
+export interface DriveFolder {
+  id: string
+  name: string
+  modifiedTime: string
+}
+
+const FOLDER = 'application/vnd.google-apps.folder'
+
+/** The root folder and its direct subfolders (the songs' folders). */
+export async function rootFolders(env: Env, rootId: string): Promise<{ root: { id: string; name: string }; folders: DriveFolder[] }> {
+  const token = await accessToken(env)
+  const root = await driveGet<{ id: string; name: string; mimeType: string }>(token, `files/${encodeURIComponent(rootId)}`, { fields: 'id,name,mimeType' })
+  if (root.mimeType !== FOLDER) throw new DriveError(`“${root.name}” is a file, not a folder.`)
+  const folders: DriveFolder[] = []
+  let pageToken: string | undefined
+  do {
+    const page = await driveGet<{ files?: DriveFolder[]; nextPageToken?: string }>(token, 'files', {
+      q: `'${rootId}' in parents and mimeType = '${FOLDER}' and trashed = false`,
+      fields: 'nextPageToken,files(id,name,modifiedTime)',
+      orderBy: 'name',
+      pageSize: '1000',
+      includeItemsFromAllDrives: 'true',
+      ...(pageToken ? { pageToken } : {}),
+    })
+    folders.push(...(page.files ?? []))
+    pageToken = page.nextPageToken
+  } while (pageToken)
+  return { root, folders }
+}

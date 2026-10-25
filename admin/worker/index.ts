@@ -7,6 +7,7 @@ import { google } from './distribute/google.ts'
 import { instagram } from './distribute/instagram.ts'
 import { releases } from './distribute/releases.ts'
 import { tiktok } from './distribute/tiktok.ts'
+import { drive } from './drive/routes.ts'
 import { frames, hover } from './hover.ts'
 import { items } from './items.ts'
 import { settings } from './settings.ts'
@@ -31,6 +32,7 @@ app.route('/api/link-preview', previews)
 app.route('/api/platforms', platforms)
 app.route('/api/settings', settings)
 app.route('/api/sources', sources)
+app.route('/api/drive', drive)
 app.route('/api/connections', connections)
 app.route('/api/oauth/google', google)
 app.route('/api/oauth/tiktok', tiktok)

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Select } from '@wesang/ui'
 import { FRAME_SPEEDS, type FrameSpeedId, type SiteSettings } from '@wesang/shared'
 import { api, type Platform } from './api'
+import { DriveBlock } from './DriveBlock'
 import { PlatformsBlock } from './PlatformsBlock'
 
 const SPEED_OPTIONS = FRAME_SPEEDS.map((speed) => ({
@@ -67,6 +68,8 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
         settings={settings}
         onSettingsChange={setSettings}
       />
+
+      <DriveBlock settings={settings} onSettingsChange={setSettings} />
 
       {status && (
         <p className="editor-hint" role="status">
