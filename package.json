@@ -11,13 +11,14 @@
     "tokens": "npm run build:tokens -w @wesang/ui",
     "dev": "npm run tokens && vite",
     "build": "npm run tokens && tsc -b && npm run typecheck -w @wesang/ui && vite build",
-    "lint": "oxlint && stylelint \"**/*.css\"",
+    "lint": "oxlint && stylelint \"**/*.css\" && npm run registry:check --silent",
     "preview": "npm run build && vite preview",
     "deploy": "npm run build && wrangler deploy",
     "cf-typegen": "wrangler types",
     "db:migrate:local": "wrangler d1 migrations apply wesang --local",
     "db:migrate:remote": "wrangler d1 migrations apply wesang --remote",
-    "db:seed:local": "wrangler d1 execute wesang --local --file db/seed.sql"
+    "db:seed:local": "wrangler d1 execute wesang --local --file db/seed.sql",
+    "registry:check": "node packages/shared/scripts/check-registry.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

@@ -3,6 +3,7 @@
 // limits by itself; adding a platform = a spec here + an adapter in the admin Worker.
 
 import type { Validation } from './admin.ts'
+import { requirementsFor } from './requirements.ts'
 
 export type FieldType = 'text' | 'textarea' | 'select' | 'boolean' | 'datetime'
 
@@ -45,6 +46,16 @@ export interface PlatformSpec {
   note?: string
 }
 
+/** Title / description limits from the compatibility registry (0 = the platform takes no such field). */
+function registryLimits(platform: string): PlatformSpec['limits'] {
+  const text = requirementsFor(platform)?.text
+  return {
+    title: text?.titleChars?.value ?? 0,
+    // YouTube counts bytes; checking characters against it is exact for Latin text and lenient for other scripts.
+    description: text?.descriptionChars?.value ?? text?.descriptionBytes?.value ?? 0,
+  }
+}
+
 export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
   {
     id: 'youtube',
@@ -52,7 +63,7 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     status: 'available',
     delivery: 'browser-direct',
     oauth: 'google',
-    limits: { title: 100, description: 5000 },
+    limits: registryLimits('youtube'),
     text: { title: true, body: 'Description', tags: 'field' },
     editableAfterPublish: true,
     note: 'YouTube decides Short vs. regular video from the file: vertical or square and up to 3 minutes becomes a Short.',
@@ -106,7 +117,7 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     delivery: 'server-stream',
     oauth: 'tiktok',
     // Inbox drafts take no metadata: the caption is kept here to copy into the TikTok app.
-    limits: { title: 0, description: 2200 },
+    limits: registryLimits('tiktok'),
     text: { title: false, body: 'Caption', tags: 'hashtags' },
     editableAfterPublish: false,
     fields: [],
@@ -119,7 +130,7 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     delivery: 'temporary-url',
     oauth: 'instagram',
     // The caption is the text as it is (hashtags included).
-    limits: { title: 0, description: 2200 },
+    limits: registryLimits('instagram'),
     text: { title: false, body: 'Caption', tags: 'hashtags' },
     editableAfterPublish: false,
     fields: [

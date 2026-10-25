@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "platform-requirements.schema.json",
+  "title": "We Sang platform requirements",
+  "description": "What each platform we publish to accepts. Base units only: bytes, seconds, pixels, frames per second, megabits per second. Every limit names its source (a key of the platform's `sources`).",
+  "type": "object",
+  "required": ["platforms"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "platforms": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/platform" }
+    }
+  },
+  "$defs": {
+    "sourceKey": { "type": "string", "minLength": 1 },
+    "number": {
+      "type": "object",
+      "required": ["value", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "number", "minimum": 0 },
+        "source": { "$ref": "#/$defs/sourceKey" },
+        "note": { "type": "string" }
+      }
+    },
+    "list": {
+      "type": "object",
+      "required": ["value", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "source": { "$ref": "#/$defs/sourceKey" },
+        "note": { "type": "string" }
+      }
+    },
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min": { "$ref": "#/$defs/number" },
+        "max": { "$ref": "#/$defs/number" }
+      }
+    },
+    "platform": {
+      "type": "object",
+      "required": ["label", "verifiedAt", "reviewEveryMonths", "sources", "video", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string" },
+        "verifiedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Date of the last audit (YYYY-MM-DD)." },
+        "reviewEveryMonths": { "type": "integer", "minimum": 1 },
+        "sources": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "required": ["title", "url"],
+            "additionalProperties": false,
+            "properties": { "title": { "type": "string" }, "url": { "type": "string", "format": "uri" } }
+          }
+        },
+        "video": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sizeBytes": { "$ref": "#/$defs/range" },
+            "durationSeconds": { "$ref": "#/$defs/range" },
+            "width": { "$ref": "#/$defs/range" },
+            "height": { "$ref": "#/$defs/range" },
+            "aspectRatio": { "$ref": "#/$defs/range", "description": "width / height: 0.5625 = 9:16, 1.7778 = 16:9." },
+            "frameRate": { "$ref": "#/$defs/range" },
+            "bitrateMbps": { "$ref": "#/$defs/range" },
+            "containers": { "$ref": "#/$defs/list", "description": "File extensions, lower case." },
+            "videoCodecs": { "$ref": "#/$defs/list" },
+            "audio": { "$ref": "#/$defs/list", "description": "Accepted audio, as short phrases." }
+          }
+        },
+        "text": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "titleChars": { "$ref": "#/$defs/number" },
+            "descriptionChars": { "$ref": "#/$defs/number" },
+            "descriptionBytes": { "$ref": "#/$defs/number" },
+            "tagsTotalChars": { "$ref": "#/$defs/number" },
+            "hashtags": { "$ref": "#/$defs/number" },
+            "mentions": { "$ref": "#/$defs/number" }
+          }
+        },
+        "publishing": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "postsPerDay": { "$ref": "#/$defs/number" },
+            "uploadsPerMinute": { "$ref": "#/$defs/number" },
+            "pendingDraftsPerDay": { "$ref": "#/$defs/number" }
+          }
+        },
+        "conditions": {
+          "type": "array",
+          "description": "Limits that apply only in some cases (an account state, a kind of video).",
+          "items": {
+            "type": "object",
+            "required": ["when", "rule", "source"],
+            "additionalProperties": false,
+            "properties": {
+              "when": { "type": "string" },
+              "rule": { "type": "string" },
+              "source": { "$ref": "#/$defs/sourceKey" }
+            }
+          }
+        },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "$schema": "./platform-requirements.schema.json",
+  "platforms": {
+    "youtube": {
+      "label": "YouTube",
+      "verifiedAt": "2026-10-25",
+      "reviewEveryMonths": 6,
+      "sources": {
+        "upload": { "title": "YouTube Help: Upload videos longer than 15 minutes", "url": "https://support.google.com/youtube/answer/71673" },
+        "formats": { "title": "YouTube Help: Supported YouTube file formats", "url": "https://support.google.com/youtube/troubleshooter/2888402" },
+        "encoding": { "title": "YouTube Help: Recommended upload encoding settings", "url": "https://support.google.com/youtube/answer/1722171" },
+        "shorts": { "title": "YouTube Help: Understand three-minute YouTube Shorts", "url": "https://support.google.com/youtube/answer/15424877" },
+        "api": { "title": "YouTube Data API: Videos resource", "url": "https://developers.google.com/youtube/v3/docs/videos" }
+      },
+      "video": {
+        "sizeBytes": { "max": { "value": 256000000000, "source": "upload", "note": "256 GB or 12 hours, whichever is less" } },
+        "durationSeconds": { "max": { "value": 43200, "source": "upload", "note": "12 hours; 15 minutes until the account is verified" } },
+        "width": { "max": { "value": 7680, "source": "encoding", "note": "8K" } },
+        "height": { "max": { "value": 4320, "source": "encoding", "note": "8K; no formal minimum, the lowest tier listed is 360p" } },
+        "containers": { "value": ["mp4", "mov", "webm", "avi", "wmv", "flv", "3gp", "mpg", "mpeg"], "source": "formats", "note": "MP4 recommended (no edit lists, moov atom at the front); ProRes, DNxHR, CineForm, HEVC also accepted" },
+        "videoCodecs": { "value": ["h264", "hevc", "vp9", "prores", "dnxhr", "cineform"], "source": "encoding", "note": "H.264 High Profile, progressive, 4:2:0 recommended" },
+        "audio": { "value": ["AAC-LC", "Opus", "Eclipsa Audio", "48 kHz"], "source": "encoding" }
+      },
+      "text": {
+        "titleChars": { "value": 100, "source": "api" },
+        "descriptionBytes": { "value": 5000, "source": "api", "note": "bytes, not characters: non-Latin text fits less" },
+        "tagsTotalChars": { "value": 500, "source": "api", "note": "commas count; a tag with a space counts two extra quote characters" }
+      },
+      "conditions": [
+        { "when": "the account is not verified", "rule": "at most 15 minutes", "source": "upload" },
+        { "when": "square or vertical and at most 3 minutes", "rule": "becomes a Short (YouTube decides from the file)", "source": "shorts" }
+      ],
+      "notes": ["Any aspect ratio: the player adapts; 16:9 is the standard on computers.", "Keep the recorded frame rate (24, 25, 30, 48, 50, 60 are common)."]
+    },
+    "tiktok": {
+      "label": "TikTok",
+      "verifiedAt": "2026-10-25",
+      "reviewEveryMonths": 6,
+      "sources": {
+        "media": { "title": "TikTok for Developers: Media Transfer Guide", "url": "https://developers.tiktok.com/doc/content-posting-api-media-transfer-guide" },
+        "upload": { "title": "TikTok for Developers: Upload video (inbox) reference", "url": "https://developers.tiktok.com/doc/content-posting-api-reference-upload-video" },
+        "directPost": { "title": "TikTok for Developers: Direct Post reference", "url": "https://developers.tiktok.com/doc/content-posting-api-reference-direct-post" }
+      },
+      "video": {
+        "sizeBytes": { "max": { "value": 4000000000, "source": "media" } },
+        "durationSeconds": { "max": { "value": 600, "source": "media", "note": "the API maximum; the account's own limit may be lower (3, 5 or 10 minutes)" } },
+        "width": { "min": { "value": 360, "source": "media" }, "max": { "value": 4096, "source": "media" } },
+        "height": { "min": { "value": 360, "source": "media" }, "max": { "value": 4096, "source": "media" } },
+        "frameRate": { "min": { "value": 23, "source": "media" }, "max": { "value": 60, "source": "media" } },
+        "containers": { "value": ["mp4", "webm", "mov"], "source": "media", "note": "MP4 recommended" },
+        "videoCodecs": { "value": ["h264", "hevc", "vp8", "vp9"], "source": "media", "note": "H.264 recommended" }
+      },
+      "text": {
+        "descriptionChars": { "value": 2200, "source": "directPost", "note": "the caption; inbox drafts take none — it is pasted in the app" }
+      },
+      "publishing": {
+        "uploadsPerMinute": { "value": 6, "source": "upload", "note": "per access token" },
+        "pendingDraftsPerDay": { "value": 5, "source": "upload", "note": "drafts waiting in the inbox within 24 hours" }
+      },
+      "conditions": [
+        { "when": "the creator's account", "rule": "longest post = its max_video_post_duration_sec (creator_info): 3, 5 or 10 minutes", "source": "media" }
+      ],
+      "notes": ["Inbox drafts: posted by hand in the TikTok app.", "Chunks of 5–64 MB (the last up to 128 MB), 1–1000 per file, in order."]
+    },
+    "instagram": {
+      "label": "Instagram",
+      "verifiedAt": "2026-10-25",
+      "reviewEveryMonths": 6,
+      "sources": {
+        "reels": { "title": "Instagram Platform: IG User Media (Reel specifications)", "url": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media" },
+        "publishing": { "title": "Instagram Platform: Content publishing", "url": "https://developers.facebook.com/docs/instagram-platform/content-publishing" }
+      },
+      "video": {
+        "sizeBytes": { "max": { "value": 300000000, "source": "reels" } },
+        "durationSeconds": { "min": { "value": 3, "source": "reels" }, "max": { "value": 900, "source": "reels" } },
+        "width": { "max": { "value": 1920, "source": "reels", "note": "maximum columns (horizontal pixels)" } },
+        "aspectRatio": { "min": { "value": 0.01, "source": "reels" }, "max": { "value": 10, "source": "reels", "note": "9:16 recommended to avoid cropping or blank space" } },
+        "frameRate": { "min": { "value": 23, "source": "reels" }, "max": { "value": 60, "source": "reels" } },
+        "bitrateMbps": { "max": { "value": 25, "source": "reels", "note": "VBR" } },
+        "containers": { "value": ["mp4", "mov"], "source": "reels", "note": "no edit lists, moov atom at the front" },
+        "videoCodecs": { "value": ["h264", "hevc"], "source": "reels", "note": "progressive, closed GOP, 4:2:0" },
+        "audio": { "value": ["AAC", "≤ 48 kHz", "mono or stereo", "128 kbps"], "source": "reels" }
+      },
+      "text": {
+        "descriptionChars": { "value": 2200, "source": "reels", "note": "the caption" },
+        "hashtags": { "value": 30, "source": "reels" },
+        "mentions": { "value": 20, "source": "reels" }
+      },
+      "publishing": {
+        "postsPerDay": { "value": 50, "source": "publishing", "note": "the page says 100 API-published posts per 24 hours in one place and 50 in another: the lower one kept" }
+      },
+      "notes": ["No drafts: a Reel is public as soon as it is published.", "At most 400 containers per 24 hours; a container expires after 24 hours."]
+    }
+  }
+}
