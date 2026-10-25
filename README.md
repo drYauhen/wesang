@@ -25,7 +25,7 @@ npm run dev                  # public site
 - `npm run dev` — build tokens, start Vite dev server (Worker runs in workerd)
 - `npm run build` — build tokens, typecheck app + ui, build
 - `npm run tokens` — rebuild `packages/ui/dist/tokens.css`
-- `npm run lint` — Oxlint (whole repo)
+- `npm run lint` — Oxlint (TS / React) and Stylelint (CSS: classes only, no tag or id selectors)
 - `npm run db:migrate:local` / `db:migrate:remote` — apply `migrations/` to local / production D1
 - `npm run db:seed:local` — reset local test data (`db/seed.sql`)
 - `npm run dev -w @wesang/admin` / `npm run build -w @wesang/admin` — the admin app
