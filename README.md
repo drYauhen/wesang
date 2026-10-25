@@ -51,6 +51,21 @@ npm run dev                  # public site
 
 Secrets survive deploys, nothing else to change.
 
+## Admin secrets
+
+Set with `cd admin && npx wrangler secret put <NAME>` (never in code or chat); the setup of each is in CLAUDE.md.
+
+| Secret | For |
+| --- | --- |
+| `TOKEN_ENCRYPTION_KEY` | encrypting the platforms' tokens in D1 (AES-GCM key, base64) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | YouTube (Google OAuth) |
+| `YOUTUBE_API_KEY` | optional: YouTube descriptions / dates in "Fill from link", public videos without a connection |
+| `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | TikTok (the sandbox pair) |
+| `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | Instagram (the Instagram app pair, not the Meta App ID) |
+| `GOOGLE_DRIVE_SERVICE_ACCOUNT` | Google Drive: the service account's JSON key (`… < key.json`) |
+
+`npx wrangler secret list` (in `admin/`) shows which are set, without the values.
+
 ## Deploy
 
 Workers Builds deploys every push to `main`: the public site to https://hi.wesang.workers.dev and the admin to https://admin.wesang.workers.dev, the Storybook to https://ui.wesang.workers.dev (watch paths keep each build to its own changes). Other branches get Preview URLs. Schema changes: run `npm run db:migrate:remote` before pushing. The page footer shows the commit SHA of the build you are looking at.
