@@ -13,6 +13,9 @@ import type {
   SiteSettings,
   SourceListResponse,
   DriveStatus,
+  DriveSongFolder,
+  DriveVideo,
+  SongVideosResponse,
   Connection,
   Post,
   PostCheck,
@@ -119,6 +122,12 @@ export const api = {
     request<{ status: string; url?: string | null }>(`/releases/${releaseId}/instagram/status`, { method: 'POST' }),
   releaseResult: (releaseId: string, platform: string, result: { remoteId?: string; error?: string }) =>
     request<{ release: Release }>(`/releases/${releaseId}/${platform}/result`, { method: 'POST', body: json(result) }),
+  driveSongFolders: async () => (await request<{ folders: DriveSongFolder[] }>('/drive/song-folders')).folders,
+  driveFolderVideos: async (folderId: string) => (await request<{ videos: DriveVideo[] }>(`/drive/folders/${encodeURIComponent(folderId)}/videos`)).videos,
+  songVideos: (itemId: string) => request<SongVideosResponse>(`/items/${itemId}/videos`),
+  bindSongVideos: (itemId: string, folderId: string, fileIds: string[]) =>
+    request<{ ok: true }>(`/items/${itemId}/videos`, { method: 'PUT', body: json({ folderId, fileIds }) }),
+  unbindSongVideos: (itemId: string) => request<void>(`/items/${itemId}/videos`, { method: 'DELETE' }),
   driveStatus: async () => (await request<{ status: DriveStatus }>('/drive/status')).status,
   connections: async () => (await request<{ connections: Connection[] }>('/connections')).connections,
   disconnect: (platform: string) => request<void>(`/connections/${platform}`, { method: 'DELETE' }),

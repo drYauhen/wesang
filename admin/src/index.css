@@ -267,6 +267,28 @@ body {
   max-width: 720px;
 }
 
+/* Song videos on Drive: a file that does not fit some platforms, and why. */
+.video-warning-icon {
+  color: var(--ws-accent-default);
+}
+
+.video-issues {
+  display: grid;
+  gap: var(--ws-space-1);
+  margin: 0;
+  padding-inline-start: var(--ws-space-4);
+  max-width: 360px;
+}
+
+.video-issue {
+  font-size: var(--ws-font-size-sm);
+}
+
+.bind-dialog {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
 /* Settings → Google Drive: the status of the root folder. */
 .drive-status {
   display: grid;

@@ -4,6 +4,7 @@ import { validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, ty
 import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview, type Platform } from './api'
 import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
+import { SongVideosField } from './SongVideosField'
 
 interface ItemEditorProps {
   /** Existing item, or null to create one. */
@@ -322,6 +323,7 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
         <>
           <CoverField item={item} previewImageUrl={previewImageUrl} onChange={onItemChange} />
           <HoverPreviewField item={item} youtubeUrl={youtubeLink?.url ?? null} onChange={onItemChange} />
+          {item.kind === 'song' && <SongVideosField song={item} />}
         </>
       ) : (
         <p className="editor-hint">Save the item to add a cover image.</p>
