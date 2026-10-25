@@ -76,7 +76,7 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
   return (
     <section className="page song-page">
       <div className="song-heading">
-        <h2>{song.title}</h2>
+        <h2 className="song-title">{song.title}</h2>
         {addable.length > 0 && (
           <MenuButton label="+ Platform" aria-label="Prepare the song for another platform" onAction={(key) => void addPlatform(String(key))}>
             {addable.map((spec) => (

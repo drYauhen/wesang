@@ -203,7 +203,7 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
       aria-label={item ? `Edit ${item.title}` : 'New item'}
     >
       {showHeading && (
-        <h2>
+        <h2 className="editor-heading">
           {item ? 'Edit' : 'New'} {draft.kind}
         </h2>
       )}
@@ -270,7 +270,7 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
       </div>
 
       <fieldset className="editor-links">
-        <legend>Links</legend>
+        <legend className="field-group-legend">Links</legend>
         <p className="editor-hint">Order on the site follows the global platform priority.</p>
         {draft.links.map((link, index) => (
           <div className="editor-link" key={index}>

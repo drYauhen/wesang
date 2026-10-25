@@ -116,8 +116,8 @@ export function SourcePage({ platform, onCreated, onClose }: SourcePageProps) {
           )}
           <ul className="import-list">
             {videos.map((video) => (
-              <li key={video.remoteId} data-new={video.itemId ? undefined : ''} data-added={video.itemId ? '' : undefined}>
-                {video.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" loading="lazy" /> : <span className="import-thumb" />}
+              <li key={video.remoteId} className="import-row" data-new={video.itemId ? undefined : ''} data-added={video.itemId ? '' : undefined}>
+                {video.thumbnailUrl ? <img className="import-thumb" src={video.thumbnailUrl} alt="" loading="lazy" /> : <span className="import-thumb" />}
                 <span className="import-text">
                   <span className="row-title">{video.title}</span>
                   <span className="editor-hint">

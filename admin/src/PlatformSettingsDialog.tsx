@@ -96,7 +96,7 @@ export function PlatformSettingsDialog({ platform, settings, labels, onSaved, cl
     >
       {account && (
         <>
-          <h3>Account</h3>
+          <h3 className="platform-settings-heading">Account</h3>
           <TextField
             name={account.key}
             label={account.label}
@@ -114,7 +114,7 @@ export function PlatformSettingsDialog({ platform, settings, labels, onSaved, cl
 
       {settings.templates[platform] && (
         <>
-          <h3>Description template</h3>
+          <h3 className="platform-settings-heading">Description template</h3>
           <p className="editor-hint">
             A writing aid: “Compose from template” in a {spec?.label ?? platform} tab builds a new text from it. After that the
             text is just text.

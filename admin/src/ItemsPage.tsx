@@ -148,7 +148,7 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
               <Popover placement="bottom end" aria-label={`Delete ${item.title}?`}>
                 {({ close }) => (
                   <div className="confirm">
-                    <p>Delete “{item.title}” and its links?</p>
+                    <p className="confirm-text">Delete “{item.title}” and its links?</p>
                     <div className="editor-actions">
                       <Button
                         onPress={() => {

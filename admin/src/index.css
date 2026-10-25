@@ -7,6 +7,7 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* stylelint-disable-next-line selector-max-type -- base layer */
 body {
   margin: 0;
 }
@@ -23,12 +24,12 @@ body {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--ws-space-3);
+}
 
-  & h1 {
-    margin: 0;
-    font-size: var(--ws-font-size-xl);
-    color: var(--ws-accent-default);
-  }
+.admin-title {
+  margin: 0;
+  font-size: var(--ws-font-size-xl);
+  color: var(--ws-accent-default);
 }
 
 .admin-user {
@@ -68,20 +69,26 @@ body {
   display: grid;
   gap: var(--ws-space-3);
   max-width: 260px;
+}
 
-  & p {
-    margin: 0;
-  }
+.confirm-text {
+  margin: 0;
 }
 
 .editor {
   margin-block-start: var(--ws-space-6);
+}
 
-  & h2 {
-    margin: 0;
-    font-size: var(--ws-font-size-lg);
-    text-transform: capitalize;
-  }
+.editor-heading {
+  margin: 0;
+  font-size: var(--ws-font-size-lg);
+  text-transform: capitalize;
+}
+
+/* The caption of a fieldset (links, cover, hover preview). */
+.field-group-legend {
+  padding-inline: var(--ws-space-1);
+  font-weight: var(--ws-font-weight-medium);
 }
 
 .editor-row {
@@ -97,11 +104,6 @@ body {
   padding: var(--ws-space-4);
   border: 1px solid var(--ws-border-subtle);
   border-radius: var(--ws-radius-md);
-
-  & legend {
-    padding-inline: var(--ws-space-1);
-    font-weight: var(--ws-font-weight-medium);
-  }
 
   & > .ws-button {
     justify-self: start;
@@ -165,11 +167,6 @@ body {
   border: 1px solid var(--ws-border-subtle);
   border-radius: var(--ws-radius-md);
 
-  & legend {
-    padding-inline: var(--ws-space-1);
-    font-weight: var(--ws-font-weight-medium);
-  }
-
   & .cover-drop {
     grid-row: 1 / span 3;
   }
@@ -209,39 +206,34 @@ body {
   padding: var(--ws-space-4);
   border: 1px solid var(--ws-border-subtle);
   border-radius: var(--ws-radius-md);
-
-  & legend {
-    padding-inline: var(--ws-space-1);
-    font-weight: var(--ws-font-weight-medium);
-  }
 }
 
 .hover-part {
   display: grid;
   gap: var(--ws-space-2);
 
-  & h3 {
-    margin: 0;
-    font-size: var(--ws-font-size-md);
-    font-weight: var(--ws-font-weight-medium);
-  }
-
   &[data-overridden] .hover-frames {
     opacity: 0.4;
   }
+}
+
+.hover-part-title {
+  margin: 0;
+  font-size: var(--ws-font-size-md);
+  font-weight: var(--ws-font-weight-medium);
 }
 
 .hover-frames {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ws-space-2);
+}
 
-  & img {
-    width: 120px;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
-    border-radius: var(--ws-radius-sm);
-  }
+.hover-frame {
+  width: 120px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--ws-radius-sm);
 }
 
 .hover-video {
@@ -269,11 +261,11 @@ body {
 .platform-settings {
   display: grid;
   gap: var(--ws-space-3);
+}
 
-  & h3 {
-    margin: var(--ws-space-2) 0 0;
-    font-size: var(--ws-font-size-md);
-  }
+.platform-settings-heading {
+  margin: var(--ws-space-2) 0 0;
+  font-size: var(--ws-font-size-md);
 }
 
 /* Settings → Platforms: the connection at the end of a row. */
@@ -349,30 +341,35 @@ body {
   margin: 0;
   padding: 0;
   list-style: none;
+}
 
-  & li {
-    display: flex;
-    align-items: center;
-    gap: var(--ws-space-3);
-    padding: var(--ws-space-2) var(--ws-space-3);
-    border: 1px solid var(--ws-border-subtle);
-    border-radius: var(--ws-radius-md);
-    background: var(--ws-bg-surface);
+.import-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-2) var(--ws-space-3);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-bg-surface);
 
-    &[data-added] {
-      opacity: 0.6;
-    }
+  &[data-added] {
+    opacity: 0.6;
   }
 
-  & img,
-  & .import-thumb {
-    flex: none;
-    width: 96px;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
-    border-radius: var(--ws-radius-sm);
-    background: var(--ws-bg-raised);
+  /* New song from…: videos no song has yet. */
+  &[data-new] {
+    border-color: var(--ws-accent-secondary);
   }
+}
+
+/* A video thumbnail, or its empty placeholder. */
+.import-thumb {
+  flex: none;
+  width: 96px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-bg-raised);
 }
 
 .import-text {
@@ -392,10 +389,10 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: var(--ws-space-3);
+}
 
-  & h2 {
-    margin: 0;
-  }
+.song-title {
+  margin: 0;
 }
 
 .tab-status {
@@ -415,10 +412,10 @@ body {
   align-items: center;
   gap: var(--ws-space-2);
   font-weight: var(--ws-font-weight-medium);
+}
 
-  & a {
-    color: var(--ws-accent-secondary);
-  }
+.post-status-link {
+  color: var(--ws-accent-secondary);
 }
 
 .post-check {
@@ -429,11 +426,6 @@ body {
   border: 1px solid var(--ws-border-subtle);
   border-radius: var(--ws-radius-md);
   font-size: var(--ws-font-size-sm);
-
-  & ul {
-    margin: 0;
-    padding-inline-start: var(--ws-space-4);
-  }
 
   &[data-state='ok'] {
     border-color: var(--ws-accent-secondary);
@@ -446,13 +438,13 @@ body {
   }
 }
 
-/* New song from…: videos no song has yet. */
-.import-list li[data-new] {
-  border-color: var(--ws-accent-secondary);
-}
-
 .source-new {
   color: var(--ws-accent-secondary);
+}
+
+.post-check-list {
+  margin: 0;
+  padding-inline-start: var(--ws-space-4);
 }
 
 .post-options {
@@ -494,22 +486,6 @@ body {
   gap: var(--ws-space-3);
 }
 
-.distribute-preview {
-  display: grid;
-  gap: var(--ws-space-2);
-  justify-items: start;
-
-  & summary {
-    cursor: pointer;
-    color: var(--ws-text-muted);
-    font-size: var(--ws-font-size-sm);
-  }
-
-  & .description-preview {
-    justify-self: stretch;
-  }
-}
-
 .distribute-progress {
   display: grid;
   gap: var(--ws-space-1);
@@ -517,13 +493,13 @@ body {
   &[data-state='failed'] .ws-progress-fill {
     background: var(--ws-accent-default);
   }
-
-  & a {
-    color: var(--ws-accent-secondary);
-    font-size: var(--ws-font-size-sm);
-  }
 }
 
-.row-badge a {
+.distribute-progress-link {
+  color: var(--ws-accent-secondary);
+  font-size: var(--ws-font-size-sm);
+}
+
+.row-badge-link {
   color: inherit;
 }

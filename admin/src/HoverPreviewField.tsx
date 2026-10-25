@@ -39,13 +39,13 @@ export function HoverPreviewField({ item, youtubeUrl, onChange }: HoverPreviewFi
 
   return (
     <fieldset className="hover-field">
-      <legend>Hover preview</legend>
+      <legend className="field-group-legend">Hover preview</legend>
 
       <section className="hover-part" data-overridden={hasVideo ? '' : undefined}>
-        <h3>Frames {hasVideo && <span className="editor-hint">(not used: the video overrides them)</span>}</h3>
+        <h3 className="hover-part-title">Frames {hasVideo && <span className="editor-hint">(not used: the video overrides them)</span>}</h3>
         <div className="hover-frames">
           {item.frameKeys.length > 0 ? (
-            item.frameKeys.map((key) => <img key={key} src={mediaUrl(key)} alt="" />)
+            item.frameKeys.map((key) => <img key={key} className="hover-frame" src={mediaUrl(key)} alt="" />)
           ) : (
             <span className="editor-hint">No frames yet.</span>
           )}
@@ -68,7 +68,7 @@ export function HoverPreviewField({ item, youtubeUrl, onChange }: HoverPreviewFi
       </section>
 
       <section className="hover-part">
-        <h3>Own video</h3>
+        <h3 className="hover-part-title">Own video</h3>
         {hasVideo && (
           <video className="hover-video" src={mediaUrl(item.previewVideoKey!)} muted loop autoPlay playsInline />
         )}

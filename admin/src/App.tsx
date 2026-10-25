@@ -48,7 +48,7 @@ export function App() {
     >
       <main className="admin">
         <header className="admin-header">
-          <h1>We Sang · Admin</h1>
+          <h1 className="admin-title">We Sang · Admin</h1>
           {state.status === 'ready' && (
             <>
               <ToggleButtonGroup

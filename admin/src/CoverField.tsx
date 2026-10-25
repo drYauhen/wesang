@@ -37,7 +37,7 @@ export function CoverField({ item, previewImageUrl, onChange }: CoverFieldProps)
 
   return (
     <fieldset className="cover-field">
-      <legend>Cover</legend>
+      <legend className="field-group-legend">Cover</legend>
       <DropZone
         className="cover-drop"
         acceptedTypes={IMAGE_TYPES}

@@ -285,7 +285,7 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
             {post.remoteUrl && (
               <>
                 {' · '}
-                <a href={post.remoteUrl} target="_blank" rel="noreferrer">
+                <a className="post-status-link" href={post.remoteUrl} target="_blank" rel="noreferrer">
                   Open on {spec.label} ↗
                 </a>
               </>
@@ -309,7 +309,7 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
                 <span className="editor-hint">({new Date(check.checkedAt).toLocaleTimeString()})</span>
               </span>
               {check.differences.length > 0 && (
-                <ul>
+                <ul className="post-check-list">
                   {check.differences.map((line) => (
                     <li key={line}>{line}</li>
                   ))}
@@ -482,7 +482,7 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
             isIndeterminate={progress.state === 'waiting'}
           />
           {progress.url && (
-            <a href={progress.url} target="_blank" rel="noreferrer">
+            <a className="distribute-progress-link" href={progress.url} target="_blank" rel="noreferrer">
               Open on {spec.label} ↗
             </a>
           )}
