@@ -38,6 +38,19 @@ export interface SiteSettings {
   tiktokAccount: string | null
   /** Description template per platform we publish to. */
   templates: Record<string, DescriptionTemplate>
+  /** Google Drive folder id of the songs' root folder (shared with the service account). */
+  driveRootFolder: string | null
+}
+
+/** What the public site may know: only what it uses. */
+export interface PublicSettings {
+  wallFrameSpeed: FrameSpeedId
+}
+
+export const publicSettings = (settings: SiteSettings): PublicSettings => ({ wallFrameSpeed: settings.wallFrameSpeed })
+
+export interface PublicSettingsResponse {
+  settings: PublicSettings
 }
 
 /** Where tags are part of the text (TikTok, Instagram) the default template ends with them. */
@@ -55,6 +68,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   youtubeChannel: null,
   instagramAccount: null,
   tiktokAccount: null,
+  driveRootFolder: null,
   templates: Object.fromEntries(TEMPLATE_PLATFORMS.map((platform) => [platform, defaultTemplate(platform)])),
 }
 
@@ -85,6 +99,13 @@ export function normalizeInstagramAccount(value: string): string | null {
   return /^[\w.]{1,30}$/.test(text) ? `@${text.toLowerCase()}` : null
 }
 
+/** A folder link (https://drive.google.com/drive/folders/<id>?…) or a bare id → the id; null if not recognisable. */
+export function normalizeDriveFolder(value: string): string | null {
+  const text = value.trim()
+  const id = text.match(/\/folders\/([\w-]+)/)?.[1] ?? text.match(/[?&]id=([\w-]+)/)?.[1] ?? text
+  return /^[\w-]{10,}$/.test(id) ? id : null
+}
+
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 
 /** Stored rows (key → JSON value) merged onto the defaults; unknown or invalid values are ignored. */
@@ -97,6 +118,7 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
   if (typeof parsed.youtubeChannel === 'string') settings.youtubeChannel = normalizeYoutubeChannel(parsed.youtubeChannel)
   if (typeof parsed.instagramAccount === 'string') settings.instagramAccount = normalizeInstagramAccount(parsed.instagramAccount)
   if (isText(parsed.tiktokAccount)) settings.tiktokAccount = parsed.tiktokAccount.trim()
+  if (typeof parsed.driveRootFolder === 'string') settings.driveRootFolder = normalizeDriveFolder(parsed.driveRootFolder)
   // Before templates per platform there was one for all (descriptionTemplate / descriptionLinkLine). Every settings save
   // wrote it, so only a template that differs from the old defaults was really chosen: then it is the starting point.
   const OLD_DEFAULTS = ['{body}\n\n{links}', '{body}\n\n{links}\n\n{hashtags}', DESCRIPTION_LINK_LINE_DEFAULT]
@@ -128,6 +150,9 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
   const instagramAccount = rawInstagram ? normalizeInstagramAccount(rawInstagram) : null
   if (rawInstagram && !instagramAccount) errors.instagramAccount = 'Use the account name, like @hi_we_sang.'
   const tiktokAccount = typeof data.tiktokAccount === 'string' && data.tiktokAccount.trim() ? data.tiktokAccount.trim().slice(0, 60) : null
+  const rawDrive = typeof data.driveRootFolder === 'string' ? data.driveRootFolder.trim() : ''
+  const driveRootFolder = rawDrive ? normalizeDriveFolder(rawDrive) : null
+  if (rawDrive && !driveRootFolder) errors.driveRootFolder = 'Paste the folder link (drive.google.com/drive/folders/…) or its id.'
 
   const rawTemplates = (typeof data.templates === 'object' && data.templates !== null ? data.templates : {}) as Record<string, Partial<DescriptionTemplate>>
   const templates: Record<string, DescriptionTemplate> = {}
@@ -143,5 +168,5 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
     templates[platform] = { template, linkLine }
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, templates } }
+  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, templates, driveRootFolder } }
 }

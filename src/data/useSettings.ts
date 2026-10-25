@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react'
-import { DEFAULT_SETTINGS, type SettingsResponse, type SiteSettings } from '@wesang/shared'
+import { DEFAULT_SETTINGS, publicSettings, type PublicSettings, type PublicSettingsResponse } from '@wesang/shared'
+
+const DEFAULTS = publicSettings(DEFAULT_SETTINGS)
 
 // One request per page load, shared by every component that asks.
-let request: Promise<SiteSettings> | null = null
+let request: Promise<PublicSettings> | null = null
 
-function loadSettings(): Promise<SiteSettings> {
+function loadSettings(): Promise<PublicSettings> {
   request ??= fetch('/api/settings')
-    .then((res) => (res.ok ? (res.json() as Promise<SettingsResponse>) : Promise.reject(new Error(`HTTP ${res.status}`))))
+    .then((res) => (res.ok ? (res.json() as Promise<PublicSettingsResponse>) : Promise.reject(new Error(`HTTP ${res.status}`))))
     .then((data) => data.settings)
-    .catch(() => DEFAULT_SETTINGS)
+    .catch(() => DEFAULTS)
   return request
 }
 
-/** Site settings from the admin. Defaults right away, the stored values once loaded. */
-export function useSettings(): SiteSettings {
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
+/** The site's settings from the admin (only the public ones). Defaults right away, the stored values once loaded. */
+export function useSettings(): PublicSettings {
+  const [settings, setSettings] = useState(DEFAULTS)
   useEffect(() => {
     let current = true
     void loadSettings().then((loaded) => current && setSettings(loaded))

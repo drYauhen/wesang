@@ -35,3 +35,15 @@ export const SONG_SOURCES: Array<{ id: string; label: string; disabled?: string 
   { id: 'instagram', label: 'Instagram' },
   { id: 'tiktok', label: 'TikTok' },
 ]
+
+/** Settings → Google Drive: the service account, the root folder and whether it can be read. */
+export interface DriveStatus {
+  /** Who to share the root folder with; null when the key secret is missing. */
+  serviceAccountEmail: string | null
+  rootFolderId: string | null
+  /** The root folder as the service account sees it; null when not readable (see `error`). */
+  root: { id: string; name: string } | null
+  /** Its subfolders (the songs' folders). */
+  folderCount: number | null
+  error: string | null
+}
