@@ -200,3 +200,26 @@ export async function driveStream(env: Env, fileId: string, range: string | null
   headers.set('cache-control', 'private, max-age=300')
   return new Response(method === 'HEAD' ? null : res.body, { status: res.status, headers })
 }
+
+/** Text files at the top of a folder (no subfolders): name, id, size, modified. */
+export async function folderTextFiles(env: Env, folderId: string): Promise<Array<{ id: string; name: string; size: number; modifiedTime: string }>> {
+  const token = await accessToken(env)
+  const data = await driveGet<{ files?: Array<{ id: string; name: string; size?: string; modifiedTime: string; mimeType: string }> }>(token, 'files', {
+    q: `'${folderId}' in parents and trashed = false and mimeType != '${FOLDER}'`,
+    fields: 'files(id,name,size,modifiedTime,mimeType)',
+    pageSize: '200',
+    includeItemsFromAllDrives: 'true',
+  })
+  return (data.files ?? [])
+    .filter((file) => !file.mimeType.startsWith('video/') && !file.mimeType.startsWith('audio/') && !file.mimeType.startsWith('application/vnd.google-apps'))
+    .map((file) => ({ id: file.id, name: file.name, size: Number(file.size ?? 0), modifiedTime: file.modifiedTime }))
+}
+
+/** A small file's content as text (refused above `maxBytes`). */
+export async function fileText(env: Env, fileId: string, maxBytes = 256 * 1024): Promise<string> {
+  const token = await accessToken(env)
+  const res = await fetch(`${API}/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { headers: { authorization: `Bearer ${token}` } })
+  if (!res.ok) throw new DriveError(`Google Drive: HTTP ${res.status} reading the file.`)
+  if (Number(res.headers.get('content-length') ?? 0) > maxBytes) throw new DriveError('The file is too large for a song package.')
+  return res.text()
+}

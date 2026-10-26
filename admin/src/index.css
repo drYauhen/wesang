@@ -794,3 +794,18 @@ body {
   border: 1px solid var(--ws-border-subtle);
   border-radius: var(--ws-radius-md);
 }
+
+/* Update from the song package. */
+.package-dialog {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
+.package-code {
+  font-family: var(--ws-font-family-mono);
+  font-size: var(--ws-font-size-sm);
+}
+
+.package-error-title {
+  margin: 0;
+}

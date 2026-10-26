@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import { settingsFromRows, type DriveSongFolder, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
+import { isPackageFileName, settingsFromRows, validateSongPackage, type SongPackageResponse, type DriveSongFolder, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
-import { DriveError, DriveNotConfiguredError, driveStream, folderInfo, folderVideos, rootFolders } from './google-drive.ts'
+import { DriveError, DriveNotConfiguredError, driveStream, fileText, folderInfo, folderTextFiles, folderVideos, rootFolders } from './google-drive.ts'
 
 // A song's videos on Drive: the folder it is bound to and the files confirmed
 // from it. Binding is always explicit (PUT with the checked file ids).
@@ -230,4 +230,34 @@ driveSongs.delete('/items/:id/videos', async (c) => {
     db.prepare(`UPDATE items SET drive_folder_id = NULL, drive_folder_name = NULL, updated_at = ${NOW} WHERE id = ?`).bind(id),
   ])
   return c.body(null, 204)
+})
+
+/** The song package (`<song>.json`) in the song's bound folder, parsed and checked. */
+driveSongs.get('/items/:id/package', async (c) => {
+  const item = await c.env.DB.prepare(`SELECT drive_folder_id, drive_folder_name FROM items WHERE id = ? AND kind = 'song'`)
+    .bind(c.req.param('id'))
+    .first<{ drive_folder_id: string | null; drive_folder_name: string | null }>()
+  if (!item) return fail(404, 'No such song.')
+  if (!item.drive_folder_id) return c.json<SongPackageResponse>({ folder: null, file: null, package: null, errors: null })
+  const folder = { id: item.drive_folder_id, name: item.drive_folder_name ?? '' }
+  try {
+    const candidates = (await folderTextFiles(c.env, folder.id)).filter((file) => isPackageFileName(file.name))
+    // More than one: the one named after the folder, else the newest.
+    const file = candidates.find((candidate) => candidate.name === `${folder.name}.json`) ?? candidates.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime))[0]
+    if (!file) return c.json<SongPackageResponse>({ folder, file: null, package: null, errors: null })
+    const meta = { id: file.id, name: file.name, modifiedTime: file.modifiedTime }
+    let raw: unknown
+    try {
+      raw = JSON.parse(await fileText(c.env, file.id))
+    } catch (error) {
+      if (error instanceof DriveError) throw error
+      return c.json<SongPackageResponse>({ folder, file: meta, package: null, errors: { '': `Not valid JSON: ${error instanceof Error ? error.message : String(error)}` } })
+    }
+    const result = validateSongPackage(raw)
+    return c.json<SongPackageResponse>(
+      result.ok ? { folder, file: meta, package: result.value, errors: null } : { folder, file: meta, package: null, errors: result.errors as Record<string, string> },
+    )
+  } catch (error) {
+    return driveFail(error)
+  }
 })

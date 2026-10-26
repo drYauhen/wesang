@@ -92,7 +92,7 @@ Idea: `description` per post is **optional**. Missing → the admin composes it 
 
 ### Content split (agreed, 2026-10-26)
 
-The package holds only the writing — title, description, tags, language (+ optional per-platform overrides, reserved); the admin assembles each platform's post by rules (templates, tags as a field or #hashtags, links only where clickable, limits). Schema v1 and the rules: [docs/song-package.md](../song-package.md). Next: the import into drafts (choose the platforms, a diff per tab).
+The package holds only the writing — title, description, tags, language (+ optional per-platform overrides, reserved); the admin assembles each platform's post by rules (templates, tags as a field or #hashtags, links only where clickable, limits). Schema v1 and the rules: [docs/song-package.md](../song-package.md). Built (2026-10-26): Update from the package on the song page (choose the parts, what changes per tab, drafts only). Next: "+ Platform" as a checklist, New song → From a Drive folder.
 
 ### Folder layout (agreed, 2026-10-26)
 

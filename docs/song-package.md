@@ -47,3 +47,12 @@ The authored content of one song, in its Drive folder (layout: [song-folder.md](
 3. Keep the description platform-neutral: no links, no hashtags, no "link in bio" — the templates add what each platform needs. Stay within the shortest caption limit that matters when it will be used alone (TikTok / Instagram 2,200 characters including title and hashtags).
 4. Tags: 5–15, most specific first (the order is kept; Instagram allows 30 hashtags, YouTube 500 characters of tags in all).
 5. Overwrite the file in the folder (the Drive connector cannot change a file's content: create the new one, trash the old one), valid against the schema.
+
+## Import into the admin
+
+Song page → **Update from the package…** (`PackageDialog.tsx`; `GET /api/items/:id/package` reads the package from the song's bound Drive folder: the JSON without a role at its top level — the one named after the folder first — parsed and checked with `validateSongPackage`; errors are listed by path).
+
+- One row for the song itself (We Sang tab: title, description, tags) and one per platform we publish to, each with what would change. Preselected: the song and the drafts that change; a platform without a tab is opt-in ("new tab"). **Sent / published posts are never touched** (their rows are disabled).
+- A post is built by `assemblePost` (`@wesang/shared`): its title where the platform has one (the package's override, else the song's), the text from the platform's template with the song's links and tags — or the override's full text —, tags as a field where the platform has one, options kept as they are in the tab (a new tab: the platform's defaults from ⚙) with the song's language / audio language where the platform has such fields and the override's options on top.
+- **Apply** saves the chosen parts; only the tabs it changed reload (other tabs keep their unsaved edits); a draft with unsaved edits is marked ⚠ in the list, since they are replaced.
+- Next: "+ Platform" as a checklist; New song → From a Drive folder (create the song, bind the folder, choose the platforms in one go).

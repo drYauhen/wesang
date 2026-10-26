@@ -84,3 +84,17 @@ export function validateSongPackage(raw: unknown): Validation<SongPackage> {
   if (Object.keys(errors).length > 0) return { ok: false, errors }
   return { ok: true, value: raw as unknown as SongPackage }
 }
+
+/** Where a package was read from, and what it says (or why it cannot be used). */
+export interface SongPackageResponse {
+  /** The song's bound Drive folder; null = none bound yet. */
+  folder: { id: string; name: string } | null
+  /** The package file found in it (`<song>.json`, the JSON without a role); null = none. */
+  file: { id: string; name: string; modifiedTime: string } | null
+  package: SongPackage | null
+  /** Not JSON, or not valid against the schema (paths → messages). */
+  errors: Record<string, string> | null
+}
+
+/** The package among a folder's files: the one JSON without a role in brackets (`Mr Handyman.json`). */
+export const isPackageFileName = (name: string) => /\.json$/i.test(name) && !name.includes('[')

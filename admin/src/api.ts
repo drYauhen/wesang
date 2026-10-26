@@ -23,6 +23,7 @@ import type {
   Release,
   ReleaseInput,
   SongStatsResponse,
+  SongPackageResponse,
 } from '@wesang/shared'
 
 export class ApiError extends Error {
@@ -146,6 +147,7 @@ export const api = {
   songVideos: (itemId: string) => request<SongVideosResponse>(`/items/${itemId}/videos`),
   bindSongVideos: (itemId: string, folderId: string, fileIds: string[]) =>
     request<{ ok: true }>(`/items/${itemId}/videos`, { method: 'PUT', body: json({ folderId, fileIds }) }),
+  songPackage: (itemId: string) => request<SongPackageResponse>(`/items/${itemId}/package`),
   unbindSongVideos: (itemId: string) => request<void>(`/items/${itemId}/videos`, { method: 'DELETE' }),
   driveStatus: async () => (await request<{ status: DriveStatus }>('/drive/status')).status,
   connections: async () => (await request<{ connections: Connection[] }>('/connections')).connections,

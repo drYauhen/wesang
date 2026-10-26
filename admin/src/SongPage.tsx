@@ -4,6 +4,7 @@ import { BrandIcon, Button, MenuButton, MenuItem, Modal, Tab, TabList, TabPanel,
 import { DISTRIBUTION_PLATFORMS, type Connection, type Post, type SiteSettings } from '@wesang/shared'
 import { api, type AdminItem, type Platform } from './api'
 import { ItemEditor } from './ItemEditor'
+import { PackageButton } from './PackageDialog'
 import { PostPanel, type TextSource } from './PostPanel'
 import { SongStatsButton } from './SongStatsDialog'
 
@@ -44,6 +45,9 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
     setDirty(dirtyRef.current)
   }, [])
   const isDirty = Object.values(dirty).some(Boolean)
+  // Bumped per tab by a package update: only the tabs it changed start again from what is saved.
+  const [versions, setVersions] = useState<Record<string, number>>({})
+  const bump = (keys: string[]) => setVersions((now) => ({ ...now, ...Object.fromEntries(keys.map((key) => [key, (now[key] ?? 0) + 1])) }))
 
   useEffect(() => {
     api
@@ -118,6 +122,24 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
       <div className="song-heading">
         <h2 className="song-title">{song.title}</h2>
         <div className="editor-actions">
+          {settings && posts && (
+            <PackageButton
+              song={song}
+              posts={posts}
+              settings={settings}
+              labels={labels}
+              dirty={dirty}
+              onApplied={(saved, updated) => {
+                for (const post of updated) markDirty(post.platform, false)
+                if (saved !== song) {
+                  markDirty(SITE_TAB, false)
+                  onSongChange(saved)
+                }
+                setPosts((current) => [...(current ?? []).filter((post) => !updated.some((next) => next.platform === post.platform)), ...updated])
+                bump([...updated.map((post) => post.platform), ...(saved !== song ? [SITE_TAB] : [])])
+              }}
+            />
+          )}
           {sorted.some((post) => post.status === 'published') && <SongStatsButton song={song} labels={labels} />}
           {addable.length > 0 && (
             <MenuButton label="+ Platform" aria-label="Prepare the song for another platform" onAction={(key) => void addPlatform(String(key))}>
@@ -158,6 +180,7 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
 
           <TabPanel id={SITE_TAB} shouldForceMount>
             <ItemEditor
+              key={versions[SITE_TAB] ?? 0}
               showHeading={false}
               item={song}
               defaultKind="song"
@@ -177,7 +200,7 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
             <TabPanel key={post.platform} id={post.platform} shouldForceMount>
               <PostPanel
                 // A new state from the server (published, a link) re-reads the fields.
-                key={`${post.platform}-${post.status}`}
+                key={`${post.platform}-${post.status}-${versions[post.platform] ?? 0}`}
                 song={song}
                 post={post}
                 sources={sources(post.platform)}
