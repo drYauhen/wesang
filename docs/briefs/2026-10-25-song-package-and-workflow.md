@@ -1,6 +1,6 @@
 # Brief: song package file + how we work across Claude app and Claude Code
 
-- **Status:** section 1 `draft` (Eugene is still thinking it over); sections 2 and 3 `done` (2026-10-26: the workflow is in `CLAUDE.md`, the docs are split into `docs/*.md`)
+- **Status:** section 1 `draft` — direction agreed (2026-10-26, see "Direction" below), the format still to be fixed before building; sections 2 and 3 `done` (2026-10-26: the workflow is in `CLAUDE.md`, the docs are split into `docs/*.md`)
 - **Date:** 2026-10-25
 - **Origin:** discussion in the Claude desktop app (not in Claude Code)
 - **Topics:** (1) a "song package" file that Claude prepares and the admin imports; (2) how to keep work transparent between the Claude app and Claude Code; (3) splitting `CLAUDE.md` into smaller docs
@@ -82,6 +82,43 @@ Idea: `description` per post is **optional**. Missing → the admin composes it 
 7. **Title rules:** naming conventions (e.g. language tags in titles) should be written down once as rules Claude follows.
 8. **Where the rules for Claude live:** the registry covers limits; tone, hashtag strategy, title conventions need their own doc (and maybe a Claude skill: "process folder X").
 9. **Covers:** should the package suggest cover frames (timestamps) the admin could extract?
+
+### Direction (Eugene, 2026-10-26)
+
+- **The package is a quick start, one way only: JSON → admin.** Eugene works with an agent (Claude app) on a song's folder — lyrics, style, video, audio. The agent proposes the texts (descriptions, titles, tags per platform); after Eugene agrees, it writes them into the JSON. The admin reads the JSON and **fills the drafts**, nothing is published by the import.
+- **Batch drafts.** From the JSON the admin creates / fills the tabs of **several platforms at once** — Eugene picks which (e.g. 5 of 10) — instead of adding and filling every tab by hand. Each platform gets its own shape from the same data: tags as a separate field (YouTube) or as hashtags in the text (TikTok / Instagram), its limits, its options.
+- Then Eugene reads every tab, fixes what he wants, and publishes what he wants, tab by tab, as today.
+- **No write-back for now** (admin → JSON). After the import the database is the truth; the JSON is the starting point. A sync back may come later "for cleanliness" — not now.
+
+### Folder layout (proposal, Claude Code)
+
+```
+<Song>/
+  wesang.json   ← the package: the song + a section per platform (machine data)
+  lyrics.txt    ← lyrics (written by Eugene; required for meaning — Claude cannot hear audio)
+  style.txt     ← the Suno style prompt
+  notes.md      ← optional: audience, language, what to stress
+  videos/       ← clips (9x16, 16x9, teaser…)
+  audio/        ← mp3 / wav from Suno
+  masters/      ← 4K / 5K masters (left unchecked when binding)
+```
+
+Subfolders already work: the Drive listing is recursive and the binding is per file.
+
+### Proposals for the open questions (Claude Code, 2026-10-26)
+
+1. **Format:** JSON + a JSON Schema in the repo (like the registry): easy for the agent to write, easy for the admin to validate.
+2. **How the admin gets it:** read from the song's bound Drive folder (the service account already reads it; `drive.readonly` is enough for one-way). Manual upload as a fallback.
+3. **Name:** `wesang.json` at the folder's top level.
+4. **Import target:** fills an existing song (bound folder) or creates a hidden one. Touches **only drafts**, never `sent` / `published` posts; shows what will change (a diff per tab) before applying; you choose the platforms.
+5. **Video reference:** the Drive file id (stable across renames) plus the file name for humans.
+6. **Several videos on one platform:** out of scope while `posts` is one per song and platform.
+7.–8. **Rules for the agent** (title conventions, tone, hashtags) in their own doc, e.g. `docs/package-rules.md`; limits come from the registry, not duplicated.
+9. **Covers:** an optional cover frame per post (`coverAt` seconds — Instagram's Cover frame field exists now).
+- **One JSON, not a file per platform:** it mirrors the data (one song + its posts), shared data (title, text, tags, language) is not duplicated, one file = one import with one diff, and 10 platforms are only ~10–20 KB. A platform section can still be split into its own file later without changing the schema.
+- **Lyrics and style stay text files**, not copied into the JSON (one source; humans edit them). The admin can read `lyrics.txt` when it needs the lyrics.
+- **Schema details:** `version`; `updatedAt` / `updatedBy` (`claude-app` / `eugene`); per post the fields of that platform's tab (`title` where it has one, `description` optional — missing = compose from the template, `tags`, `options` with the same ids as `DISTRIBUTION_PLATFORMS` fields, `video`).
+- **If write-back comes later:** the service account needs a write scope and Editor access; it can update a file Eugene created, but creating new files in a personal My Drive probably fails (service accounts have no storage quota) — check then.
 
 ---
 

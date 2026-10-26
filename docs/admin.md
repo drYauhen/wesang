@@ -2,7 +2,7 @@
 
 Separate Worker `admin` (workspace `admin/`) at `admin.wesang.workers.dev`, protected as a whole by Cloudflare Access (Zero Trust team `late-darkness-8fb3`). The Worker also verifies the Access JWT (`admin/worker/access.ts`: signature, issuer, audience + `ADMIN_EMAILS`), fails closed. `ctx.access` is not used: it is not passed to Workers with static assets. Local dev: `DEV_ADMIN_EMAIL` in `admin/.dev.vars`, honoured on localhost only. Same D1 database; migrations stay in the root `migrations/`. The public Worker `hi` has no write endpoints at all.
 
-Login: Cloudflare identity for now; One-time PIN / Google to be added in Zero Trust (policy should be "Emails = 4eugene@gmail.com").
+Login: Cloudflare identity for now (more methods: see [open-questions.md](open-questions.md)).
 
 **Songs are the core record.** A song (`items.kind = 'song'`, renamed from `clip` in `0009`) is the global record of one piece of music: title, description (the `{body}` of the description templates), tags, date, cover, hover frames, its links on every platform, its posts on every platform (`posts`), its uploads (`releases.item_id`) and its videos on Google Drive (`song_videos`). Profiles (channel links) are the other kind. Later the song grows: audio releases (DistroKid / HyperFollow links), stats by ISRC…
 
