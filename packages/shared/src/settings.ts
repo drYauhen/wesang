@@ -20,7 +20,7 @@ export function frameSpeed(id: string): FrameSpeed {
   return FRAME_SPEEDS.find((speed) => speed.id === id) ?? FRAME_SPEEDS[2]
 }
 
-/** A platform's description template (a writing aid: "Compose from template"). */
+/** A platform's description template (used by assemblePost: Fill from the song, + Platform, Refresh drafts). */
 export interface DescriptionTemplate {
   /** {title}, {body}, {links}, {hashtags}. */
   template: string

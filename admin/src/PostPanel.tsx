@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { BrandIcon, Button, Checkbox, Form, MenuButton, MenuItem, ProgressBar, TextField } from '@wesang/ui'
+import { BrandIcon, Button, Checkbox, Form, ProgressBar, TextField } from '@wesang/ui'
 import {
+  assemblePost,
   distributionPlatform,
   parseTags,
-  renderDescription,
   validateRelease,
   type FieldErrors,
   type OptionValues,
@@ -55,20 +55,9 @@ function AppSteps({ platform, steps }: { platform: string; steps: string[] }) {
   )
 }
 
-/** Where the text of another tab comes from, for "Copy from". */
-export interface TextSource {
-  id: string
-  label: string
-  title: string
-  description: string
-  tags: string[]
-}
-
 interface PostPanelProps {
   song: AdminItem
   post: Post
-  /** Other tabs (posts, the We Sang song) to copy text from. */
-  sources: TextSource[]
   labels: Record<string, string>
   settings: SiteSettings | null
   isConnected: boolean
@@ -82,11 +71,11 @@ interface PostPanelProps {
 }
 
 /**
- * One song on one platform. A draft: its own text (exactly what goes out; "Compose from template" helps write it) and options,
+ * One song on one platform. A draft: its own text (exactly what goes out; "Fill from the song" writes it from the song) and options,
  * the file and Publish. Sent / published: what went out, read-only where the
  * platform cannot change it any more.
  */
-export function PostPanel({ song, post, sources, labels, settings, isConnected, onPostChange, onSongChange, onRemoved, isActive, onDirtyChange }: PostPanelProps) {
+export function PostPanel({ song, post, labels, settings, isConnected, onPostChange, onSongChange, onRemoved, isActive, onDirtyChange }: PostPanelProps) {
   // Requests (history, the platform check, the song's Drive videos) start on the first visit.
   const [visited, setVisited] = useState(isActive)
   if (isActive && !visited) setVisited(true)
@@ -178,33 +167,22 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
 
   // Platforms with hashtags in the text keep no separate tags.
   const tags = spec.text.tags === 'field' ? parseTags(tagsText) : []
-  /** The text before the last "Compose from template", for Undo. */
-  const [beforeCompose, setBeforeCompose] = useState<string | null>(null)
+  /** The fields before the last "Fill from the song", for Undo. */
+  const [beforeFill, setBeforeFill] = useState<{ title: string; description: string; tagsText: string; options: OptionValues } | null>(null)
 
-  /** A new text from the template: the song's text, its links minus this platform's own, its tags as hashtags. */
-  function compose() {
+  /**
+   * The tab from the saved song — the one mechanism of "+ Platform" and "Refresh drafts" (assemblePost): the
+   * title, the template's text with the song's links and #hashtags, tags where they are a field, the languages.
+   */
+  function fillFromSong() {
     if (!settings) return
-    setBeforeCompose(description)
-    setDescription(
-      renderDescription({
-        template: settings.templates[post.platform]?.template ?? '{body}',
-        linkLine: settings.templates[post.platform]?.linkLine ?? '{label}: {url}',
-        title: title || song.title,
-        body: song.description ?? '',
-        links: song.links,
-        labels,
-        tags: song.tags,
-        target: post.platform,
-      }),
-    )
-    setMessage(`Composed from the ${spec.label} template (Settings → Platforms → ⚙) with the song’s text, links and tags. Edit it freely: it goes out as it is.`)
-  }
-
-  function copyFrom(source: TextSource) {
-    if (spec.text.title) setTitle(source.title)
-    setDescription(source.description)
-    setTagsText(source.tags.join(', '))
-    setMessage(`Copied from ${source.label}. Save to keep it.`)
+    setBeforeFill({ title, description, tagsText, options })
+    const next = assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options })
+    setTitle(next.title)
+    setDescription(next.description)
+    setTagsText(next.tags.join(', '))
+    setOptions(next.options)
+    setMessage(`Filled from the saved song through the ${spec.label} template (Settings → Platforms → ⚙). Edit it freely: it goes out as it is.`)
   }
 
   async function save(): Promise<Post | null> {
@@ -404,22 +382,30 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
         </div>
       )}
 
-      {isEditable && sources.length > 0 && (
+      {isEditable && (
         <div className="editor-actions">
-          <MenuButton
-            label="Copy from"
-            onAction={(key) => {
-              const source = sources.find((candidate) => candidate.id === key)
-              if (source) copyFrom(source)
-            }}
-          >
-            {sources.map((source) => (
-              <MenuItem key={source.id} id={source.id} textValue={source.label}>
-                {source.id !== 'site' && <BrandIcon brand={source.id} />} {source.label}
-              </MenuItem>
-            ))}
-          </MenuButton>
-          <span className="editor-hint">Title, text and tags of another tab.</span>
+          <Button variant="secondary" onPress={fillFromSong} isDisabled={!settings}>
+            Fill from the song
+          </Button>
+          {beforeFill !== null && (
+            <Button
+              variant="secondary"
+              onPress={() => {
+                setTitle(beforeFill.title)
+                setDescription(beforeFill.description)
+                setTagsText(beforeFill.tagsText)
+                setOptions(beforeFill.options)
+                setBeforeFill(null)
+                setMessage(null)
+              }}
+            >
+              Undo
+            </Button>
+          )}
+          <span className="editor-hint">
+            Replaces {spec.text.title ? 'the title, ' : ''}the text{spec.text.tags === 'field' ? ', the tags' : ''} from the saved We Sang tab, as “+ Platform” and
+            “Refresh drafts” do.
+          </span>
         </div>
       )}
 
@@ -430,32 +416,9 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
         description={`${description.length}${spec.limits.description ? ` / ${spec.limits.description}` : ''} characters · exactly what goes to ${spec.label}${spec.text.tags === 'hashtags' ? ', #hashtags included' : ''}.`}
         multiline
         value={description}
-        onChange={(value) => {
-          setDescription(value)
-          setBeforeCompose(null)
-        }}
+        onChange={setDescription}
         isReadOnly={!isEditable}
       />
-      {isEditable && (
-        <div className="editor-actions">
-          <Button variant="secondary" onPress={compose} isDisabled={!settings}>
-            Compose from template
-          </Button>
-          {beforeCompose !== null && (
-            <Button
-              variant="secondary"
-              onPress={() => {
-                setDescription(beforeCompose)
-                setBeforeCompose(null)
-                setMessage(null)
-              }}
-            >
-              Undo
-            </Button>
-          )}
-          <span className="editor-hint">Replaces the text: song text + links of the song (not {spec.label}'s own) + hashtags.</span>
-        </div>
-      )}
       {post.platform === 'tiktok' && description && <CopyButton text={description} label="Copy caption" />}
       {spec.text.tags === 'field' && (
         <TextField name="tags" label="Tags" description="Comma separated." value={tagsText} onChange={setTagsText} isReadOnly={!isEditable} />

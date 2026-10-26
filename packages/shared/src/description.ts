@@ -1,7 +1,7 @@
-// The description template: an editing tool only. "Compose from template" in a
-// platform tab builds a new text from the song's text, its links (minus the
-// platform's own) and its tags; from then on the text is just the text — it is
-// stored, sent and compared as it is, never rendered again.
+// The description template: an editing tool only. assemblePost (Fill from the
+// song, + Platform, Refresh drafts) builds a platform's text from the song's text,
+// its links (minus the platform's own) and its tags; from then on the text is just
+// the text — it is stored, sent and compared as it is, never rendered again.
 
 /** Link platforms that are the same place as a distribution target. */
 const SAME_PLACE: Record<string, string[]> = {

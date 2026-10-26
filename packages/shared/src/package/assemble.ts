@@ -1,6 +1,7 @@
 // From the song to a platform's post. The song (its We Sang tab) is the master
 // record: platforms are filled from it, never from the package directly (the
-// package only fills the song). The same rules as "Compose from template".
+// package only fills the song). The one mechanism behind Fill from the song,
+// + Platform and Refresh drafts.
 
 import { renderDescription } from '../description.ts'
 import { distributionPlatform, VIDEO_LANGUAGES, type OptionValues, type PostInput } from '../distribute.ts'

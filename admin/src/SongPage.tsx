@@ -4,7 +4,7 @@ import { BrandIcon, Button, MenuButton, MenuItem, Modal, Tab, TabList, TabPanel,
 import { assemblePost, DISTRIBUTION_PLATFORMS, type Connection, type Post, type SiteSettings } from '@wesang/shared'
 import { api, titleOf, type AdminItem, type Platform } from './api'
 import { ItemEditor } from './ItemEditor'
-import { PostPanel, type TextSource } from './PostPanel'
+import { PostPanel } from './PostPanel'
 import { RefreshDraftsButton } from './RefreshDrafts'
 import { SongStatsButton } from './SongStatsDialog'
 
@@ -80,19 +80,6 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
   const unsaved = Object.entries(dirty)
     .filter(([, value]) => value)
     .map(([key]) => tabLabel(key))
-
-  const sources = (except: string): TextSource[] => [
-    ...sorted
-      .filter((post) => post.platform !== except && (post.title || post.description || post.tags.length > 0))
-      .map((post) => ({
-        id: post.platform,
-        label: labels[post.platform] ?? post.platform,
-        title: post.title || song.title,
-        description: post.description,
-        tags: post.tags,
-      })),
-    { id: SITE_TAB, label: 'We Sang (the song)', title: song.title, description: song.description ?? '', tags: song.tags },
-  ]
 
   const replacePost = (next: Post) =>
     setPosts((current) => [...(current ?? []).filter((post) => post.platform !== next.platform), next])
@@ -203,7 +190,6 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
                 key={`${post.platform}-${post.status}-${versions[post.platform] ?? 0}`}
                 song={song}
                 post={post}
-                sources={sources(post.platform)}
                 labels={labels}
                 settings={settings}
                 isConnected={connected.has(post.platform)}

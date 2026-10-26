@@ -127,7 +127,7 @@ export function PlatformSettingsDialog({ platform, settings, labels, onSaved, cl
         <>
           <h3 className="platform-settings-heading">Description template</h3>
           <p className="editor-hint">
-            A writing aid: “Compose from template” in a {spec?.label ?? platform} tab builds a new text from it. After that the
+            A writing aid: “Fill from the song”, “+ Platform” and “Refresh drafts” build a {spec?.label ?? platform} text from it. After that the
             text is just text.
           </p>
           <TextField
