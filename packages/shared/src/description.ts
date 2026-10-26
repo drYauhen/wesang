@@ -47,13 +47,23 @@ export const hashtags = (tags: string[]) =>
     .filter((tag) => tag.length > 1)
     .join(' ')
 
+/**
+ * The title as the first line of a text: it ends like a sentence, so a feed that folds the lines
+ * ("Starlight Some stars are…") still reads right. "Starlight" → "Starlight."; a title already ending
+ * in . ! ? … (also before a closing quote or bracket) stays as it is.
+ */
+export const titleLine = (title: string) => {
+  const text = title.trim()
+  return !text || /[.!?…]["'”’»)\]]*$/u.test(text) ? text : `${text}.`
+}
+
 export function renderDescription({ template, linkLine, title, body, links, labels, tags = [], target }: DescriptionInput): string {
   const own = target ? samePlace(target) : []
   const lines = links
     .filter((link) => !own.includes(link.platform))
     .map((link) => linkLine.replaceAll('{label}', labels[link.platform] ?? link.platform).replaceAll('{url}', link.url))
   return template
-    .replaceAll('{title}', title)
+    .replaceAll('{title}', titleLine(title))
     .replaceAll('{body}', body.trim())
     .replaceAll('{links}', lines.join('\n'))
     .replaceAll('{hashtags}', hashtags(tags))
