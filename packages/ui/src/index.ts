@@ -6,6 +6,7 @@ export { DropZone, FileTrigger, type DropZoneProps, type FileTriggerProps } from
 export { Form, type FormProps } from './components/Form'
 export { IconButton, type IconButtonProps } from './components/IconButton'
 export { LinkButton, type LinkButtonProps } from './components/LinkButton'
+export { LineChart, type LineChartProps, type LineChartSeries } from './components/LineChart'
 export { Masonry, type MasonryProps } from './components/Masonry'
 export { Modal, type ModalProps } from './components/Modal'
 export { Menu, MenuButton, MenuItem, MenuTrigger, type MenuButtonProps, type MenuProps, type MenuItemProps, type MenuTriggerProps } from './components/Menu'

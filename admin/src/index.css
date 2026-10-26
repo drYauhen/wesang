@@ -690,3 +690,87 @@ body {
 .row-badge-link {
   color: inherit;
 }
+
+/* The song's Statistics. */
+.stats-dialog {
+  display: grid;
+  gap: var(--ws-space-4);
+}
+
+.stats-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-3);
+}
+
+.stats-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stats-platform {
+  display: grid;
+  gap: var(--ws-space-1);
+  min-width: 180px;
+  padding: var(--ws-space-3);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
+
+  &[data-off] {
+    opacity: 0.6;
+  }
+}
+
+.stats-platform-key {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  margin-inline-end: var(--ws-space-1);
+  border-radius: 1px;
+  vertical-align: middle;
+}
+
+.stats-platform-total {
+  font-size: var(--ws-font-size-lg);
+  font-weight: var(--ws-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-table-summary {
+  color: var(--ws-text-muted);
+  cursor: pointer;
+}
+
+.stats-table-scroll {
+  max-height: 320px;
+  margin-top: var(--ws-space-2);
+  overflow: auto;
+}
+
+.stats-table {
+  border-collapse: collapse;
+  font-size: var(--ws-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-table-head,
+.stats-table-cell {
+  padding: var(--ws-space-1) var(--ws-space-3);
+  border-bottom: 1px solid var(--ws-border-subtle);
+  text-align: right;
+}
+
+.stats-table-head {
+  color: var(--ws-text-muted);
+  font-weight: var(--ws-font-weight-regular);
+  text-align: left;
+}
+
+.stats-table-cell[data-provisional] {
+  color: var(--ws-text-muted);
+  font-style: italic;
+}

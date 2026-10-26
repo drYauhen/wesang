@@ -22,6 +22,7 @@ import type {
   PostInput,
   Release,
   ReleaseInput,
+  SongStatsResponse,
 } from '@wesang/shared'
 
 export class ApiError extends Error {
@@ -57,6 +58,7 @@ export interface StatsStatus {
 export const api = {
   statsStatus: () => request<StatsStatus>('/stats/status'),
   collectStats: () => request<{ summary: StatsSummary }>('/stats/collect', { method: 'POST' }),
+  songStats: async (id: string) => (await request<SongStatsResponse>(`/stats/items/${id}`)).posts,
   me: () => request<{ email: string }>('/me'),
 
   items: async () => (await request<AdminItemListResponse>('/items')).items,

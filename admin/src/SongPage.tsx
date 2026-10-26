@@ -1,23 +1,40 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useBlocker, useNavigate } from 'react-router'
-import { BrandIcon, Button, MenuButton, MenuItem, Modal, Tab, TabList, TabPanel, Tabs, VisuallyHidden } from '@wesang/ui'
-import { DISTRIBUTION_PLATFORMS, type Connection, type Post, type SiteSettings } from '@wesang/shared'
-import { api, type AdminItem, type Platform } from './api'
-import { ItemEditor } from './ItemEditor'
-import { PostPanel, type TextSource } from './PostPanel'
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useBlocker, useNavigate } from "react-router";
+import {
+  BrandIcon,
+  Button,
+  MenuButton,
+  MenuItem,
+  Modal,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
+  VisuallyHidden,
+} from "@wesang/ui";
+import {
+  DISTRIBUTION_PLATFORMS,
+  type Connection,
+  type Post,
+  type SiteSettings,
+} from "@wesang/shared";
+import { api, type AdminItem, type Platform } from "./api";
+import { ItemEditor } from "./ItemEditor";
+import { PostPanel, type TextSource } from "./PostPanel";
+import { SongStatsButton } from "./SongStatsDialog";
 
 /** Tab of the song's own record: how it shows on the We Sang site. */
-const SITE_TAB = 'site'
+const SITE_TAB = "site";
 
-const ORDER = DISTRIBUTION_PLATFORMS.map((spec) => spec.id)
+const ORDER = DISTRIBUTION_PLATFORMS.map((spec) => spec.id);
 
 interface SongPageProps {
-  song: AdminItem
+  song: AdminItem;
   /** Selected tab from the URL; undefined = the We Sang tab. */
-  tab: string | undefined
-  platforms: Platform[]
-  onSongChange: (song: AdminItem) => void
-  onClose: () => void
+  tab: string | undefined;
+  platforms: Platform[];
+  onSongChange: (song: AdminItem) => void;
+  onClose: () => void;
 }
 
 /**
@@ -27,58 +44,96 @@ interface SongPageProps {
  * survive a switch; a tab with unsaved edits shows a dot, and leaving the song
  * with any asks first.
  */
-export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPageProps) {
-  const navigate = useNavigate()
-  const [posts, setPosts] = useState<Post[] | null>(null)
-  const [settings, setSettings] = useState<SiteSettings | null>(null)
-  const [connections, setConnections] = useState<Connection[]>([])
-  const [error, setError] = useState<string | null>(null)
+export function SongPage({
+  song,
+  tab,
+  platforms,
+  onSongChange,
+  onClose,
+}: SongPageProps) {
+  const navigate = useNavigate();
+  const [posts, setPosts] = useState<Post[] | null>(null);
+  const [settings, setSettings] = useState<SiteSettings | null>(null);
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   // Unsaved edits per tab. The ref is read when a navigation is checked (it can happen in the same tick as a save).
-  const [dirty, setDirty] = useState<Record<string, boolean>>({})
-  const dirtyRef = useRef<Record<string, boolean>>({})
+  const [dirty, setDirty] = useState<Record<string, boolean>>({});
+  const dirtyRef = useRef<Record<string, boolean>>({});
   const markDirty = useCallback((key: string, isDirty: boolean) => {
-    if (Boolean(dirtyRef.current[key]) === isDirty) return
-    dirtyRef.current = { ...dirtyRef.current, [key]: isDirty }
-    setDirty(dirtyRef.current)
-  }, [])
-  const isDirty = Object.values(dirty).some(Boolean)
+    if (Boolean(dirtyRef.current[key]) === isDirty) return;
+    dirtyRef.current = { ...dirtyRef.current, [key]: isDirty };
+    setDirty(dirtyRef.current);
+  }, []);
+  const isDirty = Object.values(dirty).some(Boolean);
 
   useEffect(() => {
     api
       .posts(song.id)
       .then(setPosts)
-      .catch((cause: Error) => setError(cause.message))
-    api.settings().then(setSettings).catch(() => undefined)
-    api.connections().then(setConnections).catch(() => undefined)
-  }, [song.id])
+      .catch((cause: Error) => setError(cause.message));
+    api
+      .settings()
+      .then(setSettings)
+      .catch(() => undefined);
+    api
+      .connections()
+      .then(setConnections)
+      .catch(() => undefined);
+  }, [song.id]);
 
   // Leaving the song (another page, not another tab) with unsaved edits: ask.
   const blocker = useBlocker(
-    ({ nextLocation }) => Object.values(dirtyRef.current).some(Boolean) && !nextLocation.pathname.startsWith(`/items/${song.id}`),
-  )
+    ({ nextLocation }) =>
+      Object.values(dirtyRef.current).some(Boolean) &&
+      !nextLocation.pathname.startsWith(`/items/${song.id}`),
+  );
   // Closing or reloading the browser tab: the browser's own question.
   useEffect(() => {
-    if (!isDirty) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [isDirty])
+    if (!isDirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
 
-  const sorted = useMemo(() => [...(posts ?? [])].sort((a, b) => ORDER.indexOf(a.platform) - ORDER.indexOf(b.platform)), [posts])
-  const labels = useMemo(() => Object.fromEntries(platforms.map((platform) => [platform.id, platform.label])), [platforms])
-  const connected = new Set(connections.map((connection) => connection.platform))
-  const selected = tab && sorted.some((post) => post.platform === tab) ? tab : SITE_TAB
-  const addable = DISTRIBUTION_PLATFORMS.filter((spec) => spec.status === 'available' && !sorted.some((post) => post.platform === spec.id))
-  const path = (key: string) => `/items/${song.id}/${key}`
-  const tabLabel = (key: string) => (key === SITE_TAB ? 'We Sang' : (labels[key] ?? key))
+  const sorted = useMemo(
+    () =>
+      [...(posts ?? [])].sort(
+        (a, b) => ORDER.indexOf(a.platform) - ORDER.indexOf(b.platform),
+      ),
+    [posts],
+  );
+  const labels = useMemo(
+    () =>
+      Object.fromEntries(
+        platforms.map((platform) => [platform.id, platform.label]),
+      ),
+    [platforms],
+  );
+  const connected = new Set(
+    connections.map((connection) => connection.platform),
+  );
+  const selected =
+    tab && sorted.some((post) => post.platform === tab) ? tab : SITE_TAB;
+  const addable = DISTRIBUTION_PLATFORMS.filter(
+    (spec) =>
+      spec.status === "available" &&
+      !sorted.some((post) => post.platform === spec.id),
+  );
+  const path = (key: string) => `/items/${song.id}/${key}`;
+  const tabLabel = (key: string) =>
+    key === SITE_TAB ? "We Sang" : (labels[key] ?? key);
   const unsaved = Object.entries(dirty)
     .filter(([, value]) => value)
-    .map(([key]) => tabLabel(key))
+    .map(([key]) => tabLabel(key));
 
   const sources = (except: string): TextSource[] => [
     ...sorted
-      .filter((post) => post.platform !== except && (post.title || post.description || post.tags.length > 0))
+      .filter(
+        (post) =>
+          post.platform !== except &&
+          (post.title || post.description || post.tags.length > 0),
+      )
       .map((post) => ({
         id: post.platform,
         label: labels[post.platform] ?? post.platform,
@@ -86,19 +141,37 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
         description: post.description,
         tags: post.tags,
       })),
-    { id: SITE_TAB, label: 'We Sang (the song)', title: song.title, description: song.description ?? '', tags: song.tags },
-  ]
+    {
+      id: SITE_TAB,
+      label: "We Sang (the song)",
+      title: song.title,
+      description: song.description ?? "",
+      tags: song.tags,
+    },
+  ];
 
   const replacePost = (next: Post) =>
-    setPosts((current) => [...(current ?? []).filter((post) => post.platform !== next.platform), next])
+    setPosts((current) => [
+      ...(current ?? []).filter((post) => post.platform !== next.platform),
+      next,
+    ]);
 
   async function addPlatform(platform: string) {
     try {
       // An empty draft; "Copy from" fills it.
-      replacePost(await api.savePost(song.id, platform, { title: '', description: '', tags: [], options: {} }))
-      navigate(path(platform))
+      replacePost(
+        await api.savePost(song.id, platform, {
+          title: "",
+          description: "",
+          tags: [],
+          options: {},
+        }),
+      );
+      navigate(path(platform));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not add the platform.')
+      setError(
+        cause instanceof Error ? cause.message : "Could not add the platform.",
+      );
     }
   }
 
@@ -110,22 +183,31 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
         </span>
         <VisuallyHidden>(unsaved changes)</VisuallyHidden>
       </>
-    )
+    );
 
   return (
     <section className="page song-page">
       <div className="song-heading">
         <h2 className="song-title">{song.title}</h2>
-        {addable.length > 0 && (
-          <MenuButton label="+ Platform" aria-label="Prepare the song for another platform" onAction={(key) => void addPlatform(String(key))}>
-            {addable.map((spec) => (
-              <MenuItem key={spec.id} id={spec.id} textValue={spec.label}>
-                <BrandIcon brand={spec.id} /> {spec.label}
-                {!connected.has(spec.id) && ' (not connected)'}
-              </MenuItem>
-            ))}
-          </MenuButton>
-        )}
+        <div className="editor-actions">
+          {sorted.some((post) => post.status === "published") && (
+            <SongStatsButton song={song} labels={labels} />
+          )}
+          {addable.length > 0 && (
+            <MenuButton
+              label="+ Platform"
+              aria-label="Prepare the song for another platform"
+              onAction={(key) => void addPlatform(String(key))}
+            >
+              {addable.map((spec) => (
+                <MenuItem key={spec.id} id={spec.id} textValue={spec.label}>
+                  <BrandIcon brand={spec.id} /> {spec.label}
+                  {!connected.has(spec.id) && " (not connected)"}
+                </MenuItem>
+              ))}
+            </MenuButton>
+          )}
+        </div>
       </div>
       {error && (
         <p className="editor-error" role="alert">
@@ -142,10 +224,19 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
               {dirtyMark(SITE_TAB)}
             </Tab>
             {sorted.map((post) => (
-              <Tab key={post.platform} id={post.platform} href={path(post.platform)}>
-                <BrandIcon brand={post.platform} /> {labels[post.platform] ?? post.platform}
+              <Tab
+                key={post.platform}
+                id={post.platform}
+                href={path(post.platform)}
+              >
+                <BrandIcon brand={post.platform} />{" "}
+                {labels[post.platform] ?? post.platform}
                 <span className="tab-status" data-status={post.status}>
-                  {post.status === 'published' ? '✓' : post.status === 'sent' ? 'sent' : 'draft'}
+                  {post.status === "published"
+                    ? "✓"
+                    : post.status === "sent"
+                      ? "sent"
+                      : "draft"}
                 </span>
                 {dirtyMark(post.platform)}
               </Tab>
@@ -163,9 +254,9 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
               onDirtyChange={(value) => markDirty(SITE_TAB, value)}
               onSaved={(saved) => {
                 // Saved: not dirty any more, before the navigation is checked.
-                markDirty(SITE_TAB, false)
-                onSongChange(saved)
-                onClose()
+                markDirty(SITE_TAB, false);
+                onSongChange(saved);
+                onClose();
               }}
             />
           </TabPanel>
@@ -185,9 +276,13 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
                 onPostChange={replacePost}
                 onSongChange={onSongChange}
                 onRemoved={() => {
-                  markDirty(post.platform, false)
-                  setPosts((current) => (current ?? []).filter((candidate) => candidate.platform !== post.platform))
-                  navigate(path(SITE_TAB), { replace: true })
+                  markDirty(post.platform, false);
+                  setPosts((current) =>
+                    (current ?? []).filter(
+                      (candidate) => candidate.platform !== post.platform,
+                    ),
+                  );
+                  navigate(path(SITE_TAB), { replace: true });
                 }}
               />
             </TabPanel>
@@ -197,21 +292,24 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
 
       <Modal
         title="Unsaved changes"
-        isOpen={blocker.state === 'blocked'}
+        isOpen={blocker.state === "blocked"}
         onOpenChange={(open) => {
-          if (!open) blocker.reset?.()
+          if (!open) blocker.reset?.();
         }}
       >
         <p className="confirm-text">
-          Not saved yet: {unsaved.join(', ')}. Leave “{song.title}” anyway? The changes are lost.
+          Not saved yet: {unsaved.join(", ")}. Leave “{song.title}” anyway? The
+          changes are lost.
         </p>
         <div className="editor-actions">
           <Button variant="secondary" onPress={() => blocker.reset?.()}>
             Stay
           </Button>
-          <Button onPress={() => blocker.proceed?.()}>Leave without saving</Button>
+          <Button onPress={() => blocker.proceed?.()}>
+            Leave without saving
+          </Button>
         </div>
       </Modal>
     </section>
-  )
+  );
 }

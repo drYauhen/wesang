@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import type { PostStats, SongStatsResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
 import { collectStats, type StatsSummary } from './collect.ts'
 
@@ -21,3 +22,36 @@ stats.get('/status', async (c) => {
 
 /** "Collect now": the same run as the Cron's. */
 stats.post('/collect', async (c) => c.json({ summary: await collectStats(c.env, 'manual') }))
+
+/** A song's published posts with everything collected for them (the song's Statistics). */
+stats.get('/items/:id', async (c) => {
+  const db = c.env.DB
+  const id = c.req.param('id')
+  const [posts, snapshots, days] = await db.batch([
+    db.prepare("SELECT id, platform, published_at, remote_url FROM posts WHERE item_id = ? AND status = 'published'").bind(id),
+    db
+      .prepare(
+        `SELECT s.post_id, s.taken_at, s.views, s.likes, s.comments, s.shares, s.saves, s.reach
+         FROM post_snapshots s JOIN posts p ON p.id = s.post_id WHERE p.item_id = ? ORDER BY s.taken_at`,
+      )
+      .bind(id),
+    db
+      .prepare(
+        `SELECT d.post_id, d.day, d.views, d.likes, d.comments, d.shares
+         FROM youtube_daily d JOIN posts p ON p.id = d.post_id WHERE p.item_id = ? ORDER BY d.day`,
+      )
+      .bind(id),
+  ])
+  type Row = Record<string, string | number | null>
+  const byPost = new Map<string, PostStats>(
+    (posts.results as Row[]).map((row) => [
+      row.id as string,
+      { platform: row.platform as string, publishedAt: row.published_at as string | null, remoteUrl: row.remote_url as string | null, snapshots: [], days: [] },
+    ]),
+  )
+  const counts = (row: Row) => ({ views: row.views as number | null, likes: row.likes as number | null, comments: row.comments as number | null, shares: row.shares as number | null })
+  for (const row of snapshots.results as Row[])
+    byPost.get(row.post_id as string)?.snapshots.push({ takenAt: row.taken_at as string, ...counts(row), saves: row.saves as number | null, reach: row.reach as number | null })
+  for (const row of days.results as Row[]) byPost.get(row.post_id as string)?.days.push({ day: row.day as string, ...counts(row) })
+  return c.json({ posts: [...byPost.values()] } satisfies SongStatsResponse)
+})

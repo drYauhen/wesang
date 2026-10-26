@@ -1,0 +1,111 @@
+.ws-line-chart {
+  position: relative;
+  width: 100%;
+  font-family: var(--ws-font-family-sans);
+}
+
+.ws-line-chart-svg {
+  display: block;
+  overflow: visible;
+  border-radius: var(--ws-radius-sm);
+  touch-action: pan-y;
+
+  &:focus-visible {
+    outline: 2px solid var(--ws-focus-ring);
+    outline-offset: 4px;
+  }
+}
+
+.ws-line-chart-grid {
+  stroke: var(--ws-chart-grid);
+  stroke-width: 1;
+}
+
+.ws-line-chart-crosshair {
+  stroke: var(--ws-chart-axis);
+  stroke-width: 1;
+}
+
+.ws-line-chart-tick {
+  fill: var(--ws-text-muted);
+  font-size: var(--ws-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-line-chart-line {
+  fill: none;
+  stroke: var(--ws-line-chart-color);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+
+  &[data-provisional] {
+    stroke-dasharray: 2 5;
+  }
+}
+
+.ws-line-chart-dot {
+  fill: var(--ws-line-chart-color);
+}
+
+/* The surface ring keeps the marker readable where lines cross. */
+.ws-line-chart-marker {
+  fill: var(--ws-line-chart-color);
+  stroke: var(--ws-bg-surface);
+  stroke-width: 2;
+}
+
+.ws-line-chart-label {
+  fill: var(--ws-text-primary);
+  font-size: var(--ws-font-size-sm);
+}
+
+.ws-line-chart-label-key {
+  font-weight: var(--ws-font-weight-bold);
+}
+
+.ws-line-chart-readout {
+  position: absolute;
+  top: 0;
+  left: var(--ws-line-chart-x);
+  min-width: 160px;
+  padding: var(--ws-space-2) var(--ws-space-3);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-bg-raised);
+  box-shadow: var(--ws-shadow-overlay);
+  color: var(--ws-text-primary);
+  font-size: var(--ws-font-size-sm);
+  pointer-events: none;
+  transform: translateX(var(--ws-space-3));
+
+  &[data-side='left'] {
+    transform: translateX(calc(-100% - var(--ws-space-3)));
+  }
+}
+
+.ws-line-chart-readout-title {
+  margin-bottom: var(--ws-space-1);
+  color: var(--ws-text-muted);
+}
+
+.ws-line-chart-readout-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+}
+
+.ws-line-chart-readout-key {
+  flex: none;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.ws-line-chart-readout-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-line-chart-readout-label {
+  color: var(--ws-text-muted);
+}

@@ -24,5 +24,20 @@
   },
   "focus": {
     "ring": { "$type": "color", "$value": "{color.cyan.500}" }
+  },
+  "chart": {
+    "$type": "color",
+    "series": {
+      "1": { "$value": "{color.viz.blue}" },
+      "2": { "$value": "{color.viz.orange}" },
+      "3": { "$value": "{color.viz.aqua}" },
+      "4": { "$value": "{color.viz.yellow}" },
+      "5": { "$value": "{color.viz.magenta}" },
+      "6": { "$value": "{color.viz.green}" },
+      "7": { "$value": "{color.viz.violet}" },
+      "8": { "$value": "{color.viz.red}" }
+    },
+    "grid": { "$value": "{color.ink.700}" },
+    "axis": { "$value": "{color.ink.500}" }
   }
 }
