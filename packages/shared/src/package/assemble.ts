@@ -4,6 +4,7 @@
 
 import { renderDescription } from '../description.ts'
 import { distributionPlatform, VIDEO_LANGUAGES, type OptionValues, type PostInput } from '../distribute.ts'
+import { requirementsFor } from '../requirements.ts'
 import type { SiteSettings } from '../settings.ts'
 
 /** What a post is made of: the song as saved. */
@@ -34,6 +35,8 @@ export function assemblePost({ song, platform, settings, labels, currentOptions 
   const spec = distributionPlatform(platform)
   if (!spec) throw new Error(`Unknown platform ${platform}.`)
   const template = settings.templates[platform]
+  // Hashtags in the text: no more than the platform takes (the first ones — tags are ordered by importance).
+  const hashtagLimit = spec.text.tags === 'hashtags' ? requirementsFor(platform)?.text.hashtags?.value : undefined
   const description = renderDescription({
     template: template?.template ?? '{body}',
     linkLine: template?.linkLine ?? '{label}: {url}',
@@ -41,7 +44,7 @@ export function assemblePost({ song, platform, settings, labels, currentOptions 
     body: song.description ?? '',
     links: song.links,
     labels,
-    tags: song.tags,
+    tags: hashtagLimit === undefined ? song.tags : song.tags.slice(0, hashtagLimit),
     target: platform,
   })
 

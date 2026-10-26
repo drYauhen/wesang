@@ -26,6 +26,7 @@ This file = the core: what the project is, the working rules, the stack. The det
 | [docs/google-drive.md](docs/google-drive.md) | The songs' videos on Google Drive: service account, binding, player, publishing from Drive |
 | [docs/song-folder.md](docs/song-folder.md) | A song's folder on Drive: layout, file names (`Song [Role, marks…].ext`, `Song.json`), scaffolding a new song |
 | [docs/song-package.md](docs/song-package.md) | The chain package → song (We Sang tab, the master record) → platform drafts: `<song>.json`, Load from the package, Refresh drafts |
+| [docs/content-guide.md](docs/content-guide.md) | How we write a song's description and tags (discovery first, at most 5 tags, worked examples) |
 | [docs/data-model.md](docs/data-model.md) | Tables, link order, settings, migrations history |
 | [docs/development.md](docs/development.md) | Upkeep, duplicates to keep in sync, local dev quirks, backups |
 | [docs/open-questions.md](docs/open-questions.md) | Product decisions postponed on purpose |

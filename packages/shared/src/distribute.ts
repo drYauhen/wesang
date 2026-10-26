@@ -475,7 +475,12 @@ export function validateRelease(raw: unknown): Validation<ReleaseInput> {
   }
 
   // Instagram: the caption is the text as it is.
-  if (targets.instagram && (description.match(/(^|\s)#[\p{L}\p{N}_]/gu) ?? []).length > 30) errors.description = 'Instagram: at most 30 hashtags.'
+  // Hashtag limits from the registry (Instagram 5, YouTube 60 — over that YouTube ignores them all).
+  const hashtagCount = (description.match(/(^|\s)#[\p{L}\p{N}_]/gu) ?? []).length
+  for (const platform of Object.keys(targets)) {
+    const limit = requirementsFor(platform)?.text.hashtags?.value
+    if (limit !== undefined && hashtagCount > limit) errors.description = `${distributionPlatform(platform)?.label ?? platform}: at most ${limit} hashtags.`
+  }
   if (targets.instagram && instagramCollaborators(targets.instagram.collaborators).length > 3) errors['targets.instagram.collaborators'] = 'At most 3 collaborators.'
 
   const itemId = typeof data.itemId === 'string' ? data.itemId : ''

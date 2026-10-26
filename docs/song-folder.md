@@ -65,6 +65,8 @@ Eugene creates (or names) the song's folder in the Drive root and asks the agent
 4. Fixes what does not follow these rules yet, only by renaming or moving (never deleting): e.g. a folder named after a video file, or a video lying next to the text files instead of in `Video/`. Files are bound by id, so the admin keeps its bindings.
 5. Reports what it created, renamed or moved, and what already existed.
 
+**Writing files: prefer the Mac's Google Drive folder.** When the agent reaches the song folder through Google Drive for desktop (the Claude app with that folder added, or Claude Code through `~/Library/CloudStorage/GoogleDrive-…`), it writes files there directly: an existing file is overwritten in place and keeps its Drive file id. The Drive connector stays for what the local folder is not needed for — creating folders, renames and moves — and as the fallback.
+
 The Drive connector of the Claude app and of Claude Code works as Eugene (it sees his whole Drive, unlike the admin's service account): write only inside the root folder, and only when asked. It cannot overwrite a file's content — an updated file is created anew and the old one goes to the trash.
 
 Later the agent fills the package JSON from the lyrics, the style and the videos (after Eugene agrees with the texts); the admin imports it one way, into drafts.

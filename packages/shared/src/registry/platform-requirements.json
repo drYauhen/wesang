@@ -3,14 +3,15 @@
   "platforms": {
     "youtube": {
       "label": "YouTube",
-      "verifiedAt": "2026-10-25",
+      "verifiedAt": "2026-10-26",
       "reviewEveryMonths": 6,
       "sources": {
         "upload": { "title": "YouTube Help: Upload videos longer than 15 minutes", "url": "https://support.google.com/youtube/answer/71673" },
         "formats": { "title": "YouTube Help: Supported YouTube file formats", "url": "https://support.google.com/youtube/troubleshooter/2888402" },
         "encoding": { "title": "YouTube Help: Recommended upload encoding settings", "url": "https://support.google.com/youtube/answer/1722171" },
         "shorts": { "title": "YouTube Help: Understand three-minute YouTube Shorts", "url": "https://support.google.com/youtube/answer/15424877" },
-        "api": { "title": "YouTube Data API: Videos resource", "url": "https://developers.google.com/youtube/v3/docs/videos" }
+        "api": { "title": "YouTube Data API: Videos resource", "url": "https://developers.google.com/youtube/v3/docs/videos" },
+        "hashtags": { "title": "YouTube Help: Use hashtags for YouTube videos", "url": "https://support.google.com/youtube/answer/6390658" }
       },
       "video": {
         "sizeBytes": { "max": { "value": 256000000000, "source": "upload", "note": "256 GB or 12 hours, whichever is less" } },
@@ -24,7 +25,8 @@
       "text": {
         "titleChars": { "value": 100, "source": "api" },
         "descriptionBytes": { "value": 5000, "source": "api", "note": "bytes, not characters: non-Latin text fits less" },
-        "tagsTotalChars": { "value": 500, "source": "api", "note": "commas count; a tag with a space counts two extra quote characters" }
+        "tagsTotalChars": { "value": 500, "source": "api", "note": "commas count; a tag with a space counts two extra quote characters" },
+        "hashtags": { "value": 60, "source": "hashtags", "note": "in the title and description: more than 60 and YouTube ignores all of them" }
       },
       "conditions": [
         { "when": "the account is not verified", "rule": "at most 15 minutes", "source": "upload" },
@@ -64,11 +66,12 @@
     },
     "instagram": {
       "label": "Instagram",
-      "verifiedAt": "2026-10-25",
+      "verifiedAt": "2026-10-26",
       "reviewEveryMonths": 6,
       "sources": {
         "reels": { "title": "Instagram Platform: IG User Media (Reel specifications)", "url": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media" },
-        "publishing": { "title": "Instagram Platform: Content publishing", "url": "https://developers.facebook.com/docs/instagram-platform/content-publishing" }
+        "publishing": { "title": "Instagram Platform: Content publishing", "url": "https://developers.facebook.com/docs/instagram-platform/content-publishing" },
+        "hashtagCap": { "title": "Instagram caps posts and Reels at five hashtags (@creators, Dec 2025; as reported)", "url": "https://www.digitaltrends.com/social-media/instagram-now-limits-you-to-five-hashtags-per-post/" }
       },
       "video": {
         "sizeBytes": { "max": { "value": 300000000, "source": "reels" } },
@@ -83,7 +86,7 @@
       },
       "text": {
         "descriptionChars": { "value": 2200, "source": "reels", "note": "the caption" },
-        "hashtags": { "value": 30, "source": "reels" },
+        "hashtags": { "value": 5, "source": "hashtagCap", "note": "since Dec 2025 (rolled out gradually); the API reference still says 30 — whether the API enforces 5 is unconfirmed, we keep to 5" },
         "mentions": { "value": 20, "source": "reels" }
       },
       "publishing": {
