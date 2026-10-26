@@ -117,6 +117,35 @@ driveSongs.get('/items/:id/videos', async (c) => {
       ? { ...now, confirmedAt: own.confirmedAt, missing: false, changed: Boolean(own.md5 && now.md5 && own.md5 !== now.md5) }
       : { ...own, missing: live !== null, changed: false }
   })
+  // Keep the stored facts current (the relay checks ranges against the stored size), except md5:
+  // it stays the one confirmed, to tell a replaced file.
+  const current = results.flatMap((row) => {
+    const now = live?.get(row.file_id)
+    return now && (now.name !== row.name || now.path !== row.path || now.sizeBytes !== row.size_bytes || now.modifiedTime !== row.modified_time) ? [now] : []
+  })
+  if (current.length > 0) {
+    await db.batch(
+      current.map((video) =>
+        db
+          .prepare(
+            `UPDATE song_videos SET name = ?, path = ?, mime_type = ?, size_bytes = ?, duration_ms = ?, width = ?, height = ?, modified_time = ?
+             WHERE item_id = ? AND file_id = ?`,
+          )
+          .bind(
+            video.name,
+            video.path,
+            video.mimeType,
+            video.sizeBytes,
+            video.durationSeconds === null ? null : Math.round(video.durationSeconds * 1000),
+            video.width,
+            video.height,
+            video.modifiedTime,
+            id,
+            video.fileId,
+          ),
+      ),
+    )
+  }
   return c.json<SongVideosResponse>({ folder, videos, driveError })
 })
 
