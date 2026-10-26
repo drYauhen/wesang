@@ -17,7 +17,7 @@ The Last Time/
     The Last Time [Audio, Original].mp3
 ```
 
-- **Folder** = the song's name, cleaned for every file system: without `[ ] < > : " / \ | ? *` and without dots (e.g. "Mr. Handyman" → `Mr Handyman`), no trailing space. The real title (with its dot) lives in the package JSON — the folder name is never used as the title.
+- **Folder** = the song's name, cleaned for every file system: without `[ ] < > : " / \ | ? *` and without dots (e.g. "Mr. Handyman" → `Mr Handyman`), no trailing space, and **only characters typed on a keyboard**: typographic quotes and dashes become plain ones (`’` → `'`, `–` / `—` → `-`), so a search typed by hand finds the files ("I’m Ready" → `I'm Ready`). The real title (with its dot) lives in the package JSON — the folder name is never used as the title.
 - **`Video/`, `Audio/`**: Eugene puts the files in by hand. Masters (4K / 5K) are not made for now.
 - Subfolders are fine anywhere: the admin lists videos recursively and binds them per file (see [google-drive.md](google-drive.md)).
 
