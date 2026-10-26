@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Form, TextField } from '@wesang/ui'
-import { distributionPlatform, renderDescription, type OptionValues, type SiteSettings } from '@wesang/shared'
+import { defaultTemplate, distributionPlatform, renderDescription, type OptionValues, type SiteSettings } from '@wesang/shared'
 import { api } from './api'
 import { PlatformField } from './platformFields'
 import { optionDefaults } from './postOptions'
@@ -151,6 +151,23 @@ export function PlatformSettingsDialog({ platform, settings, labels, onSaved, cl
               clear('linkLine')
             }}
           />
+          {(template !== defaultTemplate(platform).template || linkLine !== defaultTemplate(platform).linkLine) && (
+            <div className="editor-actions">
+              <Button
+                variant="secondary"
+                onPress={() => {
+                  setTemplate(defaultTemplate(platform).template)
+                  setLinkLine(defaultTemplate(platform).linkLine)
+                }}
+              >
+                Use the default
+              </Button>
+              <span className="editor-hint">
+                {spec?.text.linksClickable === false ? 'Links are not clickable here: the default leaves them out.' : ''}
+                {spec && !spec.text.title ? ' No title field here: the default starts with the title.' : ''}
+              </span>
+            </div>
+          )}
           <div>
             <p className="editor-hint">Example (a song on YouTube, Suno, Instagram and TikTok, tags “synthwave, neon rain”):</p>
             <pre className="description-preview">{renderDescription({ template, linkLine, ...EXAMPLE, labels, target: platform })}</pre>

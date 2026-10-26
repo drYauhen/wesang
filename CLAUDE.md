@@ -25,6 +25,7 @@ This file = the core: what the project is, the working rules, the stack. The det
 | [docs/registry.md](docs/registry.md) | The compatibility registry of platform limits and its audit |
 | [docs/google-drive.md](docs/google-drive.md) | The songs' videos on Google Drive: service account, binding, player, publishing from Drive |
 | [docs/song-folder.md](docs/song-folder.md) | A song's folder on Drive: layout, file names (`Song [Role, marks…].ext`, `Song.json`), scaffolding a new song |
+| [docs/song-package.md](docs/song-package.md) | The song package `<song>.json`: what the agent writes (title, text, tags, language) vs what the admin assembles |
 | [docs/data-model.md](docs/data-model.md) | Tables, link order, settings, migrations history |
 | [docs/development.md](docs/development.md) | Upkeep, duplicates to keep in sync, local dev quirks, backups |
 | [docs/open-questions.md](docs/open-questions.md) | Product decisions postponed on purpose |

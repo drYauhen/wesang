@@ -59,7 +59,13 @@ export interface PlatformSpec {
   /** 0 = the platform does not take this field (no limit checked). */
   limits: { title: number; description: number }
   /** How a post's text looks there: a separate title or not, "Description" or "Caption", tags as a field or only as #hashtags inside the text. */
-  text: { title: boolean; body: 'Description' | 'Caption'; tags: 'field' | 'hashtags' }
+  text: {
+    title: boolean
+    body: 'Description' | 'Caption'
+    tags: 'field' | 'hashtags'
+    /** Links in the text open when tapped (else they are plain text: no {links} in the default template). */
+    linksClickable: boolean
+  }
   /** A published post can still be changed through the API (else its tab is read-only once published). */
   editableAfterPublish: boolean
   /** Platform-only fields, besides the common title / description / tags. */
@@ -88,7 +94,8 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     delivery: 'browser-direct',
     oauth: 'google',
     limits: registryLimits('youtube'),
-    text: { title: true, body: 'Description', tags: 'field' },
+    // Not in Shorts (since Aug 2023: support.google.com/youtube/answer/13748639) — plain text there, still copyable.
+    text: { title: true, body: 'Description', tags: 'field', linksClickable: true },
     editableAfterPublish: true,
     note: 'YouTube decides Short vs. regular video from the file: vertical or square and up to 3 minutes becomes a Short.',
     fields: [
@@ -181,7 +188,8 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     oauth: 'tiktok',
     // Inbox drafts take no metadata: the caption is kept here to copy into the TikTok app.
     limits: registryLimits('tiktok'),
-    text: { title: false, body: 'Caption', tags: 'hashtags' },
+    // Caption links stay plain text (the link in the profile is the way).
+    text: { title: false, body: 'Caption', tags: 'hashtags', linksClickable: false },
     editableAfterPublish: false,
     fields: [],
     note: 'Goes to the TikTok inbox as a draft. Add the caption and post it in the TikTok app.',
@@ -201,7 +209,8 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     oauth: 'instagram',
     // The caption is the text as it is (hashtags included).
     limits: registryLimits('instagram'),
-    text: { title: false, body: 'Caption', tags: 'hashtags' },
+    // Caption links stay plain text (bio link, link stickers only).
+    text: { title: false, body: 'Caption', tags: 'hashtags', linksClickable: false },
     editableAfterPublish: false,
     fields: [
       {
@@ -266,7 +275,7 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     status: 'planned',
     delivery: 'temporary-url',
     limits: { title: 255, description: 5000 },
-    text: { title: true, body: 'Description', tags: 'field' },
+    text: { title: true, body: 'Description', tags: 'field', linksClickable: true },
     editableAfterPublish: true,
     fields: [],
   },
@@ -276,7 +285,7 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     status: 'planned',
     delivery: 'browser-direct',
     limits: { title: 128, description: 5000 },
-    text: { title: true, body: 'Description', tags: 'field' },
+    text: { title: true, body: 'Description', tags: 'field', linksClickable: true },
     editableAfterPublish: true,
     fields: [],
   },

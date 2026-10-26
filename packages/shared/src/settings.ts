@@ -1,7 +1,7 @@
 // Site settings: edited in the admin, read by the public site without a redeploy.
 
 import type { Validation } from './admin.ts'
-import { DESCRIPTION_LINK_LINE_DEFAULT, DESCRIPTION_TEMPLATE_DEFAULT } from './description.ts'
+import { DESCRIPTION_LINK_LINE_DEFAULT } from './description.ts'
 import { checkOptions, DISTRIBUTION_PLATFORMS, distributionPlatform, type OptionValues } from './distribute.ts'
 
 /** Wall hover preview speed: how long each frame stays and how long the cross-fade takes. */
@@ -55,11 +55,15 @@ export interface PublicSettingsResponse {
   settings: PublicSettings
 }
 
-/** Where tags are part of the text (TikTok, Instagram) the default template ends with them. */
-export const defaultTemplate = (platform: string): DescriptionTemplate => ({
-  template: distributionPlatform(platform)?.text.tags === 'hashtags' ? DESCRIPTION_TEMPLATE_DEFAULT : '{body}\n\n{links}',
-  linkLine: DESCRIPTION_LINK_LINE_DEFAULT,
-})
+/**
+ * The default template from what the platform's text is: no title field → the title opens the text;
+ * links clickable → the song's links; tags as hashtags → they close it.
+ */
+export function defaultTemplate(platform: string): DescriptionTemplate {
+  const text = distributionPlatform(platform)?.text
+  const parts = [text && !text.title ? '{title}' : null, '{body}', text?.linksClickable === false ? null : '{links}', text?.tags === 'hashtags' ? '{hashtags}' : null]
+  return { template: parts.filter(Boolean).join('\n\n'), linkLine: DESCRIPTION_LINK_LINE_DEFAULT }
+}
 
 /** Platforms with a template: the ones we publish to. */
 export const TEMPLATE_PLATFORMS = DISTRIBUTION_PLATFORMS.filter((spec) => spec.status === 'available').map((spec) => spec.id)
@@ -125,6 +129,10 @@ function postDefaultsFrom(raw: unknown, errors: Record<string, string>): Record<
   return result
 }
 
+/** The default template before titles and link clickability shaped it (Oct 2026). */
+const previousDefault = (platform: string) =>
+  distributionPlatform(platform)?.text.tags === 'hashtags' ? '{body}\n\n{links}\n\n{hashtags}' : '{body}\n\n{links}'
+
 /** Stored rows (key → JSON value) merged onto the defaults; unknown or invalid values are ignored. */
 export function settingsFromRows(rows: Array<{ key: string; value: string }>): SiteSettings {
   const settings: SiteSettings = { ...DEFAULT_SETTINGS, templates: { ...DEFAULT_SETTINGS.templates } }
@@ -147,7 +155,8 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
   for (const platform of TEMPLATE_PLATFORMS) {
     const own = stored[platform]
     settings.templates[platform] = {
-      template: isText(own?.template) ? own.template : (legacy ?? settings.templates[platform].template),
+      // A stored template still equal to the platform's previous default was never chosen: the current default applies.
+      template: isText(own?.template) && own.template !== previousDefault(platform) ? own.template : (legacy ?? settings.templates[platform].template),
       linkLine: isText(own?.linkLine) ? own.linkLine : (legacyLine ?? settings.templates[platform].linkLine),
     }
   }

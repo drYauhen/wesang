@@ -90,6 +90,10 @@ Idea: `description` per post is **optional**. Missing → the admin composes it 
 - Then Eugene reads every tab, fixes what he wants, and publishes what he wants, tab by tab, as today.
 - **No write-back for now** (admin → JSON). After the import the database is the truth; the JSON is the starting point. A sync back may come later "for cleanliness" — not now.
 
+### Content split (agreed, 2026-10-26)
+
+The package holds only the writing — title, description, tags, language (+ optional per-platform overrides, reserved); the admin assembles each platform's post by rules (templates, tags as a field or #hashtags, links only where clickable, limits). Schema v1 and the rules: [docs/song-package.md](../song-package.md). Next: the import into drafts (choose the platforms, a diff per tab).
+
 ### Folder layout (agreed, 2026-10-26)
 
 Layout, file names and scaffolding: [docs/song-folder.md](../song-folder.md) — `<song>.json` (the package), `<song> [Lyrics].txt`, `<song> [Style].txt`, `<song> [Notes].md`, `Video/<song> [Video, Original, 9x16].mp4`, `Audio/<song> [Audio, Original].mp3` — inside the brackets the first element is the codified role, the rest free marks.

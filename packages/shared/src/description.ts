@@ -11,7 +11,6 @@ const SAME_PLACE: Record<string, string[]> = {
 /** Platform ids a link must not have to appear in `target`'s description. */
 export const samePlace = (target: string): string[] => SAME_PLACE[target] ?? [target]
 
-export const DESCRIPTION_TEMPLATE_DEFAULT = '{body}\n\n{links}\n\n{hashtags}'
 export const DESCRIPTION_LINK_LINE_DEFAULT = '{label}: {url}'
 
 export interface DescriptionInput {

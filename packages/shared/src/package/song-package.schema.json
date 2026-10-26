@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "song-package.schema.json",
+  "title": "We Sang song package",
+  "description": "The authored content of one song (<song>.json in its Drive folder): what an agent writes with Eugene. The admin assembles each platform's post from it (templates, tags as a field or #hashtags, links where they are clickable, limits) and imports it one way, into drafts. Lyrics and the Suno style stay in their own text files.",
+  "type": "object",
+  "required": ["version", "song"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "song": {
+      "type": "object",
+      "required": ["title"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "description": "The song's real title, e.g. \"Mr. Handyman\" (the folder name may differ)." },
+        "description": { "type": "string", "description": "The text about the song: the {body} of every platform's description." },
+        "summary": { "type": "string", "description": "Optional short version of the description (one or two sentences). Not used yet." },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Plain words or phrases (\"rock and roll\"), no #: YouTube gets them as tags, TikTok / Instagram as #hashtags (spaces removed)."
+        },
+        "language": { "type": "string", "description": "BCP-47 language of the title and text, e.g. \"en\"." },
+        "audioLanguage": { "type": "string", "description": "BCP-47 language sung, if it differs from `language`." }
+      }
+    },
+    "posts": {
+      "type": "object",
+      "description": "Optional, per platform id (youtube, tiktok, instagram…): only what must differ from what the admin would assemble.",
+      "additionalProperties": { "$ref": "#/$defs/post" }
+    },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "updatedBy": { "type": "string", "description": "Who wrote it last: claude-app, claude-code, eugene…" }
+  },
+  "$defs": {
+    "post": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "description": "Where the platform has a title field." },
+        "description": { "type": "string", "description": "The full text, exactly as it should go out (no template applied)." },
+        "tags": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Instead of the song's tags on this platform." },
+        "options": {
+          "type": "object",
+          "description": "The tab's options by id (e.g. aiGenerated, privacy, audioName); the platform's field ids in DISTRIBUTION_PLATFORMS.",
+          "additionalProperties": { "type": ["string", "boolean", "null"] }
+        },
+        "video": { "type": "string", "description": "The video for this platform: a file name in the song folder, e.g. \"Mr Handyman [Video, Original, 9x16].mp4\"." }
+      }
+    }
+  }
+}
