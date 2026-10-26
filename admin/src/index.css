@@ -666,10 +666,16 @@ body {
   }
 }
 
+.distribute-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-3) var(--ws-space-6);
+}
+
 .distribute-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-items: start;
   gap: var(--ws-space-3);
 }
 

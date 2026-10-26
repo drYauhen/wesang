@@ -56,6 +56,7 @@ export function PlatformField({
       label={field.label}
       description={field.description}
       multiline={field.type === 'textarea'}
+      inputMode={field.type === 'seconds' ? 'decimal' : undefined}
       value={typeof value === 'string' ? value : ''}
       onChange={onChange}
     />

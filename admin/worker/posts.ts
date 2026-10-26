@@ -250,6 +250,7 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
     const remote = youtubeOptions(video)
     if (post.options.privacy && remote.privacy !== post.options.privacy) differences.push(`Visibility on YouTube: ${String(remote.privacy)}`)
     if (typeof post.options.madeForKids === 'boolean' && remote.madeForKids !== post.options.madeForKids) differences.push(`Made for kids on YouTube: ${remote.madeForKids ? 'yes' : 'no'}`)
+    if (typeof post.options.syntheticMedia === 'boolean' && remote.syntheticMedia !== post.options.syntheticMedia) differences.push(`Altered or synthetic content on YouTube: ${remote.syntheticMedia ? 'yes' : 'no'}`)
     if (norm(video.snippet.description) !== norm(post.description)) differences.push('Description: YouTube has a different text.')
     return differences.length > 0 ? result('changed', 'On YouTube, on the connected channel, but different:', differences) : result('ok', 'On YouTube, on the connected channel, as here.')
   }
@@ -262,11 +263,16 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
       return result('other-account', `This Reel belongs to @${media.username}, not the connected ${account.name}.`)
     }
     await adopt()
-    return norm(media.caption ?? '') === norm(post.description)
+    const differences: string[] = []
+    if (norm(media.caption ?? '') !== norm(post.description))
+      differences.push(`Caption on Instagram: “${(media.caption ?? '').slice(0, 140)}${(media.caption ?? '').length > 140 ? '…' : ''}”`)
+    if (typeof post.options.aiGenerated === 'boolean' && typeof media.is_ai_generated === 'boolean' && media.is_ai_generated !== post.options.aiGenerated)
+      differences.push(`AI label on Instagram: ${media.is_ai_generated ? 'yes' : 'no'}`)
+    if (typeof post.options.commentsEnabled === 'boolean' && typeof media.is_comment_enabled === 'boolean' && media.is_comment_enabled !== post.options.commentsEnabled)
+      differences.push(`Comments on Instagram: ${media.is_comment_enabled ? 'on' : 'off'}`)
+    return differences.length === 0
       ? result('ok', 'On Instagram, on the connected account, as here.')
-      : result('changed', 'On Instagram, on the connected account, but the caption differs (Instagram captions cannot be changed through the API).', [
-          `Caption on Instagram: “${(media.caption ?? '').slice(0, 140)}${(media.caption ?? '').length > 140 ? '…' : ''}”`,
-        ])
+      : result('changed', 'On Instagram, on the connected account, but it differs (an Instagram caption and AI label cannot be changed through the API).', differences)
   }
   return result('unchecked', `Checking ${label} is not built.`)
 }

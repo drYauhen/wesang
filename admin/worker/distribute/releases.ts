@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono'
 import {
+  instagramCollaborators,
   validateRelease,
   type ErrorResponse,
   type FieldErrors,
@@ -10,7 +11,7 @@ import {
 import type { AccessVariables } from '../access.ts'
 import { recordPost } from '../posts.ts'
 import { mediaUrl } from '../media.ts'
-import { cleanTemp, containerStatus, createReelsContainer, publishContainer, tempPrefix } from './instagram.ts'
+import { cleanTemp, containerStatus, createReelsContainer, publishContainer, setInstagramComments, tempPrefix } from './instagram.ts'
 import { NotConnectedError } from './google.ts'
 import { isTiktokUploadUrl, relayTiktokChunk, startTiktokUpload, tiktokPublishStatus } from './tiktok.ts'
 import { startYoutubeUpload, youtubeVideoStatus } from './youtube-upload.ts'
@@ -271,10 +272,18 @@ releases.post('/:id/instagram/container', async (c) => {
 
   try {
     await c.env.MEDIA.resumeMultipartUpload(key, uploadId).complete(parts)
+    const { options } = target
+    const song = release.itemId ? await c.env.DB.prepare('SELECT title FROM items WHERE id = ?').bind(release.itemId).first<{ title: string }>() : null
+    const audioName = typeof options.audioName === 'string' && options.audioName.trim() ? options.audioName.trim() : (song?.title ?? '')
     const containerId = await createReelsContainer(c.env, {
       videoUrl: `${c.env.PUBLIC_ORIGIN}${mediaUrl(key)}`,
       caption: release.description,
-      shareToFeed: target.options.shareToFeed !== false,
+      shareToFeed: options.shareToFeed !== false,
+      aiGenerated: options.aiGenerated !== false,
+      audioName,
+      coverAtSeconds: typeof options.coverAt === 'string' && options.coverAt ? Number(options.coverAt) : null,
+      collaborators: instagramCollaborators(options.collaborators),
+      trial: options.trial === 'manual' || options.trial === 'performance' ? options.trial : 'off',
     })
     await setTarget(c.env.DB, id, 'instagram', { status: 'processing', remoteId: containerId })
     return c.json({ containerId })
@@ -301,6 +310,12 @@ releases.post('/:id/instagram/status', async (c) => {
 
     const { mediaId, permalink } = await publishContainer(c.env, target.remoteId)
     await setTarget(db, id, 'instagram', { status: 'done', remoteId: mediaId, remoteUrl: permalink ?? undefined })
+    // Comments can only be switched off once the Reel exists; the Reel is out either way.
+    if (target.options.commentsEnabled === false) {
+      await setInstagramComments(c.env, mediaId, false).catch((error: unknown) =>
+        console.log(JSON.stringify({ message: 'Instagram comments not switched off', id, mediaId, error: error instanceof Error ? error.message : String(error) })),
+      )
+    }
     await cleanTemp(c.env, id)
     await linkItem(db, (await loadRelease(db, id))!)
     console.log(JSON.stringify({ message: 'Distributed', id, platform: 'instagram', remoteId: mediaId, by: c.get('email') }))

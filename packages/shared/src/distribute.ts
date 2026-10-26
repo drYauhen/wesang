@@ -5,7 +5,7 @@
 import type { Validation } from './admin.ts'
 import { requirementsFor } from './requirements.ts'
 
-export type FieldType = 'text' | 'textarea' | 'select' | 'boolean' | 'datetime'
+export type FieldType = 'text' | 'textarea' | 'select' | 'boolean' | 'datetime' | 'seconds'
 
 export interface FieldSpec {
   id: string
@@ -89,6 +89,13 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
         required: true,
       },
       {
+        id: 'syntheticMedia',
+        label: 'Altered or synthetic content',
+        type: 'boolean',
+        description: 'YouTube’s disclosure for realistic content made or changed with AI.',
+        default: true,
+      },
+      {
         id: 'categoryId',
         label: 'Category',
         type: 'select',
@@ -140,6 +147,52 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
         type: 'boolean',
         description: 'Off: the Reel shows only on the Reels tab.',
         default: true,
+      },
+      {
+        id: 'aiGenerated',
+        label: 'Made with AI',
+        type: 'boolean',
+        description: 'Instagram’s “AI info” label. Cannot be added or removed after publishing.',
+        default: true,
+      },
+      {
+        id: 'commentsEnabled',
+        label: 'Allow comments',
+        type: 'boolean',
+        default: true,
+      },
+      {
+        id: 'audioName',
+        label: 'Audio name',
+        type: 'text',
+        description: 'Shown instead of “Original audio”. Empty: the song’s title. Instagram lets it be renamed only once.',
+        default: '',
+      },
+      {
+        id: 'coverAt',
+        label: 'Cover frame (seconds)',
+        type: 'seconds',
+        description: 'The frame used as the cover. Empty: the first frame (Instagram’s default).',
+        default: null,
+      },
+      {
+        id: 'collaborators',
+        label: 'Collaborators',
+        type: 'text',
+        description: 'Up to 3 Instagram usernames, comma separated. Each gets an invite; once accepted, the Reel shows on their profile too.',
+        default: '',
+      },
+      {
+        id: 'trial',
+        label: 'Trial reel',
+        type: 'select',
+        options: [
+          { id: 'off', label: 'No: show it to followers' },
+          { id: 'manual', label: 'Trial: non-followers first, I share it with followers' },
+          { id: 'performance', label: 'Trial: shared with followers automatically if it does well' },
+        ],
+        default: 'off',
+        required: true,
       },
     ],
     note: 'Publishes a public Reel right away: Instagram has no drafts. Vertical 9:16, 3 s – 15 min.',
@@ -225,6 +278,10 @@ export function checkOptions(spec: PlatformSpec, raw: unknown, prefix: string, e
     } else if (field.type === 'select') {
       if (!field.options?.some((option) => option.id === value)) errors[key] = 'Choose an option.'
       out[field.id] = typeof value === 'string' ? value : null
+    } else if (field.type === 'seconds') {
+      const text = typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : ''
+      if (text && !/^\d+(\.\d+)?$/.test(text)) errors[key] = 'Seconds, e.g. 12 or 12.5.'
+      out[field.id] = text || null
     } else if (field.type === 'datetime') {
       if (value !== null && (typeof value !== 'string' || Number.isNaN(Date.parse(value)))) errors[key] = 'Use a valid date and time.'
       else if (typeof value === 'string' && Date.parse(value) < Date.now()) errors[key] = 'Choose a time in the future.'
@@ -236,6 +293,10 @@ export function checkOptions(spec: PlatformSpec, raw: unknown, prefix: string, e
   }
   return out
 }
+
+/** Instagram usernames from "a, @b c" → ['a', 'b', 'c']. */
+export const instagramCollaborators = (raw: unknown): string[] =>
+  typeof raw === 'string' ? raw.split(/[\s,]+/).map((name) => name.replace(/^@/, '')).filter(Boolean) : []
 
 /** Comma-separated text or an array → trimmed, non-empty tags. */
 export function parseTags(raw: unknown): string[] {
@@ -339,6 +400,7 @@ export function validateRelease(raw: unknown): Validation<ReleaseInput> {
 
   // Instagram: the caption is the text as it is.
   if (targets.instagram && (description.match(/(^|\s)#[\p{L}\p{N}_]/gu) ?? []).length > 30) errors.description = 'Instagram: at most 30 hashtags.'
+  if (targets.instagram && instagramCollaborators(targets.instagram.collaborators).length > 3) errors['targets.instagram.collaborators'] = 'At most 3 collaborators.'
 
   const itemId = typeof data.itemId === 'string' ? data.itemId : ''
   if (!itemId) errors.itemId = 'A release belongs to a song.'

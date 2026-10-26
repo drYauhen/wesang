@@ -90,20 +90,44 @@ export async function cleanTemp(env: Env, releaseId?: string) {
   if (keys.length > 0) await env.MEDIA.delete(keys)
 }
 
+export interface ReelsInput {
+  videoUrl: string
+  caption: string
+  shareToFeed: boolean
+  aiGenerated: boolean
+  /** Empty: Instagram's "Original audio". */
+  audioName: string
+  /** The cover frame; null: the first frame. */
+  coverAtSeconds: number | null
+  collaborators: string[]
+  trial: 'off' | 'manual' | 'performance'
+}
+
+const GRADUATION = { manual: 'MANUAL', performance: 'SS_PERFORMANCE' } as const
+
 /** Creates the Reels container from a public video URL. Returns the container id. */
-export async function createReelsContainer(env: Env, input: { videoUrl: string; caption: string; shareToFeed: boolean }) {
+export async function createReelsContainer(env: Env, input: ReelsInput) {
   const { accessToken, userId } = await instagramTokens(env)
-  const { id } = await graph<{ id: string }>(
-    `${GRAPH}/${userId}/media`,
-    form({
-      media_type: 'REELS',
-      video_url: input.videoUrl,
-      caption: input.caption,
-      share_to_feed: String(input.shareToFeed),
-      access_token: accessToken,
-    }),
-  )
+  const params: Record<string, string> = {
+    media_type: 'REELS',
+    video_url: input.videoUrl,
+    caption: input.caption,
+    share_to_feed: String(input.shareToFeed),
+    is_ai_generated: String(input.aiGenerated),
+    access_token: accessToken,
+  }
+  if (input.audioName) params.audio_name = input.audioName
+  if (input.coverAtSeconds !== null) params.thumb_offset = String(Math.round(input.coverAtSeconds * 1000))
+  if (input.collaborators.length > 0) params.collaborators = JSON.stringify(input.collaborators)
+  if (input.trial !== 'off') params.trial_params = JSON.stringify({ graduation_strategy: GRADUATION[input.trial] })
+  const { id } = await graph<{ id: string }>(`${GRAPH}/${userId}/media`, form(params))
   return id
+}
+
+/** Turns comments on a published media item on or off (not possible at creation). */
+export async function setInstagramComments(env: Env, mediaId: string, enabled: boolean) {
+  const { accessToken } = await instagramTokens(env)
+  await graph(`${GRAPH}/${mediaId}`, form({ comment_enabled: String(enabled), access_token: accessToken }))
 }
 
 export type ContainerStatus = 'IN_PROGRESS' | 'FINISHED' | 'ERROR' | 'EXPIRED' | 'PUBLISHED'
@@ -128,8 +152,8 @@ export async function publishContainer(env: Env, containerId: string) {
 /** A published media item as Instagram has it now; null when it is gone. */
 export async function instagramMedia(env: Env, mediaId: string) {
   const { accessToken } = await instagramTokens(env)
-  return graph<{ id: string; caption?: string; permalink?: string; username?: string; timestamp?: string }>(
-    `${GRAPH}/${mediaId}?${new URLSearchParams({ fields: 'id,caption,permalink,username,timestamp', access_token: accessToken })}`,
+  return graph<{ id: string; caption?: string; permalink?: string; username?: string; timestamp?: string; is_ai_generated?: boolean; is_comment_enabled?: boolean }>(
+    `${GRAPH}/${mediaId}?${new URLSearchParams({ fields: 'id,caption,permalink,username,timestamp,is_ai_generated,is_comment_enabled', access_token: accessToken })}`,
   ).catch((error: unknown) => {
     if (error instanceof NotConnectedError) throw error
     return null

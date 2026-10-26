@@ -18,7 +18,7 @@ export interface YoutubeUploadInput {
 
 export async function startYoutubeUpload(env: Env, input: YoutubeUploadInput): Promise<string> {
   const { accessToken } = await youtubeAccessToken(env)
-  const { privacy, madeForKids, categoryId, publishAt } = input.options
+  const { privacy, madeForKids, categoryId, publishAt, syntheticMedia } = input.options
 
   const res = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
     method: 'POST',
@@ -39,6 +39,7 @@ export async function startYoutubeUpload(env: Env, input: YoutubeUploadInput): P
       status: {
         privacyStatus: publishAt ? 'private' : (privacy ?? 'private'),
         selfDeclaredMadeForKids: madeForKids === true,
+        containsSyntheticMedia: syntheticMedia !== false,
         ...(publishAt ? { publishAt: new Date(String(publishAt)).toISOString() } : {}),
       },
     }),
@@ -65,7 +66,7 @@ export async function youtubeVideoStatus(env: Env, videoId: string) {
 export interface VideoResource {
   id: string
   snippet: Record<string, unknown> & { title: string; description: string; tags?: string[]; categoryId: string }
-  status: Record<string, unknown> & { privacyStatus: string; selfDeclaredMadeForKids?: boolean; madeForKids?: boolean; publishAt?: string }
+  status: Record<string, unknown> & { privacyStatus: string; selfDeclaredMadeForKids?: boolean; madeForKids?: boolean; publishAt?: string; containsSyntheticMedia?: boolean }
 }
 
 /** Fields videos.update keeps from the current video (sending a part replaces all of it). */
@@ -104,12 +105,13 @@ export interface YoutubeChange {
 
 /** The body of videos.update: the current writable fields with our changes on top (a part sent is replaced whole). */
 export function youtubeUpdateBody(current: VideoResource, change: YoutubeChange) {
-  const { privacy, madeForKids, categoryId, publishAt } = change.options
+  const { privacy, madeForKids, categoryId, publishAt, syntheticMedia } = change.options
   const snippet: Record<string, unknown> = { ...pick(current.snippet, SNIPPET_WRITABLE), title: change.title, description: change.description, tags: change.tags }
   if (typeof categoryId === 'string') snippet.categoryId = categoryId
   const status: Record<string, unknown> = { ...pick(current.status, STATUS_WRITABLE) }
   if (typeof privacy === 'string') status.privacyStatus = privacy
   if (typeof madeForKids === 'boolean') status.selfDeclaredMadeForKids = madeForKids
+  if (typeof syntheticMedia === 'boolean') status.containsSyntheticMedia = syntheticMedia
   // A schedule only exists for private videos that are not out yet.
   if (status.privacyStatus === 'private' && typeof publishAt === 'string' && Date.parse(publishAt) > Date.now()) status.publishAt = new Date(publishAt).toISOString()
   else delete status.publishAt
@@ -138,6 +140,7 @@ export function youtubeOptions(video: VideoResource): Record<string, string | bo
     madeForKids: video.status.selfDeclaredMadeForKids ?? video.status.madeForKids ?? false,
     categoryId: video.snippet.categoryId,
     publishAt,
+    syntheticMedia: video.status.containsSyntheticMedia ?? false,
   }
 }
 

@@ -430,17 +430,25 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
 
       {spec.fields.length > 0 &&
         (isEditable ? (
-          <div className="distribute-fields">
-            {spec.fields.map((field) => (
-              <PlatformField
-                key={field.id}
-                platform={post.platform}
-                field={field}
-                value={options[field.id] ?? null}
-                onChange={(value) => setOptions((current) => ({ ...current, [field.id]: value }))}
-              />
-            ))}
-          </div>
+          // Switches in one row, then the fields with a label and a hint.
+          <>
+            {[spec.fields.filter((field) => field.type === 'boolean'), spec.fields.filter((field) => field.type !== 'boolean')].map(
+              (group, index) =>
+                group.length > 0 && (
+                  <div key={index} className={index === 0 ? 'distribute-switches' : 'distribute-fields'}>
+                    {group.map((field) => (
+                      <PlatformField
+                        key={field.id}
+                        platform={post.platform}
+                        field={field}
+                        value={options[field.id] ?? null}
+                        onChange={(value) => setOptions((current) => ({ ...current, [field.id]: value }))}
+                      />
+                    ))}
+                  </div>
+                ),
+            )}
+          </>
         ) : (
           <ul className="post-options">
             {optionSummary(spec, post.options).map((line) => (
