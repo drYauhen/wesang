@@ -24,6 +24,7 @@ This file = the core: what the project is, the working rules, the stack. The det
 | [docs/statistics.md](docs/statistics.md) | Collection (Cron, snapshots, YouTube days) and the song's Statistics |
 | [docs/registry.md](docs/registry.md) | The compatibility registry of platform limits and its audit |
 | [docs/google-drive.md](docs/google-drive.md) | The songs' videos on Google Drive: service account, binding, player, publishing from Drive |
+| [docs/song-folder.md](docs/song-folder.md) | A song's folder on Drive: layout, file names (`Song [Role]`, `Song \| Original \| 9x16`), scaffolding a new song |
 | [docs/data-model.md](docs/data-model.md) | Tables, link order, settings, migrations history |
 | [docs/development.md](docs/development.md) | Upkeep, duplicates to keep in sync, local dev quirks, backups |
 | [docs/open-questions.md](docs/open-questions.md) | Product decisions postponed on purpose |

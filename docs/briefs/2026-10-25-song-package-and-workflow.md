@@ -90,33 +90,22 @@ Idea: `description` per post is **optional**. Missing → the admin composes it 
 - Then Eugene reads every tab, fixes what he wants, and publishes what he wants, tab by tab, as today.
 - **No write-back for now** (admin → JSON). After the import the database is the truth; the JSON is the starting point. A sync back may come later "for cleanliness" — not now.
 
-### Folder layout (proposal, Claude Code)
+### Folder layout (agreed, 2026-10-26)
 
-```
-<Song>/
-  wesang.json   ← the package: the song + a section per platform (machine data)
-  lyrics.txt    ← lyrics (written by Eugene; required for meaning — Claude cannot hear audio)
-  style.txt     ← the Suno style prompt
-  notes.md      ← optional: audience, language, what to stress
-  videos/       ← clips (9x16, 16x9, teaser…)
-  audio/        ← mp3 / wav from Suno
-  masters/      ← 4K / 5K masters (left unchecked when binding)
-```
-
-Subfolders already work: the Drive listing is recursive and the binding is per file.
+Layout, file names and scaffolding: [docs/song-folder.md](../song-folder.md) — `Video/`, `Audio/`, `<song> [Lyrics].txt`, `<song> [Style].txt`, `<song> [Notes].md`, `<song> [WeSang].json`; media as `<song> | <variant> | <format>.<ext>`.
 
 ### Proposals for the open questions (Claude Code, 2026-10-26)
 
 1. **Format:** JSON + a JSON Schema in the repo (like the registry): easy for the agent to write, easy for the admin to validate.
 2. **How the admin gets it:** read from the song's bound Drive folder (the service account already reads it; `drive.readonly` is enough for one-way). Manual upload as a fallback.
-3. **Name:** `wesang.json` at the folder's top level.
+3. **Name:** `<song> [WeSang].json` at the folder's top level (see [song-folder.md](../song-folder.md)); the admin finds it by the ` [WeSang].json` ending.
 4. **Import target:** fills an existing song (bound folder) or creates a hidden one. Touches **only drafts**, never `sent` / `published` posts; shows what will change (a diff per tab) before applying; you choose the platforms.
 5. **Video reference:** the Drive file id (stable across renames) plus the file name for humans.
 6. **Several videos on one platform:** out of scope while `posts` is one per song and platform.
 7.–8. **Rules for the agent** (title conventions, tone, hashtags) in their own doc, e.g. `docs/package-rules.md`; limits come from the registry, not duplicated.
 9. **Covers:** an optional cover frame per post (`coverAt` seconds — Instagram's Cover frame field exists now).
 - **One JSON, not a file per platform:** it mirrors the data (one song + its posts), shared data (title, text, tags, language) is not duplicated, one file = one import with one diff, and 10 platforms are only ~10–20 KB. A platform section can still be split into its own file later without changing the schema.
-- **Lyrics and style stay text files**, not copied into the JSON (one source; humans edit them). The admin can read `lyrics.txt` when it needs the lyrics.
+- **Lyrics and style stay text files**, not copied into the JSON (one source; humans edit them). The admin can read `<song> [Lyrics].txt` when it needs the lyrics.
 - **Schema details:** `version`; `updatedAt` / `updatedBy` (`claude-app` / `eugene`); per post the fields of that platform's tab (`title` where it has one, `description` optional — missing = compose from the template, `tags`, `options` with the same ids as `DISTRIBUTION_PLATFORMS` fields, `video`).
 - **If write-back comes later:** the service account needs a write scope and Editor access; it can update a file Eugene created, but creating new files in a personal My Drive probably fails (service accounts have no storage quota) — check then.
 
