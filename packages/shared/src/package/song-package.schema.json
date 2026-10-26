@@ -42,7 +42,7 @@
             "type": "string",
             "minLength": 1
           },
-          "description": "At most 5 (docs/content-guide.md), ordered by importance. Plain words or phrases (\"retro pop\"), no #: YouTube gets them as tags, TikTok / Instagram as #hashtags (spaces removed).",
+          "description": "At most 5 (docs/content-guide.md), ordered by importance. Plain words or phrases (\"retro pop\"), no #: YouTube gets them as tags, TikTok / Instagram as #Hashtags (words joined, each capitalised: #RetroPop).",
           "maxItems": 5
         },
         "language": {

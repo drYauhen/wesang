@@ -18,6 +18,7 @@ How the agent (Claude app, Claude Code) and Eugene write the authored part of a 
   - AI (`ai music`, `ai music video`): the platforms' AI-content switches are set on every publish; an AI tag only reaches the AI-music crowd and can put others off;
   - generic tags: `music`, `fyp`, `viral`, `reels`, `explore`, `new song`…;
   - anything that becomes nonsense as a hashtag (non-letters are removed: `7/8` → `#78`).
+- **Write tags as plain words** (`progressive rock`); the admin makes the hashtags: words joined, each capitalised — `#ProgressiveRock` (hashtags match case-insensitively, so it is the same tag as `#progressiverock`, only readable, and screen readers say the words). Not `progressive_rock`: an underscore makes a different tag.
 
 ## Description
 

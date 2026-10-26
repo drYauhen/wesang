@@ -30,10 +30,20 @@ export interface DescriptionInput {
   target: string | null
 }
 
-/** Tags as hashtags: "neon rain" → #neonrain. */
+/**
+ * Tags as hashtags, each word capitalised: "progressive rock" → #ProgressiveRock,
+ * "70s fashion" → #70sFashion, "BMW cars" → #BMWCars. Hashtags match case-insensitively,
+ * so it is the same tag as #progressiverock, only readable (and screen readers say the words).
+ */
 export const hashtags = (tags: string[]) =>
   tags
-    .map((tag) => `#${tag.replace(/[^\p{L}\p{N}_]/gu, '')}`)
+    .map(
+      (tag) =>
+        `#${tag
+          .split(/[^\p{L}\p{N}]+/u)
+          .map((word) => word.charAt(0).toLocaleUpperCase() + word.slice(1))
+          .join('')}`,
+    )
     .filter((tag) => tag.length > 1)
     .join(' ')
 

@@ -12,7 +12,7 @@ The authored content of one song, in its Drive folder (layout: [song-folder.md](
 - **The song** can be typed by hand or filled from the package (We Sang tab → **Load from the package…**: fills the form, you check and Save).
 - **The platforms are filled from the saved song only**, by rules in the app (`assemblePost`):
   - the description = the platform's template (Settings → Platforms → ⚙): `{title}` where the platform has no title field (TikTok, Instagram), `{body}` = the song's description, `{links}` only where links are clickable (YouTube; not in Shorts, not on TikTok / Instagram), `{hashtags}` where tags live in the text;
-  - tags = YouTube's tags field, or `#hashtags` (spaces removed) on TikTok / Instagram;
+  - tags = YouTube's tags field, or `#Hashtags` on TikTok / Instagram (words joined, each capitalised: `progressive rock` → `#ProgressiveRock`, the same tag as `#progressiverock`);
   - the song's languages → YouTube's language / audio language;
   - other options (AI label, visibility…) as they are in the tab, or the platform's defaults (⚙ → New tabs start with) for a new tab;
   - limits (title / caption length, 30 hashtags…) from the [registry](registry.md).
