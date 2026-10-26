@@ -4,6 +4,7 @@ import { validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, ty
 import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview, type Platform } from './api'
 import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
+import { NO_PENDING_MEDIA, type PendingMedia } from './pendingMedia'
 import { SongVideosField } from './SongVideosField'
 
 interface ItemEditorProps {
@@ -69,6 +70,8 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
   // Remote preview image found via "Fill from link"; imported after the first save of a new item.
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null)
   const [previewStatus, setPreviewStatus] = useState<string | null>(null)
+  // A new item's cover, preview video and Drive videos: applied right after the first save.
+  const [pending, setPending] = useState<PendingMedia>(NO_PENDING_MEDIA)
 
   const platformOptions = useMemo(
     () => platforms.map((p) => ({ id: p.id, label: p.label, icon: <BrandIcon brand={p.id} /> })),
@@ -186,10 +189,17 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
     setFormError(null)
     try {
       let saved = item ? await api.updateItem(item.id, result.value) : await api.createItem(result.value)
-      // A new item gets its cover right away, and any item with a YouTube link but no frames
-      // gets its hover frames; failures here are not fatal.
-      if (!item && previewImageUrl) {
-        saved = await api.importCover(saved.id, previewImageUrl).catch(() => saved)
+      // A new item gets what was chosen before it had an id (its own cover over the link's preview), and any
+      // item with a YouTube link but no frames gets its hover frames; failures here are not fatal.
+      if (!item) {
+        const created = saved
+        if (pending.cover) saved = await api.uploadCover(saved.id, pending.cover).catch(() => created)
+        else if (previewImageUrl) saved = await api.importCover(saved.id, previewImageUrl).catch(() => created)
+        const withCover = saved
+        if (pending.previewVideo) saved = await api.uploadPreviewVideo(saved.id, pending.previewVideo).catch(() => withCover)
+        if (pending.videos && saved.kind === 'song') {
+          await api.bindSongVideos(saved.id, pending.videos.folder.id, pending.videos.fileIds).catch(() => undefined)
+        }
       }
       if (youtubeLink && saved.frameKeys.length === 0) {
         saved = await api.importFrames(saved.id, youtubeLink.url).catch(() => saved)
@@ -328,15 +338,10 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
         </p>
       </fieldset>
 
-      {item ? (
-        <>
-          <CoverField item={item} previewImageUrl={previewImageUrl} onChange={onItemChange} />
-          <HoverPreviewField item={item} youtubeUrl={youtubeLink?.url ?? null} onChange={onItemChange} />
-          {item.kind === 'song' && <SongVideosField song={item} />}
-        </>
-      ) : (
-        <p className="editor-hint">Save the item to add a cover image.</p>
-      )}
+      {/* The same blocks for a new item: what is chosen waits and is applied right after the first save. */}
+      <CoverField item={item} previewImageUrl={previewImageUrl} onChange={onItemChange} pending={pending} onPendingChange={setPending} />
+      <HoverPreviewField item={item} youtubeUrl={youtubeLink?.url ?? null} onChange={onItemChange} pending={pending} onPendingChange={setPending} />
+      {draft.kind === 'song' && <SongVideosField song={item} title={draft.title} pending={pending} onPendingChange={setPending} />}
 
       {formError && (
         <p className="editor-error" role="alert">

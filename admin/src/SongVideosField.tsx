@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button, Checkbox, DialogTrigger, IconButton, Modal, Tooltip, TooltipTrigger } from '@wesang/ui'
 import type { DriveSongFolder, DriveVideo, SongVideosResponse } from '@wesang/shared'
 import { api, type AdminItem } from './api'
+import type { PendingMedia } from './pendingMedia'
 import { compatibility, facts, fullName } from './videoFacts'
 import { PlayVideoButton } from './VideoPlayer'
 
@@ -31,9 +32,11 @@ export function CompatibilityMark({ video }: { video: DriveVideo }) {
 
 
 interface BindDialogProps {
-  song: AdminItem
+  /** For the hint; a new song may have no title yet. */
+  title: string
   current: SongVideosResponse
-  onDone: () => void
+  /** Stores the binding (or, for a new song, keeps it until the first save). */
+  onConfirm: (folder: { id: string; name: string }, videos: DriveVideo[]) => Promise<void>
   close: () => void
 }
 
@@ -42,7 +45,7 @@ interface BindDialogProps {
  * "Change folder"), 2) its videos with checkboxes — all checked when the folder
  * is new to the song, else exactly the confirmed ones — and Confirm.
  */
-function BindDialog({ song, current, onDone, close }: BindDialogProps) {
+function BindDialog({ title, current, onConfirm, close }: BindDialogProps) {
   const [folders, setFolders] = useState<DriveSongFolder[] | null>(null)
   const [folder, setFolder] = useState<{ id: string; name: string } | null>(current.folder)
   const [videos, setVideos] = useState<DriveVideo[] | null>(null)
@@ -82,8 +85,7 @@ function BindDialog({ song, current, onDone, close }: BindDialogProps) {
     setSaving(true)
     setError(null)
     try {
-      await api.bindSongVideos(song.id, folder.id, [...checked])
-      onDone()
+      await onConfirm(folder, (videos ?? []).filter((video) => checked.has(video.fileId)))
       close()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not bind.')
@@ -110,7 +112,7 @@ function BindDialog({ song, current, onDone, close }: BindDialogProps) {
 
       {!folder && (
         <>
-          <p className="editor-hint">Choose the folder of “{song.title}” inside the Drive root folder.</p>
+          <p className="editor-hint">Choose the folder of “{title}” inside the Drive root folder.</p>
           {folders === null && !error && <p className="editor-hint">Loading the folders…</p>}
           <ul className="import-list">
             {folders?.map((candidate) => (
@@ -169,28 +171,23 @@ function BindDialog({ song, current, onDone, close }: BindDialogProps) {
   )
 }
 
-/** Song editor block: the song's folder on Google Drive and its confirmed videos. */
-export function SongVideosField({ song }: { song: AdminItem }) {
-  const [data, setData] = useState<SongVideosResponse | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [version, setVersion] = useState(0)
-
-  useEffect(() => {
-    let alive = true
-    api
-      .songVideos(song.id)
-      .then((loaded) => alive && setData(loaded))
-      .catch((cause: Error) => alive && setError(cause.message))
-    return () => {
-      alive = false
-    }
-  }, [song.id, version])
-
-  async function unbind() {
-    await api.unbindSongVideos(song.id).catch((cause: Error) => setError(cause.message))
-    setVersion((value) => value + 1)
-  }
-
+/** The Videos block: what is bound (or, for a new song, chosen to bind on save), and the binding dialog. */
+function VideosBlock({
+  title,
+  data,
+  error,
+  song,
+  onConfirm,
+  onUnbind,
+}: {
+  title: string
+  data: SongVideosResponse | null
+  error: string | null
+  /** The saved song (plays its videos); null for a new one. */
+  song: AdminItem | null
+  onConfirm: BindDialogProps['onConfirm']
+  onUnbind: () => void
+}) {
   return (
     <fieldset className="editor-links">
       <legend className="field-group-legend">Videos</legend>
@@ -205,7 +202,8 @@ export function SongVideosField({ song }: { song: AdminItem }) {
           <p className="editor-hint">
             {data.folder ? (
               <>
-                Google Drive folder <strong>{data.folder.name}</strong> · {data.videos.length} video{data.videos.length === 1 ? '' : 's'} bound
+                Google Drive folder <strong>{data.folder.name}</strong> · {data.videos.length} video{data.videos.length === 1 ? '' : 's'}{' '}
+                {song ? 'bound' : 'to bind when you save'}
               </>
             ) : (
               'No Google Drive folder yet. Binding is manual: choose the folder, then confirm its videos.'
@@ -224,7 +222,7 @@ export function SongVideosField({ song }: { song: AdminItem }) {
                     </span>
                   </span>
                   {!video.missing && <CompatibilityMark video={video} />}
-                  {!video.missing && <PlayVideoButton songId={song.id} video={video} />}
+                  {song && !video.missing && <PlayVideoButton songId={song.id} video={video} />}
                 </li>
               ))}
             </ul>
@@ -232,12 +230,12 @@ export function SongVideosField({ song }: { song: AdminItem }) {
           <div className="editor-actions">
             <DialogTrigger>
               <Button variant="secondary">{data.folder ? 'Edit files…' : 'Bind a Drive folder…'}</Button>
-              <Modal title={`Videos of “${song.title}”`} size="lg">
-                {({ close }) => <BindDialog song={song} current={data} onDone={() => setVersion((value) => value + 1)} close={close} />}
+              <Modal title={`Videos of “${title}”`} size="lg">
+                {({ close }) => <BindDialog title={title} current={data} onConfirm={onConfirm} close={close} />}
               </Modal>
             </DialogTrigger>
             {data.folder && (
-              <Button variant="secondary" onPress={() => void unbind()}>
+              <Button variant="secondary" onPress={onUnbind}>
                 Unbind folder
               </Button>
             )}
@@ -245,5 +243,78 @@ export function SongVideosField({ song }: { song: AdminItem }) {
         </>
       )}
     </fieldset>
+  )
+}
+
+interface SongVideosFieldProps {
+  /** null: a new song — the binding waits in `pending` and is stored right after the first save. */
+  song: AdminItem | null
+  /** The title as typed (a new song's dialog names it). */
+  title?: string
+  pending?: PendingMedia
+  onPendingChange?: (pending: PendingMedia) => void
+}
+
+/** Song editor block: the song's folder on Google Drive and its confirmed videos. */
+export function SongVideosField({ song, title, pending, onPendingChange }: SongVideosFieldProps) {
+  const [data, setData] = useState<SongVideosResponse | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [version, setVersion] = useState(0)
+
+  const songId = song?.id
+  useEffect(() => {
+    if (!songId) return
+    let alive = true
+    api
+      .songVideos(songId)
+      .then((loaded) => alive && setData(loaded))
+      .catch((cause: Error) => alive && setError(cause.message))
+    return () => {
+      alive = false
+    }
+  }, [songId, version])
+
+  const name = song?.title ?? (title?.trim() || 'the new song')
+  if (!song) {
+    const chosen = pending?.videos ?? null
+    const local: SongVideosResponse = {
+      folder: chosen?.folder ?? null,
+      videos: (chosen?.videos ?? []).map((video) => ({ ...video, confirmedAt: '', missing: false, changed: false })),
+      driveError: null,
+    }
+    return (
+      <VideosBlock
+        title={name}
+        data={local}
+        error={null}
+        song={null}
+        onConfirm={async (folder, videos) => {
+          if (pending) onPendingChange?.({ ...pending, videos: { folder, fileIds: videos.map((video) => video.fileId), videos } })
+        }}
+        onUnbind={() => pending && onPendingChange?.({ ...pending, videos: null })}
+      />
+    )
+  }
+  return (
+    <VideosBlock
+      title={name}
+      data={data}
+      error={error}
+      song={song}
+      onConfirm={async (folder, videos) => {
+        await api.bindSongVideos(
+          song.id,
+          folder.id,
+          videos.map((video) => video.fileId),
+        )
+        setVersion((value) => value + 1)
+      }}
+      onUnbind={() =>
+        void api
+          .unbindSongVideos(song.id)
+          .catch((cause: Error) => setError(cause.message))
+          .then(() => setVersion((value) => value + 1))
+      }
+    />
   )
 }
