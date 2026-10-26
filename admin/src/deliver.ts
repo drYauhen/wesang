@@ -68,7 +68,7 @@ async function toYoutube(release: Release, source: VideoSource, update: Update) 
   if (!videoId) throw new Error('YouTube did not return a video id.')
   const done = await api.releaseResult(release.id, 'youtube', { remoteId: videoId })
   const remote = done.release.targets.find((target) => target.platform === 'youtube')
-  update({ state: 'done', fraction: 1, url: remote?.remoteUrl, message: 'Uploaded. YouTube is processing it.' })
+  update({ state: 'done', fraction: 1, url: remote?.remoteUrl, message: `Uploaded. YouTube is processing it.${done.warning ? ` ${done.warning}` : ''}` })
 }
 
 /** TikTok: chunks to the upload URL (through the Worker either way), then a draft lands in the inbox. */

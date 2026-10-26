@@ -2,7 +2,7 @@
 
 import type { Validation } from './admin.ts'
 import { DESCRIPTION_LINK_LINE_DEFAULT, DESCRIPTION_TEMPLATE_DEFAULT } from './description.ts'
-import { DISTRIBUTION_PLATFORMS, distributionPlatform } from './distribute.ts'
+import { checkOptions, DISTRIBUTION_PLATFORMS, distributionPlatform, type OptionValues } from './distribute.ts'
 
 /** Wall hover preview speed: how long each frame stays and how long the cross-fade takes. */
 export const FRAME_SPEEDS = [
@@ -40,6 +40,8 @@ export interface SiteSettings {
   templates: Record<string, DescriptionTemplate>
   /** Google Drive folder id of the songs' root folder (shared with the service account). */
   driveRootFolder: string | null
+  /** Per platform: the options a new tab starts with (over the platform's own defaults). */
+  postDefaults: Record<string, OptionValues>
 }
 
 /** What the public site may know: only what it uses. */
@@ -69,6 +71,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   instagramAccount: null,
   tiktokAccount: null,
   driveRootFolder: null,
+  postDefaults: {},
   templates: Object.fromEntries(TEMPLATE_PLATFORMS.map((platform) => [platform, defaultTemplate(platform)])),
 }
 
@@ -108,6 +111,20 @@ export function normalizeDriveFolder(value: string): string | null {
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 
+/** Defaults per platform we publish to, checked like a post's options; a schedule is never a default. Errors: `postDefaults.<platform>.<field>`. */
+function postDefaultsFrom(raw: unknown, errors: Record<string, string>): Record<string, OptionValues> {
+  const given = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  const result: Record<string, OptionValues> = {}
+  for (const platform of TEMPLATE_PLATFORMS) {
+    const spec = distributionPlatform(platform)
+    if (!spec || given[platform] === undefined) continue
+    const values = checkOptions(spec, given[platform], `postDefaults.${platform}`, errors)
+    for (const field of spec.fields) if (field.type === 'datetime') delete values[field.id]
+    result[platform] = values
+  }
+  return result
+}
+
 /** Stored rows (key → JSON value) merged onto the defaults; unknown or invalid values are ignored. */
 export function settingsFromRows(rows: Array<{ key: string; value: string }>): SiteSettings {
   const settings: SiteSettings = { ...DEFAULT_SETTINGS, templates: { ...DEFAULT_SETTINGS.templates } }
@@ -119,6 +136,7 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
   if (typeof parsed.instagramAccount === 'string') settings.instagramAccount = normalizeInstagramAccount(parsed.instagramAccount)
   if (isText(parsed.tiktokAccount)) settings.tiktokAccount = parsed.tiktokAccount.trim()
   if (typeof parsed.driveRootFolder === 'string') settings.driveRootFolder = normalizeDriveFolder(parsed.driveRootFolder)
+  settings.postDefaults = postDefaultsFrom(parsed.postDefaults, {})
   // Before templates per platform there was one for all (descriptionTemplate / descriptionLinkLine). Every settings save
   // wrote it, so only a template that differs from the old defaults was really chosen: then it is the starting point.
   const OLD_DEFAULTS = ['{body}\n\n{links}', '{body}\n\n{links}\n\n{hashtags}', DESCRIPTION_LINK_LINE_DEFAULT]
@@ -167,6 +185,7 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
     else if (linkLine.length > DESCRIPTION_LINK_LINE_MAX) errors[`${key}.linkLine`] = `At most ${DESCRIPTION_LINK_LINE_MAX} characters.`
     templates[platform] = { template, linkLine }
   }
+  const postDefaults = postDefaultsFrom(data.postDefaults, errors)
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, templates, driveRootFolder } }
+  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, templates, driveRootFolder, postDefaults } }
 }

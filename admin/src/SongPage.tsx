@@ -96,7 +96,7 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
   async function addPlatform(platform: string) {
     try {
       // An empty draft; "Copy from" fills it.
-      replacePost(await api.savePost(song.id, platform, { title: '', description: '', tags: [], options: {} }))
+      replacePost(await api.savePost(song.id, platform, { title: '', description: '', tags: [], options: settings?.postDefaults[platform] ?? {} }))
       navigate(path(platform))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not add the platform.')

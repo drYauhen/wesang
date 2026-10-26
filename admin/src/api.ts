@@ -139,7 +139,8 @@ export const api = {
   instagramStatus: (releaseId: string) =>
     request<{ status: string; url?: string | null }>(`/releases/${releaseId}/instagram/status`, { method: 'POST' }),
   releaseResult: (releaseId: string, platform: string, result: { remoteId?: string; error?: string }) =>
-    request<{ release: Release }>(`/releases/${releaseId}/${platform}/result`, { method: 'POST', body: json(result) }),
+    request<{ release: Release; warning?: string }>(`/releases/${releaseId}/${platform}/result`, { method: 'POST', body: json(result) }),
+  youtubePlaylists: async () => (await request<{ options: Array<{ id: string; label: string }> }>('/connections/youtube/playlists')).options,
   driveSongFolders: async () => (await request<{ folders: DriveSongFolder[] }>('/drive/song-folders')).folders,
   driveFolderVideos: async (folderId: string) => (await request<{ videos: DriveVideo[] }>(`/drive/folders/${encodeURIComponent(folderId)}/videos`)).videos,
   songVideos: (itemId: string) => request<SongVideosResponse>(`/items/${itemId}/videos`),

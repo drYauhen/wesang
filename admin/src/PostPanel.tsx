@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { BrandIcon, Button, Form, MenuButton, MenuItem, ProgressBar, TextField } from '@wesang/ui'
+import { useEffect, useRef, useState } from 'react'
+import { BrandIcon, Button, Checkbox, Form, MenuButton, MenuItem, ProgressBar, TextField } from '@wesang/ui'
 import {
   distributionPlatform,
   parseTags,
@@ -28,6 +28,32 @@ const cachedCheck = (key: string) => {
 }
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : '')
+
+/** What to do in the platform's app that its API cannot do for us; ticks are only a reminder (not saved). */
+function AppSteps({ platform, steps }: { platform: string; steps: string[] }) {
+  const [done, setDone] = useState<Set<number>>(new Set())
+  return (
+    <fieldset className="app-steps">
+      <legend className="field-group-legend">In the {platform} app, before posting</legend>
+      {steps.map((step, index) => (
+        <Checkbox
+          key={step}
+          isSelected={done.has(index)}
+          onChange={(on) =>
+            setDone((now) => {
+              const next = new Set(now)
+              if (on) next.add(index)
+              else next.delete(index)
+              return next
+            })
+          }
+        >
+          {step}
+        </Checkbox>
+      ))}
+    </fieldset>
+  )
+}
 
 /** Where the text of another tab comes from, for "Copy from". */
 export interface TextSource {
@@ -86,6 +112,11 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
   const checkKey = `${song.id}:${post.platform}:${post.status}:${post.updatedAt}`
   const [check, setCheck] = useState<PostCheck | { error: string } | null>(() => cachedCheck(checkKey))
   const [checkVersion, setCheckVersion] = useState(0)
+  // The latest callback, without making the check depend on a function that is new on every render.
+  const postChanged = useRef(onPostChange)
+  useEffect(() => {
+    postChanged.current = onPostChange
+  })
 
   // This platform's uploads of the song; reloaded after a publish.
   useEffect(() => {
@@ -107,6 +138,8 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
       .then((result) => {
         checkCache.set(checkKey, result)
         if (current) setCheck(result)
+        // The check moved the post on (a TikTok draft found posted): show it as it is now.
+        if (current && result.post) postChanged.current(result.post)
       })
       .catch((error: Error) => current && setCheck({ error: error.message }))
     return () => {
@@ -324,7 +357,7 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
           ) : (
             <>
               <span>
-                {{ ok: '✓', changed: '≠', missing: '✕', 'other-account': '⚠', unchecked: '–' }[check.state]} {check.message}{' '}
+                {{ ok: '✓', changed: '≠', missing: '✕', 'other-account': '⚠', waiting: '…', unchecked: '–' }[check.state]} {check.message}{' '}
                 <span className="editor-hint">({new Date(check.checkedAt).toLocaleTimeString()})</span>
               </span>
               {check.differences.length > 0 && (
@@ -432,7 +465,11 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
         (isEditable ? (
           // Switches in one row, then the fields with a label and a hint.
           <>
-            {[spec.fields.filter((field) => field.type === 'boolean'), spec.fields.filter((field) => field.type !== 'boolean')].map(
+            {[
+              // Editing a published post: only what the platform can still change.
+              spec.fields.filter((field) => field.type === 'boolean' && !(isEditing && field.uploadOnly)),
+              spec.fields.filter((field) => field.type !== 'boolean' && !(isEditing && field.uploadOnly)),
+            ].map(
               (group, index) =>
                 group.length > 0 && (
                   <div key={index} className={index === 0 ? 'distribute-switches' : 'distribute-fields'}>
@@ -456,6 +493,8 @@ export function PostPanel({ song, post, sources, labels, settings, isConnected, 
             ))}
           </ul>
         ))}
+
+      {spec.appSteps && (isDraft || post.status === 'sent') && <AppSteps platform={spec.label} steps={spec.appSteps} />}
 
       {post.status === 'sent' && (
         <div className="editor-field-with-action">

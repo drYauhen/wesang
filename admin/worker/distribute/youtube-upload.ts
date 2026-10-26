@@ -1,3 +1,4 @@
+import { VIDEO_LANGUAGES } from '@wesang/shared'
 import { NotConnectedError, youtubeAccessToken } from './google.ts'
 
 // YouTube adapter (delivery: browser-direct). The Worker opens a resumable upload
@@ -18,9 +19,11 @@ export interface YoutubeUploadInput {
 
 export async function startYoutubeUpload(env: Env, input: YoutubeUploadInput): Promise<string> {
   const { accessToken } = await youtubeAccessToken(env)
-  const { privacy, madeForKids, categoryId, publishAt, syntheticMedia } = input.options
+  const { privacy, madeForKids, categoryId, publishAt, syntheticMedia, notifySubscribers, language, audioLanguage } = input.options
 
-  const res = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
+  const query = new URLSearchParams({ uploadType: 'resumable', part: 'snippet,status' })
+  if (notifySubscribers === false) query.set('notifySubscribers', 'false')
+  const res = await fetch(`https://www.googleapis.com/upload/youtube/v3/videos?${query}`, {
     method: 'POST',
     headers: {
       authorization: `Bearer ${accessToken}`,
@@ -35,6 +38,8 @@ export async function startYoutubeUpload(env: Env, input: YoutubeUploadInput): P
         description: input.description,
         tags: input.tags,
         categoryId: categoryId ?? '10',
+        ...(language ? { defaultLanguage: language } : {}),
+        ...(audioLanguage ? { defaultAudioLanguage: audioLanguage } : {}),
       },
       status: {
         privacyStatus: publishAt ? 'private' : (privacy ?? 'private'),
@@ -105,9 +110,12 @@ export interface YoutubeChange {
 
 /** The body of videos.update: the current writable fields with our changes on top (a part sent is replaced whole). */
 export function youtubeUpdateBody(current: VideoResource, change: YoutubeChange) {
-  const { privacy, madeForKids, categoryId, publishAt, syntheticMedia } = change.options
+  const { privacy, madeForKids, categoryId, publishAt, syntheticMedia, language, audioLanguage } = change.options
   const snippet: Record<string, unknown> = { ...pick(current.snippet, SNIPPET_WRITABLE), title: change.title, description: change.description, tags: change.tags }
   if (typeof categoryId === 'string') snippet.categoryId = categoryId
+  // "Not set" leaves YouTube's value as it is (it cannot be cleared to nothing).
+  if (typeof language === 'string' && language) snippet.defaultLanguage = language
+  if (typeof audioLanguage === 'string' && audioLanguage) snippet.defaultAudioLanguage = audioLanguage
   const status: Record<string, unknown> = { ...pick(current.status, STATUS_WRITABLE) }
   if (typeof privacy === 'string') status.privacyStatus = privacy
   if (typeof madeForKids === 'boolean') status.selfDeclaredMadeForKids = madeForKids
@@ -141,7 +149,44 @@ export function youtubeOptions(video: VideoResource): Record<string, string | bo
     categoryId: video.snippet.categoryId,
     publishAt,
     syntheticMedia: video.status.containsSyntheticMedia ?? false,
+    language: knownLanguage(video.snippet.defaultLanguage),
+    audioLanguage: knownLanguage(video.snippet.defaultAudioLanguage),
   }
+}
+
+/** YouTube's language (e.g. 'en-US') as one of ours ('en'); '' when we do not offer it. */
+function knownLanguage(value: unknown): string {
+  if (typeof value !== 'string' || !value) return ''
+  const ids = VIDEO_LANGUAGES.map((language) => language.id)
+  return ids.includes(value) ? value : ids.includes(value.split('-')[0]) ? value.split('-')[0] : ''
+}
+
+/** The connected channel's playlists (for "Add to playlist"; 1 quota unit per 50). */
+export async function youtubePlaylists(env: Env): Promise<Array<{ id: string; label: string }>> {
+  const { accessToken } = await youtubeAccessToken(env)
+  const playlists: Array<{ id: string; label: string }> = []
+  let pageToken = ''
+  for (let page = 0; page < 4; page++) {
+    const query = new URLSearchParams({ part: 'snippet', mine: 'true', maxResults: '50', ...(pageToken ? { pageToken } : {}) })
+    const res = await fetch(`https://www.googleapis.com/youtube/v3/playlists?${query}`, { headers: { authorization: `Bearer ${accessToken}` } })
+    if (!res.ok) throw await youtubeError(res, 'YouTube refused the playlists')
+    const data = (await res.json()) as { items?: Array<{ id: string; snippet: { title: string } }>; nextPageToken?: string }
+    playlists.push(...(data.items ?? []).map((item) => ({ id: item.id, label: item.snippet.title })))
+    if (!data.nextPageToken) break
+    pageToken = data.nextPageToken
+  }
+  return playlists
+}
+
+/** Adds an own video to an own playlist (50 quota units). */
+export async function addToYoutubePlaylist(env: Env, playlistId: string, videoId: string) {
+  const { accessToken } = await youtubeAccessToken(env)
+  const res = await fetch('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json; charset=UTF-8' },
+    body: JSON.stringify({ snippet: { playlistId, resourceId: { kind: 'youtube#video', videoId } } }),
+  })
+  if (!res.ok) throw await youtubeError(res, 'YouTube refused to add the video to the playlist')
 }
 
 /** Current totals of up to 50 own videos (Data API, real time). */

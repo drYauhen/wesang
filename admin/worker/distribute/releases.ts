@@ -14,7 +14,7 @@ import { mediaUrl } from '../media.ts'
 import { cleanTemp, containerStatus, createReelsContainer, publishContainer, setInstagramComments, tempPrefix } from './instagram.ts'
 import { NotConnectedError } from './google.ts'
 import { isTiktokUploadUrl, relayTiktokChunk, startTiktokUpload, tiktokPublishStatus } from './tiktok.ts'
-import { startYoutubeUpload, youtubeVideoStatus } from './youtube-upload.ts'
+import { addToYoutubePlaylist, startYoutubeUpload, youtubeVideoStatus } from './youtube-upload.ts'
 
 // Releases: one video distributed to several platforms. Each platform is a target
 // with its own status, so one can fail and be retried without the others.
@@ -355,5 +355,15 @@ releases.post('/:id/:platform/result', async (c) => {
   await linkItem(db, (await loadRelease(db, id))!)
   const release = (await loadRelease(db, id))!
   console.log(JSON.stringify({ message: 'Distributed', id, platform, remoteId: body.remoteId, upload: status.uploadStatus, by: c.get('email') }))
-  return c.json<{ release: Release }>({ release })
+
+  // The video is out either way; a playlist that failed is only reported.
+  const playlistId = release.targets.find((target) => target.platform === 'youtube')?.options.playlistId
+  let warning: string | undefined
+  if (typeof playlistId === 'string' && playlistId) {
+    warning = await addToYoutubePlaylist(c.env, playlistId, body.remoteId).then(
+      () => undefined,
+      (error: unknown) => `Uploaded, but not added to the playlist: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
+  return c.json<{ release: Release; warning?: string }>({ release, warning })
 })

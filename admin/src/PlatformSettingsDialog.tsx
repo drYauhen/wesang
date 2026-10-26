@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { Button, Form, TextField } from '@wesang/ui'
-import { distributionPlatform, renderDescription, type SiteSettings } from '@wesang/shared'
+import { distributionPlatform, renderDescription, type OptionValues, type SiteSettings } from '@wesang/shared'
 import { api } from './api'
+import { PlatformField } from './platformFields'
+import { optionDefaults } from './postOptions'
 
 // Settings → Platforms → ⚙: what one platform needs to know — the project's
-// account there (only that one can be connected) and its description template.
+// account there (only that one can be connected), its description template and
+// the options a new tab of the platform starts with.
 // A new platform setting = a branch here, the field in SiteSettings.
 
 /** The template example: a song with these links and tags. */
@@ -56,6 +59,9 @@ export function PlatformSettingsDialog({ platform, settings, labels, onSaved, cl
   const [accountValue, setAccountValue] = useState(account ? (settings[account.key] ?? '') : '')
   const [template, setTemplate] = useState(settings.templates[platform]?.template ?? '')
   const [linkLine, setLinkLine] = useState(settings.templates[platform]?.linkLine ?? '')
+  // A schedule is per post, never a default.
+  const defaultFields = spec?.fields.filter((field) => field.type !== 'datetime') ?? []
+  const [defaults, setDefaults] = useState<OptionValues>(() => (spec ? optionDefaults(spec, settings) : {}))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setSaving] = useState(false)
@@ -68,6 +74,7 @@ export function PlatformSettingsDialog({ platform, settings, labels, onSaved, cl
         ...settings,
         ...(account ? { [account.key]: accountValue.trim() || null } : {}),
         templates: { ...settings.templates, [platform]: { template, linkLine } },
+        ...(defaultFields.length > 0 ? { postDefaults: { ...settings.postDefaults, [platform]: defaults } } : {}),
       }
       onSaved(await api.updateSettings(next))
       close()
@@ -75,7 +82,11 @@ export function PlatformSettingsDialog({ platform, settings, labels, onSaved, cl
       const fields = (cause as { fields?: Record<string, string> }).fields
       if (fields && Object.keys(fields).length > 0) {
         // Field names here are short (template), the server's are full (templates.youtube.template).
-        setErrors(Object.fromEntries(Object.entries(fields).map(([key, value]) => [key.replace(`templates.${platform}.`, ''), value])))
+        setErrors(
+          Object.fromEntries(
+            Object.entries(fields).map(([key, value]) => [key.replace(`templates.${platform}.`, '').replace(`postDefaults.${platform}.`, `targets.${platform}.`), value]),
+          ),
+        )
       } else setError(cause instanceof Error ? cause.message : 'Could not save.')
     } finally {
       setSaving(false)
@@ -143,6 +154,27 @@ export function PlatformSettingsDialog({ platform, settings, labels, onSaved, cl
           <div>
             <p className="editor-hint">Example (a song on YouTube, Suno, Instagram and TikTok, tags “synthwave, neon rain”):</p>
             <pre className="description-preview">{renderDescription({ template, linkLine, ...EXAMPLE, labels, target: platform })}</pre>
+          </div>
+        </>
+      )}
+
+      {defaultFields.length > 0 && (
+        <>
+          <h3 className="platform-settings-heading">New tabs start with</h3>
+          <p className="editor-hint">The options of a new {spec?.label ?? platform} tab; each post can still change them.</p>
+          <div className="distribute-switches">
+            {defaultFields
+              .filter((field) => field.type === 'boolean')
+              .map((field) => (
+                <PlatformField key={field.id} platform={platform} field={field} value={defaults[field.id] ?? null} onChange={(value) => setDefaults((now) => ({ ...now, [field.id]: value }))} />
+              ))}
+          </div>
+          <div className="distribute-fields">
+            {defaultFields
+              .filter((field) => field.type !== 'boolean')
+              .map((field) => (
+                <PlatformField key={field.id} platform={platform} field={field} value={defaults[field.id] ?? null} onChange={(value) => setDefaults((now) => ({ ...now, [field.id]: value }))} />
+              ))}
           </div>
         </>
       )}

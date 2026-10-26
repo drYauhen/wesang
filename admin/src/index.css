@@ -618,6 +618,10 @@ body {
     border-color: var(--ws-accent-secondary);
   }
 
+  &[data-state='waiting'] {
+    border-style: dashed;
+  }
+
   &[data-state='missing'],
   &[data-state='other-account'] {
     border-color: var(--ws-accent-default);
@@ -779,4 +783,14 @@ body {
 .stats-table-cell[data-provisional] {
   color: var(--ws-text-muted);
   font-style: italic;
+}
+
+/* A platform tab's checklist of what only the platform's app can set. */
+.app-steps {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: var(--ws-space-3);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
 }

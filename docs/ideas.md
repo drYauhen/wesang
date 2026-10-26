@@ -8,7 +8,6 @@ Not urgent, not decided: things to build or check some day, research findings. N
 - **R2 orphans:** if the DB update fails right after an upload, the new object stays unreferenced (rare). A cleanup script could compare `items/` keys with `thumbnail_key`.
 - **Publishing — ideas**, roughly by value (YouTube, TikTok inbox drafts and Instagram Reels work; see [publishing.md](publishing.md)):
   - **Cover and frames after the first YouTube upload**: today the song gets them later by hand (Fill from link / Fetch missing frames). Could poll YouTube until processing ends and fetch them automatically.
-  - **TikTok draft → its video automatically**: today "Attach to" in New song from TikTok links a posted draft by hand; could match `video.list` by time after the draft was sent.
   - **Audit of all songs at once**: a Settings button running the post check over every published post and listing the problems (batch `videos.list` by 50 ids to save quota).
   - **Instagram safety**: it publishes at once. A confirmation step before Publish on Instagram, and the token expiry (60 days unused) in Settings → Platforms.
   - **Scheduling for TikTok / Instagram**: their APIs have none. Would need our own scheduler (Cron Trigger + the file kept in R2 until then; storage cost).

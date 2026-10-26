@@ -14,6 +14,7 @@ import type { AccessVariables } from './access.ts'
 import { connectedAccount } from './distribute/accounts.ts'
 import { instagramMedia } from './distribute/instagram.ts'
 import { NotConnectedError } from './distribute/google.ts'
+import { tiktokDraftStatus, tiktokVideos } from './distribute/tiktok.ts'
 import { updateYoutubeVideo, youtubeOptions, youtubeVideo } from './distribute/youtube-upload.ts'
 
 // Posts: a song on one platform (its own text, options and state). The song
@@ -221,7 +222,10 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
   const result = (state: PostCheck['state'], message: string, differences: string[] = []): PostCheck => ({ state, message, differences, checkedAt })
   const spec = distributionPlatform(post.platform)
   const label = spec?.label ?? post.platform
-  if (post.status === 'sent') return result('unchecked', `${label} drafts cannot be read through our access.`)
+  if (post.status === 'sent') {
+    if (post.platform !== 'tiktok' || !post.remoteId) return result('unchecked', `${label} drafts cannot be read through our access.`)
+    return checkTiktokDraft(env, post, result)
+  }
   if (post.status !== 'published') return result('unchecked', 'Not published.')
 
   const account = await connectedAccount(env, post.platform)
@@ -274,7 +278,53 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
       ? result('ok', 'On Instagram, on the connected account, as here.')
       : result('changed', 'On Instagram, on the connected account, but it differs (an Instagram caption and AI label cannot be changed through the API).', differences)
   }
+  if (post.platform === 'tiktok') {
+    const videoId = tiktokVideoId(post)
+    if (!videoId) return result('unchecked', 'No TikTok video id stored for this post.')
+    const video = (await tiktokVideos(env, [videoId]))[0]
+    if (!video) return result('missing', 'Not among the connected account’s public videos: deleted, made private, or posted from another account.')
+    await adopt()
+    // The caption is pasted in the app by hand: compare it with the one prepared here.
+    const caption = video.video_description ?? video.title ?? ''
+    return !post.description.trim() || norm(caption) === norm(post.description)
+      ? result('ok', 'On TikTok, public, on the connected account.')
+      : result('changed', 'On TikTok, but the caption differs from the one prepared here (TikTok captions cannot be changed through the API).', [
+          `Caption on TikTok: “${caption.slice(0, 140)}${caption.length > 140 ? '…' : ''}”`,
+        ])
+  }
   return result('unchecked', `Checking ${label} is not built.`)
+}
+
+const tiktokVideoId = (post: Post) => /\/video\/(\d+)/.exec(post.remoteUrl ?? '')?.[1] ?? (post.remoteId && /^\d+$/.test(post.remoteId) ? post.remoteId : null)
+
+/**
+ * A TikTok draft sent to the inbox: still waiting, or posted. Posted publicly
+ * (and moderated) it gets its post id: the post becomes published with its link,
+ * as "Attach to" / "Save link" would do by hand.
+ */
+async function checkTiktokDraft(env: Env, post: Post, result: (state: PostCheck['state'], message: string, differences?: string[]) => PostCheck): Promise<PostCheck> {
+  const draft = await tiktokDraftStatus(env, post.remoteId!)
+  if (draft.status === 'FAILED') return result('missing', `TikTok could not take the draft (${draft.failReason ?? 'failed'}).`)
+  if (draft.status !== 'PUBLISH_COMPLETE') {
+    return result('waiting', 'Waiting in the TikTok inbox: not posted yet (a deleted draft looks the same — TikTok does not tell).')
+  }
+  if (draft.postIds.length === 0) {
+    return result('waiting', 'Posted in the TikTok app, but not public yet (only you or friends, or still in moderation): no link to take yet.')
+  }
+  const [postId] = draft.postIds
+  const video = (await tiktokVideos(env, [postId]).catch(() => []))[0]
+  if (!video?.share_url) return result('waiting', 'Posted publicly in the TikTok app; its link is not readable yet. Check again later.')
+  const url = new URL(video.share_url)
+  url.search = ''
+  const db = env.DB
+  await db.batch([
+    db
+      .prepare(`UPDATE posts SET status = 'published', remote_id = ?, remote_url = ?, published_at = ${NOW}, updated_at = ${NOW} WHERE id = ?`)
+      .bind(postId, url.toString(), post.id),
+    db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), post.itemId, 'tiktok', url.toString()),
+  ])
+  const extra = draft.postIds.length > 1 ? [`The draft became ${draft.postIds.length} posts; linked the first.`] : []
+  return { ...result('ok', 'Posted in the TikTok app: now published, and the song links to it.', extra), post: (await loadPost(db, post.itemId, 'tiktok'))! }
 }
 
 /** Compares the post with the platform (see PostCheck). */

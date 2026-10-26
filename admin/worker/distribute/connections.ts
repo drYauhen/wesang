@@ -3,6 +3,8 @@ import type { Connection, ErrorResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
 import { revokeTiktok } from './tiktok.ts'
 import { decryptJson } from './tokens.ts'
+import { NotConnectedError } from './google.ts'
+import { youtubePlaylists } from './youtube-upload.ts'
 
 export const connections = new Hono<{ Bindings: Env; Variables: AccessVariables }>()
 
@@ -13,6 +15,15 @@ connections.get('/', async (c) => {
   return c.json<{ connections: Connection[] }>({
     connections: results.map((row) => ({ platform: row.platform, accountName: row.account_name, connectedAt: row.connected_at })),
   })
+})
+
+/** The connected channel's playlists: the options of a YouTube tab's "Add to playlist". */
+connections.get('/youtube/playlists', async (c) => {
+  try {
+    return c.json<{ options: Array<{ id: string; label: string }> }>({ options: await youtubePlaylists(c.env) })
+  } catch (error) {
+    return c.json<ErrorResponse>({ error: error instanceof Error ? error.message : String(error) }, error instanceof NotConnectedError ? 412 : 502)
+  }
 })
 
 /** Forgets the account here and revokes the token at the platform too. */

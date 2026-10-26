@@ -211,6 +211,36 @@ export async function tiktokPublishStatus(env: Env, publishId: string) {
   return call<{ status: TiktokPublishStatus; fail_reason?: string }>(env, '/post/publish/status/fetch/', { publish_id: publishId })
 }
 
+/**
+ * An inbox draft's fate, with the public post ids once it is posted publicly and
+ * moderated. The ids are int64 numbers in the JSON — beyond what a JS number
+ * holds exactly — so they are read from the raw text.
+ */
+export async function tiktokDraftStatus(env: Env, publishId: string): Promise<{ status: TiktokPublishStatus; failReason: string | null; postIds: string[] }> {
+  const res = await fetch(`${API}/post/publish/status/fetch/`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${await tiktokAccessToken(env)}`, 'content-type': 'application/json; charset=UTF-8' },
+    body: JSON.stringify({ publish_id: publishId }),
+  })
+  const text = await res.text()
+  const result = (JSON.parse(text || '{}') as ApiResponse<{ status: TiktokPublishStatus; fail_reason?: string }>) ?? {}
+  if (!res.ok || (result.error && result.error.code !== 'ok') || !result.data) {
+    throw new Error(`TikTok: ${result.error?.message || result.error?.code || `HTTP ${res.status}`}`)
+  }
+  const ids = /"publicaly_available_post_id"\s*:\s*\[([^\]]*)\]/.exec(text)?.[1] ?? ''
+  return { status: result.data.status, failReason: result.data.fail_reason ?? null, postIds: ids.match(/\d+/g) ?? [] }
+}
+
+/** Own public videos by id: what TikTok shows now (caption, link). Missing = deleted, private, or not this account's. */
+export async function tiktokVideos(env: Env, videoIds: string[]) {
+  const data = await call<{ videos?: Array<{ id: string; title?: string; video_description?: string; share_url?: string }> }>(
+    env,
+    '/video/query/?fields=id,title,video_description,share_url',
+    { filters: { video_ids: videoIds.slice(0, 20) } },
+  )
+  return data.videos ?? []
+}
+
 export const tiktok = new Hono<AdminEnv>()
 
 tiktok.get('/start', (c) => {

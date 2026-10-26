@@ -1,7 +1,10 @@
-import type { OptionValues, PlatformSpec } from '@wesang/shared'
+import type { OptionValues, PlatformSpec, SiteSettings } from '@wesang/shared'
 
-export const optionDefaults = (spec: PlatformSpec): OptionValues =>
-  Object.fromEntries(spec.fields.map((field) => [field.id, field.default ?? null]))
+/** What a new tab starts with: the platform's defaults, then the ones chosen in Settings → Platforms → ⚙. */
+export const optionDefaults = (spec: PlatformSpec, settings?: SiteSettings | null): OptionValues => ({
+  ...Object.fromEntries(spec.fields.map((field) => [field.id, field.default ?? null])),
+  ...settings?.postDefaults[spec.id],
+})
 
 /** "Visibility: Private" — a published post's options, read-only. */
 export function optionSummary(spec: PlatformSpec, options: OptionValues): string[] {
@@ -14,7 +17,9 @@ export function optionSummary(spec: PlatformSpec, options: OptionValues): string
           ? 'yes'
           : 'no'
         : field.type === 'select'
-          ? (field.options?.find((option) => option.id === value)?.label ?? String(value))
+          ? field.optionsFrom
+            ? 'yes'
+            : (field.options?.find((option) => option.id === value)?.label ?? String(value))
           : field.type === 'datetime'
             ? new Date(String(value)).toLocaleString()
             : String(value)

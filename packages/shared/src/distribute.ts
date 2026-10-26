@@ -15,7 +15,29 @@ export interface FieldSpec {
   options?: Array<{ id: string; label: string }>
   default?: string | boolean | null
   required?: boolean
+  /** Sent with the upload only: the platform cannot read it back or change it later (hidden when editing a published post). */
+  uploadOnly?: boolean
+  /** A select whose options come from the connected account (loaded by the admin), not from `options`. */
+  optionsFrom?: 'youtubePlaylists'
 }
+
+/** Languages offered for a video's metadata and audio (BCP-47, as YouTube takes them); '' = not set. */
+export const VIDEO_LANGUAGES: Array<{ id: string; label: string }> = [
+  { id: '', label: 'Not set' },
+  { id: 'en', label: 'English' },
+  { id: 'ru', label: 'Russian' },
+  { id: 'uk', label: 'Ukrainian' },
+  { id: 'es', label: 'Spanish' },
+  { id: 'pt', label: 'Portuguese' },
+  { id: 'de', label: 'German' },
+  { id: 'fr', label: 'French' },
+  { id: 'it', label: 'Italian' },
+  { id: 'pl', label: 'Polish' },
+  { id: 'ja', label: 'Japanese' },
+  { id: 'ko', label: 'Korean' },
+  { id: 'zh-Hans', label: 'Chinese (Simplified)' },
+  { id: 'zxx', label: 'No linguistic content' },
+]
 
 /** How the video reaches the platform. */
 export type Delivery =
@@ -44,6 +66,8 @@ export interface PlatformSpec {
   fields: FieldSpec[]
   /** Short note shown in the admin (e.g. why it is planned only). */
   note?: string
+  /** Settings only the platform's own app can set (its API takes none of them here): a checklist in the tab. */
+  appSteps?: string[]
 }
 
 /** Title / description limits from the compatibility registry (0 = the platform takes no such field). */
@@ -96,6 +120,38 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
         default: true,
       },
       {
+        id: 'notifySubscribers',
+        label: 'Notify subscribers',
+        type: 'boolean',
+        description: 'Off for re-uploads and tests. Only at upload.',
+        default: true,
+        uploadOnly: true,
+      },
+      {
+        id: 'language',
+        label: 'Title and description language',
+        type: 'select',
+        options: VIDEO_LANGUAGES,
+        default: '',
+      },
+      {
+        id: 'audioLanguage',
+        label: 'Audio language',
+        type: 'select',
+        options: VIDEO_LANGUAGES,
+        description: 'Helps search and automatic captions.',
+        default: '',
+      },
+      {
+        id: 'playlistId',
+        label: 'Add to playlist',
+        type: 'select',
+        optionsFrom: 'youtubePlaylists',
+        description: 'Right after the upload (50 of the 10,000 daily quota units).',
+        default: '',
+        uploadOnly: true,
+      },
+      {
         id: 'categoryId',
         label: 'Category',
         type: 'select',
@@ -129,6 +185,13 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     editableAfterPublish: false,
     fields: [],
     note: 'Goes to the TikTok inbox as a draft. Add the caption and post it in the TikTok app.',
+    appSteps: [
+      'Paste the caption (Copy caption above)',
+      'More options → turn on “AI-generated content”',
+      'Choose the cover',
+      'Who can watch: Everyone (only a public post gets its link here automatically)',
+      'Comments, Duet, Stitch: as wanted',
+    ],
   },
   {
     id: 'instagram',
@@ -276,7 +339,8 @@ export function checkOptions(spec: PlatformSpec, raw: unknown, prefix: string, e
       if (typeof value !== 'boolean') errors[key] = 'Choose yes or no.'
       out[field.id] = value === true
     } else if (field.type === 'select') {
-      if (!field.options?.some((option) => option.id === value)) errors[key] = 'Choose an option.'
+      // Options of the connected account are not known here: any id (or none) passes.
+      if (field.optionsFrom ? typeof value !== 'string' : !field.options?.some((option) => option.id === value)) errors[key] = 'Choose an option.'
       out[field.id] = typeof value === 'string' ? value : null
     } else if (field.type === 'seconds') {
       const text = typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : ''
@@ -330,13 +394,16 @@ export interface Post {
  *   changed       — there, but differs (see `differences`)
  *   missing       — not there (deleted, or private on another account)
  *   other-account — went out from / lives on another account than the connected one
- *   unchecked     — cannot be checked (not connected, TikTok drafts, no id stored)
+ *   waiting       — sent, not out yet (a TikTok draft still in the inbox, or posted but not public)
+ *   unchecked     — cannot be checked (not connected, no id stored)
  */
 export interface PostCheck {
-  state: 'ok' | 'changed' | 'missing' | 'other-account' | 'unchecked'
+  state: 'ok' | 'changed' | 'missing' | 'other-account' | 'waiting' | 'unchecked'
   message: string
   differences: string[]
   checkedAt: string
+  /** The check changed the post (a TikTok draft found posted: now published, with its link). */
+  post?: Post
 }
 
 export interface PostInput {
