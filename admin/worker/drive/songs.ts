@@ -99,7 +99,13 @@ driveSongs.get('/items/:id/videos', async (c) => {
   let live: Map<string, DriveVideo> | null = null
   let driveError: string | null = null
   try {
-    live = new Map((await folderVideos(c.env, folder.id)).map((video) => [video.fileId, video]))
+    const [info, list] = await Promise.all([folderInfo(c.env, folder.id), folderVideos(c.env, folder.id)])
+    live = new Map(list.map((video) => [video.fileId, video]))
+    // The folder is bound by id: a rename on Drive only changes the name shown.
+    if (info.name !== folder.name) {
+      folder.name = info.name
+      await db.prepare('UPDATE items SET drive_folder_name = ? WHERE id = ?').bind(info.name, id).run()
+    }
   } catch (error) {
     driveError = error instanceof Error ? error.message : String(error)
   }
