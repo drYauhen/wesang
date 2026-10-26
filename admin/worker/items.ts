@@ -158,9 +158,13 @@ items.put('/:id/published', async (c) => {
     return c.json<ErrorResponse>({ error: 'Invalid input', fields: { isPublished: 'Expected true or false.' } }, 422)
   }
   const id = c.req.param('id')
-  const { meta } = await c.env.DB.prepare(`UPDATE items SET is_published = ?, updated_at = ${NOW} WHERE id = ?`)
-    .bind(isPublished ? 1 : 0, id)
+  // The site needs a title: an untitled item stays hidden.
+  const { meta } = await c.env.DB.prepare(`UPDATE items SET is_published = ?, updated_at = ${NOW} WHERE id = ? AND (? = 0 OR trim(title) != '')`)
+    .bind(isPublished ? 1 : 0, id, isPublished ? 1 : 0)
     .run()
+  if (meta.changes === 0 && isPublished && (await c.env.DB.prepare('SELECT 1 FROM items WHERE id = ?').bind(id).first())) {
+    return c.json<ErrorResponse>({ error: 'Give it a title first: the site shows every item by its title.' }, 409)
+  }
   if (meta.changes === 0) return c.json<ErrorResponse>({ error: 'Item not found' }, 404)
 
   console.log(JSON.stringify({ message: isPublished ? 'Item published' : 'Item hidden', id, by: c.get('email') }))

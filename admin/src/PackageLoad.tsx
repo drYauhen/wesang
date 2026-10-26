@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, DialogTrigger, Modal } from '@wesang/ui'
+import { Button, Modal } from '@wesang/ui'
 import type { SongPackage, SongPackageResponse } from '@wesang/shared'
 import { api } from './api'
 
@@ -115,14 +115,19 @@ function LoadDialog({ songId, current, onFill, close }: { songId: string; curren
   )
 }
 
-/** The We Sang tab's "Load from the package…" (a saved song: the package lives in its bound folder). */
-export function PackageLoadButton({ songId, current, onFill }: { songId: string; current: SongFields; onFill: (fields: SongFields) => void }) {
+interface PackageLoadModalProps {
+  isOpen: boolean
+  onOpenChange: (isOpen: boolean) => void
+  songId: string
+  current: SongFields
+  onFill: (fields: SongFields) => void
+}
+
+/** The We Sang tab's "Load from the package…" (a saved song: the package lives in its bound folder); opened from the tab's ⋯ menu. */
+export function PackageLoadModal({ isOpen, onOpenChange, songId, current, onFill }: PackageLoadModalProps) {
   return (
-    <DialogTrigger>
-      <Button variant="secondary">Load from the package…</Button>
-      <Modal title="Load from the song package" size="lg">
-        {({ close }) => <LoadDialog songId={songId} current={current} onFill={onFill} close={close} />}
-      </Modal>
-    </DialogTrigger>
+    <Modal title="Load from the song package" size="lg" isOpen={isOpen} onOpenChange={onOpenChange}>
+      {({ close }) => <LoadDialog songId={songId} current={current} onFill={onFill} close={close} />}
+    </Modal>
   )
 }

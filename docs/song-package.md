@@ -55,7 +55,7 @@ The authored content of one song, in its Drive folder (layout: [song-folder.md](
 
 ## In the admin
 
-- **We Sang tab → Load from the package…** (`PackageLoad.tsx`; `GET /api/items/:id/package` reads the package from the song's bound Drive folder: the JSON without a role at its top level — the one named after the folder first — parsed and checked with `validateSongPackage`, errors listed by path). Shows what changes (title, description, tags, languages), **Fill the form** puts it into the form as unsaved edits (● on the tab); Save stores it. Fields the package leaves out keep the form's.
+- **We Sang tab → ⋯ → Load from the package…** (`PackageLoad.tsx`; `GET /api/items/:id/package` reads the package from the song's bound Drive folder: the JSON without a role at its top level — the one named after the folder first — parsed and checked with `validateSongPackage`, errors listed by path). Shows what changes (title, description, tags, languages), **Fill the form** puts it into the form as unsaved edits (● on the tab); Save stores it. Fields the package leaves out keep the form's.
 - **Refresh drafts…** on the song page (`RefreshDrafts.tsx`): one row per platform we publish to, with what would change in its draft — or "new tab" —, from the **saved** song; preselected: the drafts that change, new tabs opt-in; **sent / published posts are never touched**. Apply saves the chosen drafts; only those tabs reload (others keep unsaved edits; a draft with unsaved edits is marked ⚠). Unsaved edits in the We Sang tab are not included (a warning says so).
 - **+ Platform** adds one tab already filled from the song (the same `assemblePost`).
-- Next: New song → From a Drive folder (create the song from the package, bind the folder, then Refresh drafts).
+- **New song** creates an empty, hidden song at once and opens its page: fill it by hand, or bind its Drive folder (Videos) and ⋯ → Load from the package. (New song from a platform stays as it is for now.)

@@ -809,3 +809,9 @@ body {
 .package-error-title {
   margin: 0;
 }
+
+/* A song's ⋯ menu, top right of the We Sang tab. */
+.editor-more {
+  display: flex;
+  justify-content: flex-end;
+}

@@ -170,3 +170,6 @@ export function mediaUrl(key: string): string {
 export const PREVIEWABLE_PLATFORMS = ['youtube', 'youtube-shorts', 'youtube-music', 'tiktok', 'vimeo']
 
 export type { AdminItem, LinkPreview, Platform }
+
+/** An item's title as shown in the admin: a new song may have none yet. */
+export const titleOf = (item: Pick<AdminItem, 'title' | 'kind'>) => item.title.trim() || (item.kind === 'song' ? 'Untitled song' : 'Untitled')

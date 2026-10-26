@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useNavigate } from 'react-router'
 import { BrandIcon, Button, MenuButton, MenuItem, Modal, Tab, TabList, TabPanel, Tabs, VisuallyHidden } from '@wesang/ui'
 import { assemblePost, DISTRIBUTION_PLATFORMS, type Connection, type Post, type SiteSettings } from '@wesang/shared'
-import { api, type AdminItem, type Platform } from './api'
+import { api, titleOf, type AdminItem, type Platform } from './api'
 import { ItemEditor } from './ItemEditor'
 import { PostPanel, type TextSource } from './PostPanel'
 import { RefreshDraftsButton } from './RefreshDrafts'
@@ -123,7 +123,7 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
   return (
     <section className="page song-page">
       <div className="song-heading">
-        <h2 className="song-title">{song.title}</h2>
+        <h2 className="song-title">{titleOf(song)}</h2>
         <div className="editor-actions">
           {settings && posts && (
             <RefreshDraftsButton

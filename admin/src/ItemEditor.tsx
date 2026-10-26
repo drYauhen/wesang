@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { BrandIcon, Button, Form, Select, Switch, TextField } from '@wesang/ui'
+import { BrandIcon, Button, Form, MenuItem, MoreMenu, Select, Switch, TextField } from '@wesang/ui'
 import { VIDEO_LANGUAGES, validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, type ItemKind, type LinkInput } from '@wesang/shared'
 import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview, type Platform } from './api'
 import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
-import { PackageLoadButton } from './PackageLoad'
+import { PackageLoadModal } from './PackageLoad'
 import { NO_PENDING_MEDIA, type PendingMedia } from './pendingMedia'
 import { SongVideosField } from './SongVideosField'
 
@@ -85,6 +85,7 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
   const [previewStatus, setPreviewStatus] = useState<string | null>(null)
   // A new item's cover, preview video and Drive videos: applied right after the first save.
   const [pending, setPending] = useState<PendingMedia>(NO_PENDING_MEDIA)
+  const [isLoadingPackage, setLoadingPackage] = useState(false)
 
   const platformOptions = useMemo(
     () => platforms.map((p) => ({ id: p.id, label: p.label, icon: <BrandIcon brand={p.id} /> })),
@@ -241,6 +242,33 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
         </h2>
       )}
 
+      {item?.kind === 'song' && (
+        // The song's secondary actions; more will come here.
+        <div className="editor-more">
+          <MoreMenu aria-label="Song actions" onAction={(key) => key === 'load-package' && setLoadingPackage(true)}>
+            <MenuItem id="load-package" textValue="Load from the package">
+              Load from the package…
+            </MenuItem>
+          </MoreMenu>
+          <PackageLoadModal
+            isOpen={isLoadingPackage}
+            onOpenChange={setLoadingPackage}
+            songId={item.id}
+            current={{
+              title: draft.title,
+              description: draft.description,
+              tags: tagsText.split(',').map((tag) => tag.trim()).filter(Boolean),
+              language: draft.language ?? null,
+              audioLanguage: draft.audioLanguage ?? null,
+            }}
+            onFill={(fields) => {
+              update({ title: fields.title, description: fields.description, language: fields.language, audioLanguage: fields.audioLanguage })
+              setTagsText(fields.tags.join(', '))
+            }}
+          />
+        </div>
+      )}
+
       <div className="editor-title-row">
         <TextField name="title" label="Title" value={draft.title} onChange={(title) => update({ title })} autoFocus />
         <Button variant="secondary" isDisabled={!previewableLink} onPress={fetchTitle} className="editor-inline-action">
@@ -323,19 +351,6 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
         </div>
       )}
 
-      {item?.kind === 'song' && (
-        <div className="editor-actions">
-          <PackageLoadButton
-            songId={item.id}
-            current={{ title: draft.title, description: draft.description, tags: tagsText.split(',').map((tag) => tag.trim()).filter(Boolean), language: draft.language ?? null, audioLanguage: draft.audioLanguage ?? null }}
-            onFill={(fields) => {
-              update({ title: fields.title, description: fields.description, language: fields.language, audioLanguage: fields.audioLanguage })
-              setTagsText(fields.tags.join(', '))
-            }}
-          />
-          <span className="editor-hint">Fills these fields from the song package in its Drive folder; then Save.</span>
-        </div>
-      )}
 
       <fieldset className="editor-links">
         <legend className="field-group-legend">Links</legend>

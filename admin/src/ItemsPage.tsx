@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { BrandIcon, Button, DialogTrigger, LinkButton, MenuItem, Popover, SortableList, SplitButton, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import type { ItemKind } from '@wesang/shared'
 import { SONG_SOURCES, youtubeVideoId } from '@wesang/shared'
-import { api, mediaUrl, type AdminItem } from './api'
+import { api, mediaUrl, titleOf, type AdminItem } from './api'
 
 interface ItemsPageProps {
   items: AdminItem[]
@@ -15,10 +16,23 @@ interface ItemsPageProps {
 export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPageProps) {
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
+  const navigate = useNavigate()
   const visible = items.filter((item) => item.kind === kind)
   const missingFrames = items.filter(
     (item) => item.frameKeys.length === 0 && item.links.some((link) => youtubeVideoId(link.url)),
   ).length
+
+  /** A new song is created at once, empty and hidden; its page fills it (by hand, or from its song package). */
+  async function newSong() {
+    setError(null)
+    try {
+      const song = await api.createItem({ kind: 'song', isPublished: false, title: '', description: null, publishedAt: null, tags: [], links: [] })
+      onItemsChange([...items, song])
+      navigate(`/items/${song.id}`)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not create the song.')
+    }
+  }
 
   async function backfillFrames() {
     setStatus('Fetching frames from YouTube…')
@@ -49,7 +63,7 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
       const saved = await api.setPublished(item.id, !item.isPublished)
       onItemsChange(items.map((candidate) => (candidate.id === saved.id ? saved : candidate)))
     } catch {
-      setError(`Could not ${item.isPublished ? 'hide' : 'publish'} “${item.title}”.`)
+      setError(`Could not ${item.isPublished ? 'hide' : 'publish'} “${titleOf(item)}”.`)
     }
   }
 
@@ -58,7 +72,7 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
       await api.deleteItem(item.id)
       onItemsChange(items.filter((candidate) => candidate.id !== item.id))
     } catch {
-      setError(`Could not delete “${item.title}”.`)
+      setError(`Could not delete “${titleOf(item)}”.`)
     }
   }
 
@@ -84,7 +98,7 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
           {kind === 'song' ? (
             // An empty song, or one started from a video already on a platform.
             <SplitButton
-              href="/items/new"
+              onPress={() => void newSong()}
               menuLabel="New song from a platform"
               menu={SONG_SOURCES.filter((source) => !source.disabled).map((source) => (
                 <MenuItem key={source.id} id={source.id} href={`/items/import/${source.id}`} textValue={`From ${source.label}`}>
@@ -111,7 +125,7 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
       <SortableList
         aria-label={kind === 'song' ? 'Songs' : 'Profiles'}
         items={visible}
-        getTextValue={(item) => item.title}
+        getTextValue={(item) => titleOf(item)}
         onReorder={reorder}
         renderEmptyState={() => <p className="editor-hint">Nothing here yet.</p>}
       >
@@ -123,7 +137,7 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
               <span className="row-cover" />
             )}
             <span className="row-title" data-hidden={item.isPublished ? undefined : ''}>
-              {item.title}
+              {titleOf(item)}
             </span>
             {!item.isPublished && <span className="row-badge">Hidden</span>}
             <span className="row-links">
@@ -133,22 +147,22 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
             </span>
             <Button
               variant="secondary"
-              aria-label={`${item.isPublished ? 'Hide' : 'Publish'} ${item.title}`}
+              aria-label={`${item.isPublished ? 'Hide' : 'Publish'} ${titleOf(item)}`}
               onPress={() => togglePublished(item)}
             >
               {item.isPublished ? 'Hide' : 'Publish'}
             </Button>
-            <LinkButton variant="secondary" href={`/items/${item.id}`} aria-label={`Edit ${item.title}`}>
+            <LinkButton variant="secondary" href={`/items/${item.id}`} aria-label={`Edit ${titleOf(item)}`}>
               Edit
             </LinkButton>
             <DialogTrigger>
-              <Button variant="secondary" aria-label={`Delete ${item.title}`}>
+              <Button variant="secondary" aria-label={`Delete ${titleOf(item)}`}>
                 Delete
               </Button>
-              <Popover placement="bottom end" aria-label={`Delete ${item.title}?`}>
+              <Popover placement="bottom end" aria-label={`Delete ${titleOf(item)}?`}>
                 {({ close }) => (
                   <div className="confirm">
-                    <p className="confirm-text">Delete “{item.title}” and its links?</p>
+                    <p className="confirm-text">Delete “{titleOf(item)}” and its links?</p>
                     <div className="editor-actions">
                       <Button
                         onPress={() => {

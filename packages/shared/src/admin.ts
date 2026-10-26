@@ -126,7 +126,8 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
   const isPublished = data.isPublished !== false
 
   const title = asString(data.title)
-  if (!title) errors.title = 'Title is required.'
+  // A hidden item may wait without a title (a new song starts empty); the site needs one.
+  if (!title && isPublished) errors.title = 'A title is required to show it on the site.'
   else if (title.length > LIMITS.title) errors.title = `At most ${LIMITS.title} characters.`
 
   const description = asString(data.description) || null
