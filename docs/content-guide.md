@@ -49,7 +49,7 @@ Write the title as it is (no added full stop): where a template puts it at the t
 
 ## Voice
 
-**One creator, first person singular: "my", "I" — never "we" / "our".** We Sang is one person's project: the clips show three women (sometimes one), but that is the project's imagery, not a band or a company. People should see a person behind the account. So: `Full version on my Suno.`, not "our"; no "we are a band…", no corporate tone.
+**One creator, first person singular: "my", "I" — never "we" / "our".** We Sang is one person's project: the clips show three women (sometimes one), but that is the project's imagery, not a band or a company. People should see a person behind the account. So: `Full version on my Suno.`, not "our"; no "we are a band…", no corporate tone. (This is about how the account speaks of itself; a song's own poetic "we" — "we go, our voices stay as light" — is fine.)
 
 ## Language
 
