@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useBlocker, useNavigate } from 'react-router'
-import { BrandIcon, Button, MenuButton, MenuItem, Modal, Tab, TabList, TabPanel, Tabs, VisuallyHidden } from '@wesang/ui'
+import { useNavigate } from 'react-router'
+import { BrandIcon, MenuButton, MenuItem, Tab, TabList, TabPanel, Tabs, VisuallyHidden } from '@wesang/ui'
 import { assemblePost, DISTRIBUTION_PLATFORMS, type Connection, type Post, type SiteSettings } from '@wesang/shared'
 import { api, titleOf, type AdminItem, type Platform } from './api'
 import { ItemEditor } from './ItemEditor'
 import { PostPanel } from './PostPanel'
 import { RefreshDraftsButton } from './RefreshDrafts'
+import { UnsavedGuard } from './UnsavedGuard'
 import { SongStatsButton } from './SongStatsDialog'
 
 /** Tab of the song's own record: how it shows on the We Sang site. */
@@ -18,6 +19,8 @@ interface SongPageProps {
   /** Selected tab from the URL; undefined = the We Sang tab. */
   tab: string | undefined
   platforms: Platform[]
+  /** All songs, in the list's order: the title switches to another one. */
+  songs: AdminItem[]
   onSongChange: (song: AdminItem) => void
   onClose: () => void
 }
@@ -29,7 +32,7 @@ interface SongPageProps {
  * survive a switch; a tab with unsaved edits shows a dot, and leaving the song
  * with any asks first.
  */
-export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPageProps) {
+export function SongPage({ song, tab, platforms, songs, onSongChange, onClose }: SongPageProps) {
   const navigate = useNavigate()
   const [posts, setPosts] = useState<Post[] | null>(null)
   const [settings, setSettings] = useState<SiteSettings | null>(null)
@@ -44,7 +47,6 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
     dirtyRef.current = { ...dirtyRef.current, [key]: isDirty }
     setDirty(dirtyRef.current)
   }, [])
-  const isDirty = Object.values(dirty).some(Boolean)
   // Bumped per tab by a package update: only the tabs it changed start again from what is saved.
   const [versions, setVersions] = useState<Record<string, number>>({})
   const bump = (keys: string[]) => setVersions((now) => ({ ...now, ...Object.fromEntries(keys.map((key) => [key, (now[key] ?? 0) + 1])) }))
@@ -58,18 +60,6 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
     api.connections().then(setConnections).catch(() => undefined)
   }, [song.id])
 
-  // Leaving the song (another page, not another tab) with unsaved edits: ask.
-  const blocker = useBlocker(
-    ({ nextLocation }) => Object.values(dirtyRef.current).some(Boolean) && !nextLocation.pathname.startsWith(`/items/${song.id}`),
-  )
-  // Closing or reloading the browser tab: the browser's own question.
-  useEffect(() => {
-    if (!isDirty) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [isDirty])
-
   const sorted = useMemo(() => [...(posts ?? [])].sort((a, b) => ORDER.indexOf(a.platform) - ORDER.indexOf(b.platform)), [posts])
   const labels = useMemo(() => Object.fromEntries(platforms.map((platform) => [platform.id, platform.label])), [platforms])
   const connected = new Set(connections.map((connection) => connection.platform))
@@ -77,10 +67,6 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
   const addable = DISTRIBUTION_PLATFORMS.filter((spec) => spec.status === 'available' && !sorted.some((post) => post.platform === spec.id))
   const path = (key: string) => `/items/${song.id}/${key}`
   const tabLabel = (key: string) => (key === SITE_TAB ? 'We Sang' : (labels[key] ?? key))
-  const unsaved = Object.entries(dirty)
-    .filter(([, value]) => value)
-    .map(([key]) => tabLabel(key))
-
   const replacePost = (next: Post) =>
     setPosts((current) => [...(current ?? []).filter((post) => post.platform !== next.platform), next])
 
@@ -110,7 +96,23 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
   return (
     <section className="page song-page">
       <div className="song-heading">
-        <h2 className="song-title">{titleOf(song)}</h2>
+        <h2 className="song-title">
+          {/* The title switches to another song (asking first when something is unsaved). */}
+          <MenuButton
+            label={titleOf(song)}
+            aria-label={`${titleOf(song)}: switch to another song`}
+            className="song-switch"
+            disabledKeys={[song.id]}
+            onAction={(key) => navigate(`/items/${String(key)}`)}
+          >
+            {songs.map((other) => (
+              <MenuItem key={other.id} id={other.id} textValue={titleOf(other)}>
+                {titleOf(other)}
+                {!other.isPublished && <span className="song-switch-hidden"> · hidden</span>}
+              </MenuItem>
+            ))}
+          </MenuButton>
+        </h2>
         <div className="editor-actions">
           {settings && posts && (
             <RefreshDraftsButton
@@ -168,6 +170,7 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
 
           <TabPanel id={SITE_TAB} shouldForceMount>
             <ItemEditor
+              key={versions[SITE_TAB] ?? 0}
               showHeading={false}
               item={song}
               defaultKind="song"
@@ -176,10 +179,10 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
               onItemChange={onSongChange}
               onDirtyChange={(value) => markDirty(SITE_TAB, value)}
               onSaved={(saved) => {
-                // Saved: not dirty any more, before the navigation is checked.
+                // Saved: stay on the song (Close leaves); the form starts again from what is saved.
                 markDirty(SITE_TAB, false)
                 onSongChange(saved)
-                onClose()
+                bump([SITE_TAB])
               }}
             />
           </TabPanel>
@@ -208,23 +211,15 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
         </Tabs>
       )}
 
-      <Modal
-        title="Unsaved changes"
-        isOpen={blocker.state === 'blocked'}
-        onOpenChange={(open) => {
-          if (!open) blocker.reset?.()
-        }}
-      >
-        <p className="confirm-text">
-          Not saved yet: {unsaved.join(', ')}. Leave “{song.title}” anyway? The changes are lost.
-        </p>
-        <div className="editor-actions">
-          <Button variant="secondary" onPress={() => blocker.reset?.()}>
-            Stay
-          </Button>
-          <Button onPress={() => blocker.proceed?.()}>Leave without saving</Button>
-        </div>
-      </Modal>
+      <UnsavedGuard
+        unsaved={() =>
+          Object.entries(dirtyRef.current)
+            .filter(([, value]) => value)
+            .map(([key]) => tabLabel(key))
+        }
+        subject={`“${titleOf(song)}”`}
+        stays={(next) => next.pathname.startsWith(`/items/${song.id}`)}
+      />
     </section>
   )
 }

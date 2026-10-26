@@ -14,13 +14,15 @@ export interface MenuButtonProps {
   disabledKeys?: Iterable<Key>
   placement?: AriaPopoverProps['placement']
   'aria-label'?: string
+  /** On the button (e.g. to make it look like a heading). */
+  className?: string
 }
 
 /** A button that opens a menu of actions. */
-export function MenuButton({ label, children, onAction, variant = 'secondary', isDisabled, disabledKeys, placement = 'bottom start', ...rest }: MenuButtonProps) {
+export function MenuButton({ label, children, onAction, variant = 'secondary', isDisabled, disabledKeys, placement = 'bottom start', className, ...rest }: MenuButtonProps) {
   return (
     <MenuTrigger>
-      <Button variant={variant} isDisabled={isDisabled} aria-label={rest['aria-label']}>
+      <Button variant={variant} isDisabled={isDisabled} aria-label={rest['aria-label']} className={className}>
         {label}
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
           <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />

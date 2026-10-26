@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { LinkButton } from '@wesang/ui'
 import type { ItemKind } from '@wesang/shared'
 import { useAdmin } from './adminData'
-import type { AdminItem } from './api'
+import { titleOf, type AdminItem } from './api'
 import { ItemEditor } from './ItemEditor'
 import { ItemsPage } from './ItemsPage'
 import { SongPage } from './SongPage'
 import { SourcePage } from './SourcePage'
+import { UnsavedGuard } from './UnsavedGuard'
 import { SettingsPage } from './SettingsPage'
 
 // Route screens: connect the pages to the shared admin data and the URL. The route table is in router.tsx.
@@ -43,6 +44,10 @@ export function ItemEditorRoute() {
   const navigate = useNavigate()
   const upsert = useUpsert()
   const item = id === 'new' ? null : items.find((candidate) => candidate.id === id)
+  // The editor's unsaved edits (a ref: read when a navigation is checked) and its version (bumped by Save).
+  const dirty = useRef(false)
+  const [, setDirty] = useState(false)
+  const [version, setVersion] = useState(0)
 
   if (item === undefined) {
     return (
@@ -57,24 +62,43 @@ export function ItemEditorRoute() {
     )
   }
   if (item?.kind === 'song') {
-    return <SongPage key={item.id} song={item} tab={tab} platforms={platforms} onSongChange={upsert} onClose={() => navigate(listPath('song'))} />
+    return (
+      <SongPage
+        key={item.id}
+        song={item}
+        tab={tab}
+        platforms={platforms}
+        songs={items.filter((candidate) => candidate.kind === 'song')}
+        onSongChange={upsert}
+        onClose={() => navigate(listPath('song'))}
+      />
+    )
   }
   return (
-    <ItemEditor
-      // A new item becomes /items/<id> after saving: the editor remounts with the saved item.
-      key={id}
-      item={item}
-      defaultKind={kindParam(params)}
-      platforms={platforms}
-      onCancel={() => navigate(listPath(item?.kind ?? kindParam(params)))}
-      onItemChange={upsert}
-      onSaved={(saved) => {
-        upsert(saved)
-        // A new item stays open so a cover can be added; edits go back to the list.
-        if (item) navigate(listPath(saved.kind))
-        else navigate(`/items/${saved.id}`, { replace: true })
-      }}
-    />
+    <>
+      <ItemEditor
+        // A new item becomes /items/<id> after saving: the editor remounts with the saved item; Save keeps it open.
+        key={`${id}-${version}`}
+        item={item}
+        defaultKind={kindParam(params)}
+        platforms={platforms}
+        onCancel={() => navigate(listPath(item?.kind ?? kindParam(params)))}
+        onItemChange={upsert}
+        onDirtyChange={(value) => {
+          dirty.current = value
+          setDirty(value)
+        }}
+        onSaved={(saved) => {
+          // Saved: not dirty any more, before the navigation is checked.
+          dirty.current = false
+          setDirty(false)
+          upsert(saved)
+          if (item) setVersion((value) => value + 1)
+          else navigate(`/items/${saved.id}`, { replace: true })
+        }}
+      />
+      <UnsavedGuard unsaved={() => (dirty.current ? [item ? titleOf(item) : 'the new item'] : [])} subject={item ? `“${titleOf(item)}”` : 'the new item'} />
+    </>
   )
 }
 
