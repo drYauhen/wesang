@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useNavigate } from 'react-router'
 import { BrandIcon, Button, MenuButton, MenuItem, Modal, Tab, TabList, TabPanel, Tabs, VisuallyHidden } from '@wesang/ui'
-import { DISTRIBUTION_PLATFORMS, type Connection, type Post, type SiteSettings } from '@wesang/shared'
+import { assemblePost, DISTRIBUTION_PLATFORMS, type Connection, type Post, type SiteSettings } from '@wesang/shared'
 import { api, type AdminItem, type Platform } from './api'
 import { ItemEditor } from './ItemEditor'
-import { PackageButton } from './PackageDialog'
 import { PostPanel, type TextSource } from './PostPanel'
+import { RefreshDraftsButton } from './RefreshDrafts'
 import { SongStatsButton } from './SongStatsDialog'
 
 /** Tab of the song's own record: how it shows on the We Sang site. */
@@ -99,8 +99,11 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
 
   async function addPlatform(platform: string) {
     try {
-      // An empty draft; "Copy from" fills it.
-      replacePost(await api.savePost(song.id, platform, { title: '', description: '', tags: [], options: settings?.postDefaults[platform] ?? {} }))
+      // Filled from the saved song (the master record), as Refresh drafts would.
+      const draft = settings
+        ? assemblePost({ song, platform, settings, labels, currentOptions: null })
+        : { title: '', description: '', tags: [], options: {} }
+      replacePost(await api.savePost(song.id, platform, draft))
       navigate(path(platform))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not add the platform.')
@@ -123,20 +126,18 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
         <h2 className="song-title">{song.title}</h2>
         <div className="editor-actions">
           {settings && posts && (
-            <PackageButton
+            <RefreshDraftsButton
               song={song}
               posts={posts}
               settings={settings}
               labels={labels}
               dirty={dirty}
-              onApplied={(saved, updated) => {
+              songTab={SITE_TAB}
+              onApplied={(updated) => {
                 for (const post of updated) markDirty(post.platform, false)
-                if (saved !== song) {
-                  markDirty(SITE_TAB, false)
-                  onSongChange(saved)
-                }
                 setPosts((current) => [...(current ?? []).filter((post) => !updated.some((next) => next.platform === post.platform)), ...updated])
-                bump([...updated.map((post) => post.platform), ...(saved !== song ? [SITE_TAB] : [])])
+                bump(updated.map((post) => post.platform))
+                if (updated[0]) navigate(path(updated[0].platform))
               }}
             />
           )}
@@ -180,7 +181,6 @@ export function SongPage({ song, tab, platforms, onSongChange, onClose }: SongPa
 
           <TabPanel id={SITE_TAB} shouldForceMount>
             <ItemEditor
-              key={versions[SITE_TAB] ?? 0}
               showHeading={false}
               item={song}
               defaultKind="song"

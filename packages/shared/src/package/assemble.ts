@@ -1,62 +1,62 @@
-// From the song package to a platform's post: the admin's half of the split
-// (docs/song-package.md). The same rules as "Compose from template", plus the
-// package's per-platform overrides.
+// From the song to a platform's post. The song (its We Sang tab) is the master
+// record: platforms are filled from it, never from the package directly (the
+// package only fills the song). The same rules as "Compose from template".
 
 import { renderDescription } from '../description.ts'
 import { distributionPlatform, VIDEO_LANGUAGES, type OptionValues, type PostInput } from '../distribute.ts'
 import type { SiteSettings } from '../settings.ts'
-import type { SongPackage } from './song-package.ts'
+
+/** What a post is made of: the song as saved. */
+export interface PostSource {
+  title: string
+  description: string | null
+  tags: string[]
+  /** The song's links, in display order (the platform's own are left out by the template). */
+  links: Array<{ platform: string; url: string }>
+  language?: string | null
+  audioLanguage?: string | null
+}
 
 export interface AssembleInput {
-  pkg: SongPackage
+  song: PostSource
   platform: string
   settings: SiteSettings
-  /** The song's links, in display order (its own platform's are left out by the template). */
-  links: Array<{ platform: string; url: string }>
   /** Platform id → display name. */
   labels: Record<string, string>
-  /** The tab's current options (kept unless the package sets them); null = a new tab. */
+  /** The tab's current options (kept); null = a new tab (the platform's defaults). */
   currentOptions: OptionValues | null
 }
 
-const language = (value: string | undefined) => (value && VIDEO_LANGUAGES.some((entry) => entry.id === value) ? value : null)
+const known = (value: string | null | undefined) => (value && VIDEO_LANGUAGES.some((entry) => entry.id === value) ? value : null)
 
-/** The post the package makes on one platform: title where it has one, the full text, tags where they are a field, options. */
-export function assemblePost({ pkg, platform, settings, links, labels, currentOptions }: AssembleInput): PostInput {
+/** The post the song makes on one platform: title where it has one, the template's text, tags where they are a field, options. */
+export function assemblePost({ song, platform, settings, labels, currentOptions }: AssembleInput): PostInput {
   const spec = distributionPlatform(platform)
   if (!spec) throw new Error(`Unknown platform ${platform}.`)
-  const own = pkg.posts?.[platform] ?? {}
-  const title = own.title ?? pkg.song.title
-  const tags = own.tags ?? pkg.song.tags ?? []
   const template = settings.templates[platform]
-  const description =
-    own.description ??
-    renderDescription({
-      template: template?.template ?? '{body}',
-      linkLine: template?.linkLine ?? '{label}: {url}',
-      title,
-      body: pkg.song.description ?? '',
-      links,
-      labels,
-      tags,
-      target: platform,
-    })
+  const description = renderDescription({
+    template: template?.template ?? '{body}',
+    linkLine: template?.linkLine ?? '{label}: {url}',
+    title: song.title,
+    body: song.description ?? '',
+    links: song.links,
+    labels,
+    tags: song.tags,
+    target: platform,
+  })
 
-  const options: OptionValues = currentOptions ?? {
-    ...Object.fromEntries(spec.fields.map((field) => [field.id, field.default ?? null])),
-    ...settings.postDefaults[platform],
+  const options: OptionValues = {
+    ...(currentOptions ?? {
+      ...Object.fromEntries(spec.fields.map((field) => [field.id, field.default ?? null])),
+      ...settings.postDefaults[platform],
+    }),
   }
   // The song's languages go where the platform has such fields.
   const has = (id: string) => spec.fields.some((field) => field.id === id)
-  const text = language(pkg.song.language)
-  const sung = language(pkg.song.audioLanguage) ?? text
+  const text = known(song.language)
+  const sung = known(song.audioLanguage) ?? text
   if (has('language') && text) options.language = text
   if (has('audioLanguage') && sung) options.audioLanguage = sung
 
-  return {
-    title: spec.text.title ? title : '',
-    description,
-    tags: spec.text.tags === 'field' ? tags : [],
-    options: { ...options, ...own.options },
-  }
+  return { title: spec.text.title ? song.title : '', description, tags: spec.text.tags === 'field' ? song.tags : [], options }
 }

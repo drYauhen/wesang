@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { BrandIcon, Button, Form, Select, Switch, TextField } from '@wesang/ui'
-import { validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, type ItemKind, type LinkInput } from '@wesang/shared'
+import { VIDEO_LANGUAGES, validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, type ItemKind, type LinkInput } from '@wesang/shared'
 import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview, type Platform } from './api'
 import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
+import { PackageLoadButton } from './PackageLoad'
 import { NO_PENDING_MEDIA, type PendingMedia } from './pendingMedia'
 import { SongVideosField } from './SongVideosField'
 
@@ -50,8 +51,20 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
         publishedAt: item.publishedAt,
         tags: item.tags,
         links: item.links,
+        language: item.language ?? null,
+        audioLanguage: item.audioLanguage ?? null,
       }
-    : { kind, isPublished: true, title: '', description: null, publishedAt: null, tags: [], links: [{ platform: '', url: '', sortOrder: null }] }
+    : {
+        kind,
+        isPublished: true,
+        title: '',
+        description: null,
+        publishedAt: null,
+        tags: [],
+        links: [{ platform: '', url: '', sortOrder: null }],
+        language: null,
+        audioLanguage: null,
+      }
 }
 
 export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange, onCancel, showHeading = true, onDirtyChange }: ItemEditorProps) {
@@ -288,6 +301,41 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
           }}
         />
       </div>
+
+      {draft.kind === 'song' && (
+        <div className="editor-row">
+          <Select
+            name="language"
+            label="Language"
+            description="Of the title and text. Platforms take it where they have such a field (YouTube)."
+            options={VIDEO_LANGUAGES}
+            value={draft.language ?? ''}
+            onChange={(language) => update({ language: language || null })}
+          />
+          <Select
+            name="audioLanguage"
+            label="Audio language"
+            description="What is sung; Not set = the same as the text."
+            options={VIDEO_LANGUAGES}
+            value={draft.audioLanguage ?? ''}
+            onChange={(audioLanguage) => update({ audioLanguage: audioLanguage || null })}
+          />
+        </div>
+      )}
+
+      {item?.kind === 'song' && (
+        <div className="editor-actions">
+          <PackageLoadButton
+            songId={item.id}
+            current={{ title: draft.title, description: draft.description, tags: tagsText.split(',').map((tag) => tag.trim()).filter(Boolean), language: draft.language ?? null, audioLanguage: draft.audioLanguage ?? null }}
+            onFill={(fields) => {
+              update({ title: fields.title, description: fields.description, language: fields.language, audioLanguage: fields.audioLanguage })
+              setTagsText(fields.tags.join(', '))
+            }}
+          />
+          <span className="editor-hint">Fills these fields from the song package in its Drive folder; then Save.</span>
+        </div>
+      )}
 
       <fieldset className="editor-links">
         <legend className="field-group-legend">Links</legend>

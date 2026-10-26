@@ -1,16 +1,22 @@
 # Song package (`<song>.json`)
 
-The authored content of one song, in its Drive folder (layout: [song-folder.md](song-folder.md)). Written by an agent (the Claude app, Claude Code) together with Eugene; read by the admin, one way, to fill drafts. Schema: `packages/shared/src/package/song-package.schema.json`; check: `validateSongPackage` (`@wesang/shared`).
+The authored content of one song, in its Drive folder (layout: [song-folder.md](song-folder.md)). Written by an agent (the Claude app, Claude Code) together with Eugene; read by the admin, one way, into **the song** (its We Sang tab) — never into the platforms directly. Schema: `packages/shared/src/package/song-package.schema.json`; check: `validateSongPackage` (`@wesang/shared`).
 
-## The split: writing vs assembling
+## The chain
 
-- **The package holds what has to be written**: the song's title, the text about it, its tags, its language. Nothing that a rule can compute.
-- **The admin assembles every platform's post** from it, by rules that live in the app:
+```
+<song>.json (optional) ──► the song = We Sang tab (master record) ──► platform drafts
+```
+
+- **The package holds what has to be written**: the song's title, the text about it, its tags, its languages. Nothing that a rule can compute, nothing per platform.
+- **The song** can be typed by hand or filled from the package (We Sang tab → **Load from the package…**: fills the form, you check and Save).
+- **The platforms are filled from the saved song only**, by rules in the app (`assemblePost`):
   - the description = the platform's template (Settings → Platforms → ⚙): `{title}` where the platform has no title field (TikTok, Instagram), `{body}` = the song's description, `{links}` only where links are clickable (YouTube; not in Shorts, not on TikTok / Instagram), `{hashtags}` where tags live in the text;
   - tags = YouTube's tags field, or `#hashtags` (spaces removed) on TikTok / Instagram;
-  - limits (title / caption length, 30 hashtags…) from the [registry](registry.md);
-  - options (AI label, visibility, language…) from the platform's defaults (⚙ → New tabs start with).
-- **`posts.<platform>` overrides** are optional and only for what must differ (a YouTube title with a subtitle, fewer hashtags on Instagram, a ready text). Leave them out by default.
+  - the song's languages → YouTube's language / audio language;
+  - other options (AI label, visibility…) as they are in the tab, or the platform's defaults (⚙ → New tabs start with) for a new tab;
+  - limits (title / caption length, 30 hashtags…) from the [registry](registry.md).
+- Anything platform-specific beyond that is a template (⚙) or a hand edit in the tab. If the song ever needs a per-platform field (e.g. its own YouTube title), the song grows first, then the package.
 
 ## Fields (version 1)
 
@@ -35,9 +41,8 @@ The authored content of one song, in its Drive folder (layout: [song-folder.md](
 | `song.description` | | the text about the song — the `{body}` of every description. Plain text, no links, no hashtags (the admin adds them) |
 | `song.summary` | | a one- or two-sentence version; reserved, not used yet |
 | `song.tags` | | words or phrases without `#` ("rock and roll") |
-| `song.language` | | BCP-47 of the title and text (`en`) |
-| `song.audioLanguage` | | BCP-47 of what is sung, if it differs |
-| `posts.<platform>` | | overrides: `title`, `description` (the full text, no template), `tags`, `options` (the tab's option ids, e.g. `{"aiGenerated": true}`), `video` (a file name in the folder) |
+| `song.language` | | BCP-47 of the title and text (`en`) → the song's Language |
+| `song.audioLanguage` | | BCP-47 of what is sung, if it differs → the song's Audio language |
 | `updatedAt`, `updatedBy` | | when and who (`claude-app`, `claude-code`, `eugene`) |
 
 ## Writing it (for the agent)
@@ -48,11 +53,9 @@ The authored content of one song, in its Drive folder (layout: [song-folder.md](
 4. Tags: 5–15, most specific first (the order is kept; Instagram allows 30 hashtags, YouTube 500 characters of tags in all).
 5. Overwrite the file in the folder (the Drive connector cannot change a file's content: create the new one, trash the old one), valid against the schema.
 
-## Import into the admin
+## In the admin
 
-Song page → **Update from the package…** (`PackageDialog.tsx`; `GET /api/items/:id/package` reads the package from the song's bound Drive folder: the JSON without a role at its top level — the one named after the folder first — parsed and checked with `validateSongPackage`; errors are listed by path).
-
-- One row for the song itself (We Sang tab: title, description, tags) and one per platform we publish to, each with what would change. Preselected: the song and the drafts that change; a platform without a tab is opt-in ("new tab"). **Sent / published posts are never touched** (their rows are disabled).
-- A post is built by `assemblePost` (`@wesang/shared`): its title where the platform has one (the package's override, else the song's), the text from the platform's template with the song's links and tags — or the override's full text —, tags as a field where the platform has one, options kept as they are in the tab (a new tab: the platform's defaults from ⚙) with the song's language / audio language where the platform has such fields and the override's options on top.
-- **Apply** saves the chosen parts; only the tabs it changed reload (other tabs keep their unsaved edits); a draft with unsaved edits is marked ⚠ in the list, since they are replaced.
-- Next: "+ Platform" as a checklist; New song → From a Drive folder (create the song, bind the folder, choose the platforms in one go).
+- **We Sang tab → Load from the package…** (`PackageLoad.tsx`; `GET /api/items/:id/package` reads the package from the song's bound Drive folder: the JSON without a role at its top level — the one named after the folder first — parsed and checked with `validateSongPackage`, errors listed by path). Shows what changes (title, description, tags, languages), **Fill the form** puts it into the form as unsaved edits (● on the tab); Save stores it. Fields the package leaves out keep the form's.
+- **Refresh drafts…** on the song page (`RefreshDrafts.tsx`): one row per platform we publish to, with what would change in its draft — or "new tab" —, from the **saved** song; preselected: the drafts that change, new tabs opt-in; **sent / published posts are never touched**. Apply saves the chosen drafts; only those tabs reload (others keep unsaved edits; a draft with unsaved edits is marked ⚠). Unsaved edits in the We Sang tab are not included (a warning says so).
+- **+ Platform** adds one tab already filled from the song (the same `assemblePost`).
+- Next: New song → From a Drive folder (create the song from the package, bind the folder, then Refresh drafts).

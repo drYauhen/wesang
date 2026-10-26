@@ -28,6 +28,10 @@ export interface ItemInput {
   publishedAt: string | null
   tags: string[]
   links: LinkInput[]
+  /** BCP-47 language of the title and text (songs); missing = left as stored. */
+  language?: string | null
+  /** BCP-47 language sung, when it differs from `language`. */
+  audioLanguage?: string | null
 }
 
 /** Item as the admin sees it: raw fields, links with their override order. */
@@ -139,6 +143,14 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
   if (tags.length > LIMITS.tags) errors.tags = `At most ${LIMITS.tags} tags.`
   else if (tags.some((tag) => tag.length > LIMITS.tag)) errors.tags = `Tags are at most ${LIMITS.tag} characters.`
 
+  const language = (key: 'language' | 'audioLanguage') => {
+    if (data[key] === undefined) return undefined
+    const value = asString(data[key]) || null
+    if (value && !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(value)) errors[key] = 'A language code like en or pt-BR.'
+    return value
+  }
+  const languages = { language: language('language'), audioLanguage: language('audioLanguage') }
+
   const rawLinks = Array.isArray(data.links) ? data.links : []
   const seen = new Set<string>()
   const links: LinkInput[] = rawLinks.map((rawLink, index) => {
@@ -158,7 +170,7 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
   })
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { kind: kind as ItemKind, isPublished, title, description, publishedAt, tags, links } }
+  return { ok: true, value: { kind: kind as ItemKind, isPublished, title, description, publishedAt, tags, links, ...languages } }
 }
 
 export function validateReorder(raw: unknown): Validation<ReorderInput> {

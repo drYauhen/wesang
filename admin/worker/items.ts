@@ -27,6 +27,8 @@ interface ItemRow {
   preview_video_key: string | null
   published_at: string | null
   tags: string
+  language: string | null
+  audio_language: string | null
   sort_order: number
   created_at: string
   updated_at: string
@@ -40,7 +42,7 @@ interface LinkRow {
 }
 
 const ITEM_COLUMNS =
-  'id, kind, is_published, title, description, thumbnail_key, cover_width, cover_height, frame_keys, preview_video_key, published_at, tags, sort_order, created_at, updated_at'
+  'id, kind, is_published, title, description, thumbnail_key, cover_width, cover_height, frame_keys, preview_video_key, published_at, tags, language, audio_language, sort_order, created_at, updated_at'
 
 // Same effective order as the public API: per-item override, then global priority.
 const linksSql = (where: string) => `
@@ -60,6 +62,8 @@ function toAdminItem(row: ItemRow, links: LinkRow[]): AdminItem {
     description: row.description,
     publishedAt: row.published_at ? row.published_at.slice(0, 10) : null,
     tags: JSON.parse(row.tags) as string[],
+    language: row.language,
+    audioLanguage: row.audio_language,
     links: links.map(({ platform, url, sort_order }) => ({ platform, url, sortOrder: sort_order })),
     thumbnailKey: row.thumbnail_key,
     thumbnailWidth: row.cover_width,
@@ -175,10 +179,21 @@ export async function createItem(db: D1Database, input: ItemInput): Promise<stri
   await db.batch([
     db
       .prepare(
-        `INSERT INTO items (id, kind, is_published, title, description, published_at, tags, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM items WHERE kind = ?))`,
+        `INSERT INTO items (id, kind, is_published, title, description, published_at, tags, language, audio_language, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM items WHERE kind = ?))`,
       )
-      .bind(id, input.kind, input.isPublished ? 1 : 0, input.title, input.description, input.publishedAt, JSON.stringify(input.tags), input.kind),
+      .bind(
+        id,
+        input.kind,
+        input.isPublished ? 1 : 0,
+        input.title,
+        input.description,
+        input.publishedAt,
+        JSON.stringify(input.tags),
+        input.language ?? null,
+        input.audioLanguage ?? null,
+        input.kind,
+      ),
     ...insertLinks(db, id, input.links),
   ])
   return id
@@ -208,10 +223,24 @@ items.put('/:id', async (c) => {
   await db.batch([
     db
       .prepare(
-        `UPDATE items SET kind = ?, is_published = ?, title = ?, description = ?, published_at = ?, tags = ?, updated_at = ${NOW}
+        `UPDATE items SET kind = ?, is_published = ?, title = ?, description = ?, published_at = ?, tags = ?,
+           language = CASE WHEN ? THEN ? ELSE language END, audio_language = CASE WHEN ? THEN ? ELSE audio_language END, updated_at = ${NOW}
          WHERE id = ?`,
       )
-      .bind(input.kind, input.isPublished ? 1 : 0, input.title, input.description, input.publishedAt, JSON.stringify(input.tags), id),
+      // Languages left out of the input stay as stored.
+      .bind(
+        input.kind,
+        input.isPublished ? 1 : 0,
+        input.title,
+        input.description,
+        input.publishedAt,
+        JSON.stringify(input.tags),
+        input.language !== undefined ? 1 : 0,
+        input.language ?? null,
+        input.audioLanguage !== undefined ? 1 : 0,
+        input.audioLanguage ?? null,
+        id,
+      ),
     db.prepare('DELETE FROM item_links WHERE item_id = ?').bind(id),
     ...insertLinks(db, id, input.links),
   ])
