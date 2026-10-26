@@ -41,11 +41,15 @@ What stays out:
 ### Links to the song
 
 - **Full clip** (the whole song is in the video): no link to the song — the viewer already hears it.
-- **Fragment / teaser**: end with `Full version on our Suno.` — *our*: it is We Sang's own Suno page, not "go and search Suno" (or wherever the full song is: `Full version on our Spotify.`). The URL itself lives in the song's links in the admin; the YouTube template adds it where links are clickable; on TikTok / Instagram the profile link does the job. Keep the URL in `<song> [Notes].md` too.
+- **Fragment / teaser**: end with `Full version on my Suno.` — *my*: it is the creator's own Suno page, not "go and search Suno" (or wherever the full song is: `Full version on my Spotify.`). The URL itself lives in the song's links in the admin; the YouTube template adds it where links are clickable; on TikTok / Instagram the profile link does the job. Keep the URL in `<song> [Notes].md` too.
 
 ## Title
 
 Write the title as it is (no added full stop): where a template puts it at the top of a caption (TikTok / Instagram), the admin ends it like a sentence (`Starlight` → `Starlight.`; `Why?`, `And then…` stay) so a folded caption does not run it into the text.
+
+## Voice
+
+**One creator, first person singular: "my", "I" — never "we" / "our".** We Sang is one person's project: the clips show three women (sometimes one), but that is the project's imagery, not a band or a company. People should see a person behind the account. So: `Full version on my Suno.`, not "our"; no "we are a band…", no corporate tone.
 
 ## Language
 
@@ -67,5 +71,5 @@ Simple, natural English. Short sentences. No polished marketing tone.
 
 **Starlight** — 38 s fragment of a mostly instrumental song; full version on Suno. Clip: glowing silhouettes dancing under falling starlight. Lyrics: dead stars whose light still travels — so do our voices after we go.
 
-- Description: `Some stars are long gone, but their light is still on its way to us. So it is with us: we go, our voices stay as light.` + `Full version on our Suno.`
+- Description: `Some stars are long gone, but their light is still on its way to us. So it is with us: we go, our voices stay as light.` + `Full version on my Suno.`
 - Tags: `progressive rock` (genre) · `hammond organ` (signature sound) · `space` (clip's world) · `instrumental` (what it is)

@@ -39,4 +39,4 @@ Research behind it (Oct 2026): Instagram limits hashtags to **5** per post / Ree
 
 ## Known limitation
 
-**"Full version on our Suno." (was "on Suno", reworded 2026-10-26) lives in the song's description**, but fragment vs full clip is a property of the *video*, not the song. Fine while a song has one clip; once a song has both a full clip and a teaser, the line would show on every post. Later: mark it on the video or post (e.g. the `Teaser` mark in `[Video, Teaser, 9x16]`, or a switch in the tab) and let the template add the line.
+**"Full version on my Suno." (was "on Suno"; Eugene, 2026-10-26: one creator, first person singular — see the guide's Voice) lives in the song's description**, but fragment vs full clip is a property of the *video*, not the song. Fine while a song has one clip; once a song has both a full clip and a teaser, the line would show on every post. Later: mark it on the video or post (e.g. the `Teaser` mark in `[Video, Teaser, 9x16]`, or a switch in the tab) and let the template add the line.
