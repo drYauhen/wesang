@@ -61,6 +61,10 @@ Eugene creates (or names) the song's folder in the Drive root and asks the agent
    | `<song> [Notes].md` | `# <song> — notes` + empty bullets `Audience:`, `Language:`, `Stress:` |
    | `<song>.json` | valid JSON from the start: `{ "version": 1, "song": { "title": "<song>" } }` |
 
-4. Reports what it created and what already existed.
+   Create them as plain files (`text/plain`, `text/markdown`, `application/json`) **with conversion to Google types turned off** — a Google Doc is not a `.txt` the admin can read.
+4. Fixes what does not follow these rules yet, only by renaming or moving (never deleting): e.g. a folder named after a video file, or a video lying next to the text files instead of in `Video/`. Files are bound by id, so the admin keeps its bindings.
+5. Reports what it created, renamed or moved, and what already existed.
+
+The Drive connector of the Claude app and of Claude Code works as Eugene (it sees his whole Drive, unlike the admin's service account): write only inside the root folder, and only when asked. It cannot overwrite a file's content — an updated file is created anew and the old one goes to the trash.
 
 Later the agent fills the package JSON from the lyrics, the style and the videos (after Eugene agrees with the texts); the admin imports it one way, into drafts.
