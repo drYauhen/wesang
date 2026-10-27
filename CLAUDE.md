@@ -30,6 +30,7 @@ This file = the core: what the project is, the working rules, the stack. The det
 | [docs/data-model.md](docs/data-model.md) | Tables, link order, settings, migrations history |
 | [docs/development.md](docs/development.md) | Upkeep, duplicates to keep in sync, local dev quirks, backups |
 | [docs/open-questions.md](docs/open-questions.md) | Product decisions postponed on purpose |
+| [docs/watchlist.md](docs/watchlist.md) | Questions to re-check from time to time (platform rules that may change): when, how, last result. “What is due on the watchlist?” |
 | [docs/ideas.md](docs/ideas.md) | Ideas, research findings, notes for later — nothing decided |
 | [docs/briefs/](docs/briefs/) | Briefs from discussions in the Claude app |
 
