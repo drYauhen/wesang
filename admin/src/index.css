@@ -263,6 +263,13 @@ body {
   gap: var(--ws-space-2);
 }
 
+/* A frame with its caption (Thumbnail, Frame 1…). */
+.hover-frame-item {
+  display: grid;
+  gap: var(--ws-space-1);
+  margin: 0;
+}
+
 .hover-frame {
   width: 120px;
   aspect-ratio: 16 / 9;

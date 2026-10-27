@@ -17,7 +17,7 @@ interface HoverPreviewFieldProps {
   onPendingChange?: (pending: PendingMedia) => void
 }
 
-/** What plays on hover in the wall: three YouTube stills by default, an own video overrides them. */
+/** The song's preview, what plays on hover in the wall: by default the YouTube video's thumbnail and its three stills; an own video overrides them. */
 export function HoverPreviewField({ item, youtubeUrl, onChange, pending, onPendingChange }: HoverPreviewFieldProps) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -49,13 +49,19 @@ export function HoverPreviewField({ item, youtubeUrl, onChange, pending, onPendi
 
   return (
     <fieldset className="hover-field">
-      <legend className="field-group-legend">Hover preview</legend>
+      <legend className="field-group-legend">Preview</legend>
 
       <section className="hover-part" data-overridden={hasVideo ? '' : undefined}>
         <h3 className="hover-part-title">Frames {hasVideo && <span className="editor-hint">(not used: the video overrides them)</span>}</h3>
         <div className="hover-frames">
           {frameKeys.length > 0 ? (
-            frameKeys.map((key) => <img key={key} className="hover-frame" src={mediaUrl(key)} alt="" />)
+            frameKeys.map((key, index) => (
+              <figure key={key} className="hover-frame-item">
+                <img className="hover-frame" src={mediaUrl(key)} alt="" />
+                {/* Frames fetched before the thumbnail was taken too are stills only. */}
+                <figcaption className="editor-hint">{key.endsWith('-thumbnail.jpg') ? 'Thumbnail' : `Frame ${frameKeys[0]?.endsWith('-thumbnail.jpg') ? index : index + 1}`}</figcaption>
+              </figure>
+            ))
           ) : (
             <span className="editor-hint">{!item && youtubeUrl ? 'Taken from the YouTube link when you save.' : 'No frames yet.'}</span>
           )}
@@ -76,7 +82,7 @@ export function HoverPreviewField({ item, youtubeUrl, onChange, pending, onPendi
             )}
           </div>
         )}
-        {!youtubeUrl && <p className="editor-hint">Add a YouTube link to take three stills from the video.</p>}
+        {!youtubeUrl && <p className="editor-hint">Once the song is on YouTube (its link), the video’s thumbnail and three stills are taken from there.</p>}
       </section>
 
       <section className="hover-part">

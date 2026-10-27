@@ -4,7 +4,7 @@ import type { AccessVariables } from './access.ts'
 import { detectImage, detectVideo } from './images.ts'
 import { loadItem } from './items.ts'
 
-// Hover preview: still frames (default) or an own short video (overrides the frames).
+// Preview (hover on the wall): still frames (default) or an own short video (overrides the frames).
 
 type AdminEnv = { Bindings: Env; Variables: AccessVariables }
 
@@ -22,10 +22,16 @@ async function current(db: D1Database, id: string) {
   return db.prepare('SELECT frame_keys, preview_video_key FROM items WHERE id = ?').bind(id).first<MediaRow>()
 }
 
-/** YouTube keeps three stills from inside each video; take the best quality that exists. */
-async function fetchYoutubeFrame(videoId: string, n: 1 | 2 | 3): Promise<Uint8Array | null> {
+/** The video's thumbnail (its start picture: own or chosen on YouTube), then the three stills YouTube keeps from inside it. */
+const YOUTUBE_FRAMES = ['default', '1', '2', '3'] as const
+
+/** Name of the thumbnail's file among the frames (`<batch>-thumbnail.jpg`): the admin labels it. */
+const THUMBNAIL_FRAME = 'thumbnail'
+
+/** One of YOUTUBE_FRAMES at the best quality that exists. */
+async function fetchYoutubeFrame(videoId: string, frame: (typeof YOUTUBE_FRAMES)[number]): Promise<Uint8Array | null> {
   for (const quality of ['maxres', 'sd', 'hq']) {
-    const res = await fetch(`https://i.ytimg.com/vi/${videoId}/${quality}${n}.jpg`)
+    const res = await fetch(`https://i.ytimg.com/vi/${videoId}/${quality}${frame}.jpg`)
     if (!res.ok) continue
     const bytes = new Uint8Array(await res.arrayBuffer())
     if (detectImage(bytes)) return bytes
@@ -40,18 +46,17 @@ function videoIdOf(url: unknown): string | null {
 }
 
 /**
- * Copies a YouTube video's three stills to R2 as the item's frames, replacing
- * old ones. Returns the number of frames stored (0 = YouTube had none).
+ * Copies a YouTube video's thumbnail and three stills to R2 as the item's frames,
+ * replacing old ones. Returns the number of frames stored (0 = YouTube had none).
  */
 export async function importYoutubeFrames(env: Env, id: string, videoId: string, oldKeys: string[]): Promise<number> {
-  const frames = (await Promise.all(([1, 2, 3] as const).map((n) => fetchYoutubeFrame(videoId, n)))).filter(
-    (bytes): bytes is Uint8Array => bytes !== null,
-  )
+  const fetched = await Promise.all(YOUTUBE_FRAMES.map(async (frame) => ({ frame, bytes: await fetchYoutubeFrame(videoId, frame) })))
+  const frames = fetched.flatMap(({ frame, bytes }) => (bytes ? [{ name: frame === 'default' ? THUMBNAIL_FRAME : frame, bytes }] : []))
   if (frames.length === 0) return 0
 
   const batch = crypto.randomUUID()
-  const keys = frames.map((_, index) => `items/${id}/frames/${batch}-${index + 1}.jpg`)
-  await Promise.all(keys.map((key, index) => env.MEDIA.put(key, frames[index], { httpMetadata: { contentType: 'image/jpeg' } })))
+  const keys = frames.map(({ name }) => `items/${id}/frames/${batch}-${name}.jpg`)
+  await Promise.all(keys.map((key, index) => env.MEDIA.put(key, frames[index].bytes, { httpMetadata: { contentType: 'image/jpeg' } })))
   await env.DB.prepare(`UPDATE items SET frame_keys = ?, updated_at = ${NOW} WHERE id = ?`).bind(JSON.stringify(keys), id).run()
   if (oldKeys.length > 0) await env.MEDIA.delete(oldKeys)
   return keys.length

@@ -25,7 +25,7 @@ import { channelUploads, isShort, playlistVideoIds, videoDetails, YoutubeApiErro
 // already has), then create a song from one — title, text, date, tags, cover,
 // frames, its link and a published post for that platform. New songs start
 // hidden. One video per request keeps each call under the Workers subrequest
-// limit (data + Shorts check + cover + up to 9 frame tries).
+// limit (data + Shorts check + cover + up to 12 frame tries).
 
 type AdminEnv = { Bindings: Env; Variables: AccessVariables }
 
