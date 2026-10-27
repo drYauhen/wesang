@@ -70,6 +70,15 @@ https://www.facebook.com/v26.0/dialog/oauth?client_id=<app id>&config_id=<config
 
 **Conclusion:** the Audio API cannot attach our released songs: they are neither in the search nor readable by id. Attaching the song stays manual in the Instagram app (Add Music, original sound volume as needed), which means such a Reel is published from the app, not from the admin (audio cannot be added after publishing). Facebook Login itself works in Development mode, which unblocks the Facebook Page platform (a brief of its own).
 
+## Second opinion: the business catalogue (2026-10-27)
+
+A Claude app discussion suggested a reason for the gap. Business accounts only get Meta Sound Collection, so the API might search that catalogue. It listed checks; ours answered them:
+- **Facebook Login, `graph.facebook.com`, v22+:** yes (v26.0), and the answers were normal, not errors 514 / 400.
+- **Trending without a query:** returns labels' tracks (ATEEZ "Drip" with `ateez_official_`, Harkirat Sangha, Cornershop), not only library music.
+- **Account type:** the app now shows only Professional / Personal; the web settings say "Creator tools and controls" and category Musician/band. The same account's Add Music finds Starlight, so its catalogue is the full one.
+
+So the business-catalogue explanation does not fit. The likelier one: the DistroKid release is not authorized for third-party use, which explains why even its own audio id is "missing permissions". Side note: trial reels open from 200 followers (the admin's field says so).
+
 ## Steps
 
 1. **Test first (no product code):** ~~link a Facebook Page~~ (done, see above) to the We Sang Instagram account; add Facebook Login to the Meta app (or a test app); get a token; call `/ig_audio` for "We Sang Starlight" — is the track found? Publish one test Reel with `audio_volume: 0` / `video_volume: 100` — does the label + link show, does the video keep its sound? Write down the result here.

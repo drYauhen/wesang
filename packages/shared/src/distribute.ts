@@ -261,6 +261,7 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
         id: 'trial',
         label: 'Trial reel',
         type: 'select',
+        description: 'Instagram opens trial reels from 200 followers.',
         options: [
           { id: 'off', label: 'No: show it to followers' },
           { id: 'manual', label: 'Trial: non-followers first, I share it with followers' },
