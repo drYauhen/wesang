@@ -15,10 +15,13 @@ The Last Time/
     The Last Time [Video, Suno, 9x16].mp4
   Audio/
     The Last Time [Audio, Original].mp3
+  Image/
+    The Last Time [Cover].jpg
+    The Last Time [Image, Frame, 0m42s].jpg
 ```
 
 - **Folder** = the song's name, cleaned for every file system: without `[ ] < > : " / \ | ? *` and without dots (e.g. "Mr. Handyman" → `Mr Handyman`), no trailing space, and **only characters typed on a keyboard**: typographic quotes and dashes become plain ones (`’` → `'`, `–` / `—` → `-`), so a search typed by hand finds the files ("I’m Ready" → `I'm Ready`). The real title (with its dot) lives in the package JSON — the folder name is never used as the title.
-- **`Video/`, `Audio/`**: Eugene puts the files in by hand. Masters (4K / 5K) are not made for now.
+- **`Video/`, `Audio/`, `Image/`** (singular, like the roles): Eugene puts the files in by hand. Masters (4K / 5K) are not made for now. `Image/` holds the song's pictures: its cover above all; later maybe frames / screenshots of the videos.
 - Subfolders are fine anywhere: the admin lists videos recursively and binds them per file (see [google-drive.md](google-drive.md)).
 
 ## File names
@@ -40,6 +43,8 @@ The Last Time/
 | *(no brackets)* `.json` | `<song>.json` | the song package the admin imports (see [the brief](briefs/2026-10-25-song-package-and-workflow.md)). If more JSON files ever appear, they get a role (e.g. `[Main]`) |
 | `Video` | `.mp4`, `.mov` | a video **of the song** (a clip to publish) |
 | `Audio` | `.mp3`, `.wav` | the song's audio (from Suno) |
+| `Cover` | `.jpg`, `.png` | **the song's cover** (its artwork: the site, the release). Marks for variants: `[Cover, 3x4]`, `[Cover, Square]`… A role of its own, not an `Image` mark, because the system may pick it up (e.g. as the song's cover in the admin) |
+| `Image` | `.jpg`, `.png`, `.webp` | any other picture of the song: a frame or a screenshot of a video, a reference… Free marks say what it is (`[Image, Frame, 0m42s]`, `[Image, Thumbnail, YouTube]`) |
 | `Lyrics` | `.txt` | the lyrics as in Suno (sections like `[Verse 1]` are fine inside the file) |
 | `Style` | `.txt` | the Suno style prompt |
 | `Notes` | `.md` | notes for the agent: audience, language, what to stress |
@@ -51,7 +56,7 @@ A new kind of file (e.g. footage that did not make it into the clip, to show the
 Eugene creates (or names) the song's folder in the Drive root and asks the agent: **"scaffold the song folder for <name> by docs/song-folder.md"**. The agent:
 
 1. Uses the existing folder of that name in the root (creates it if missing). Never touches files that already exist.
-2. Creates `Video/` and `Audio/`.
+2. Creates `Video/`, `Audio/` and `Image/`.
 3. Creates these files with a placeholder, so Eugene only has to open them and paste:
 
    | File | Placeholder |
