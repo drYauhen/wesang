@@ -1,6 +1,6 @@
 # Brief: attach the released song to Instagram Reels (Audio API)
 
-- **Status:** draft — the test (2026-10-27) found the API works but does not offer our song; one more check left (see Test result)
+- **Status:** closed — not possible through the API (tested 2026-10-27, see Test result). Kept for the record; reopen if Meta starts offering distributed releases to apps
 - **Date:** 2026-10-26
 - **Origin:** discussion in the Claude app; background in [2026-10-26-distrokid-first-and-tiktok-sound-matching.md](2026-10-26-distrokid-first-and-tiktok-sound-matching.md) (open question 6)
 
@@ -66,9 +66,9 @@ https://www.facebook.com/v26.0/dialog/oauth?client_id=<app id>&config_id=<config
 - **Development mode is enough.** All four permissions came back granted, with no App Review.
 - **`me/accounts` is empty**, although the Page is reachable by its username: `GET /hi.wesang` gave Page `1333832839822409`, Instagram `17841414330817232` (`hi_we_sang`). The Page was probably not ticked in the login dialog. For the real connection, check the page choice step, or reach the Page by id.
 - **`ig_audio` works**, but **Starlight is not in it.** Searches for "We Sang Starlight", "Starlight We Sang", "WeSang" returned nothing; "We Sang" and "Starlight" returned only other artists. The results look like Meta's licensed / Sound Collection catalogue ("authorized for third party use"). DistroKid releases are apparently not offered to apps, though the Instagram app's Add Music finds the song.
-- **Not tried yet:** `GET /{audio-id}?user_id=…` with the id of the song's own audio page (`instagram.com/reels/audio/<id>`, from the app's "Copy link"). If it answers, an id taken from the app might still work in `audio_configuration`.
+- **The song's own audio id does not work either.** The Instagram app's link to the song's audio page gives id `1063895936500778`. `GET /1063895936500778?user_id=…` answers "does not exist, cannot be loaded due to missing permissions" (code 100, subcode 33). The same call with a licensed track found by search (`1303722027568005`, "Starlight" by Sam Marshall) returns its details. So the endpoint works, and our track is simply not available to apps.
 
-**Conclusion so far:** attaching the song through the API is not possible by search. The last chance is the audio id from the app (above); otherwise it stays manual in the Instagram app. Facebook Login itself works in Development mode, which unblocks the Facebook Page platform.
+**Conclusion:** the Audio API cannot attach our released songs: they are neither in the search nor readable by id. Attaching the song stays manual in the Instagram app (Add Music, original sound volume as needed), which means such a Reel is published from the app, not from the admin (audio cannot be added after publishing). Facebook Login itself works in Development mode, which unblocks the Facebook Page platform (a brief of its own).
 
 ## Steps
 
