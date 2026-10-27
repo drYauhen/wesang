@@ -124,13 +124,17 @@ export const api = {
     }),
   tiktokStatus: (releaseId: string) =>
     request<{ status: string; failReason: string | null }>(`/releases/${releaseId}/tiktok/status`, { method: 'POST' }),
-  facebookSession: (releaseId: string, size: number) =>
-    request<{ videoId: string; chunkSize: number; chunkCount: number }>(`/releases/${releaseId}/facebook/session`, { method: 'POST', body: json({ size }) }),
-  facebookDriveChunk: (releaseId: string, body: { fileId: string; start: number; end: number; total: number }) =>
-    request<{ next: number }>(`/releases/${releaseId}/facebook/drive-chunk`, { method: 'POST', body: json(body) }),
-  facebookFinish: (releaseId: string) => request<{ ok: true }>(`/releases/${releaseId}/facebook/finish`, { method: 'POST' }),
+  facebookSession: (releaseId: string, size: number, type: string) =>
+    request<{ key: string; uploadId: string; chunkSize: number; chunkCount: number }>(`/releases/${releaseId}/facebook/session`, {
+      method: 'POST',
+      body: json({ size, type }),
+    }),
+  facebookTransfer: (releaseId: string, body: { key: string; uploadId: string; parts: Array<{ partNumber: number; etag: string }> }) =>
+    request<{ ok: true }>(`/releases/${releaseId}/facebook/transfer`, { method: 'POST', body: json(body) }),
   facebookStatus: (releaseId: string) =>
-    request<{ state: 'processing' | 'draft' | 'scheduled' | 'published'; url?: string | null }>(`/releases/${releaseId}/facebook/status`, { method: 'POST' }),
+    request<{ state: 'uploading' | 'processing' | 'draft' | 'scheduled' | 'published'; url?: string | null }>(`/releases/${releaseId}/facebook/status`, {
+      method: 'POST',
+    }),
   instagramUpload: (releaseId: string, size: number, type: string) =>
     request<{ key: string; uploadId: string; chunkSize: number; chunkCount: number }>(`/releases/${releaseId}/instagram/upload`, {
       method: 'POST',
@@ -140,8 +144,9 @@ export const api = {
     request<{ next: number } | { done: true; id: string | null }>(`/releases/${releaseId}/youtube/drive-chunk`, { method: 'POST', body: json(body) }),
   tiktokDriveChunk: (releaseId: string, body: { uploadUrl: string; fileId: string; start: number; end: number; total: number }) =>
     request<{ status: number }>(`/releases/${releaseId}/tiktok/drive-chunk`, { method: 'POST', body: json(body) }),
-  instagramDrivePart: (releaseId: string, body: { key: string; uploadId: string; part: number; fileId: string; start: number; end: number }) =>
-    request<{ partNumber: number; etag: string }>(`/releases/${releaseId}/instagram/drive-part`, { method: 'POST', body: json(body) }),
+  /** A part of the temporary R2 file Instagram / Facebook fetch, read from Drive by the Worker. */
+  drivePart: (releaseId: string, platform: 'instagram' | 'facebook', body: { key: string; uploadId: string; part: number; fileId: string; start: number; end: number }) =>
+    request<{ partNumber: number; etag: string }>(`/releases/${releaseId}/${platform}/drive-part`, { method: 'POST', body: json(body) }),
   instagramContainer: (releaseId: string, body: { key: string; uploadId: string; parts: Array<{ partNumber: number; etag: string }> }) =>
     request<{ containerId: string }>(`/releases/${releaseId}/instagram/container`, { method: 'POST', body: json(body) }),
   instagramStatus: (releaseId: string) =>

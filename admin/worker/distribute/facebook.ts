@@ -10,22 +10,15 @@ import { decryptJson, encryptJson } from './tokens.ts'
 // token (from a long-lived user token it does not expire). Reels go out through
 // the Page's video_reels: start → bytes to rupload.facebook.com → finish as a
 // DRAFT (published in Meta Business Suite), SCHEDULED or PUBLISHED.
-// Delivery: server-stream. The browser sends chunks to the admin Worker, which
-// passes them on with the Page token (the token never reaches the browser).
+// Delivery: temporary-url, as for Instagram: the file goes into R2 (from the
+// browser or from Drive), Facebook fetches it from the public Worker's /media
+// (file_url), the file is deleted once Facebook has it. The Page token stays here.
 
 type AdminEnv = { Bindings: Env; Variables: AccessVariables }
 
 const VERSION = 'v26.0'
 const GRAPH = `https://graph.facebook.com/${VERSION}`
 const RUPLOAD = `https://rupload.facebook.com/video-upload/${VERSION}`
-
-/**
- * The file goes in one request: rupload waits for every byte from `offset` to
- * `file_size` in the same request (a 10 MiB chunk of 55 MB hung, Oct 2026), so
- * `offset` only resumes. A request to the Worker carries at most 100 MB (free
- * plan): a bigger local file has to come from Drive (streamed by the Worker).
- */
-export const FACEBOOK_LOCAL_MAX_BYTES = 95 * 1024 * 1024
 
 interface FacebookTokens {
   /** Long-lived user token (60 days): revoking on disconnect. */
@@ -73,44 +66,31 @@ export async function revokeFacebook(env: Env, tokenData: string) {
   await fetch(`${GRAPH}/me/permissions`, { method: 'DELETE', headers: { authorization: `Bearer ${tokens.userToken}` } }).catch(() => undefined)
 }
 
-export interface FacebookUpload {
-  videoId: string
-  chunkSize: number
-  chunkCount: number
-}
-
-/** Opens a Reel upload on the Page. */
-export async function startFacebookUpload(env: Env, size: number): Promise<FacebookUpload> {
+/** Opens a Reel upload on the Page. Returns its video id. */
+export async function startFacebookUpload(env: Env): Promise<string> {
   const { pageId, pageToken } = await facebookTokens(env)
   const { video_id: videoId } = await graph<{ video_id: string }>(`${GRAPH}/${pageId}/video_reels`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ upload_phase: 'start', access_token: pageToken }),
   })
-  return { videoId, chunkSize: size, chunkCount: 1 }
+  return videoId
 }
 
-/** Passes the bytes from `offset` to the end of a `total`-byte file on to Facebook's upload host. */
-export async function relayFacebookChunk(env: Env, videoId: string, offset: number, total: number, length: number, body: ReadableStream) {
+/**
+ * Tells Facebook to fetch the video from a public URL (the temporary R2 file).
+ * Sending the bytes ourselves hung: rupload never answered a streamed body, whole
+ * or in chunks (Oct 2026).
+ */
+export async function facebookFetchFile(env: Env, videoId: string, fileUrl: string) {
   const { pageToken } = await facebookTokens(env)
-  // A fixed length so Facebook gets Content-Length instead of a chunked body.
-  const { readable, writable } = new FixedLengthStream(length)
-  const piping = body.pipeTo(writable)
-  const res = await fetch(`${RUPLOAD}/${videoId}`, {
-    method: 'POST',
-    headers: {
-      authorization: `OAuth ${pageToken}`,
-      'content-type': 'application/octet-stream',
-      'content-length': String(length),
-      offset: String(offset),
-      file_size: String(total),
-    },
-    body: readable,
-  })
-  await piping.catch(() => undefined)
+  const res = await fetch(`${RUPLOAD}/${videoId}`, { method: 'POST', headers: { authorization: `OAuth ${pageToken}`, file_url: fileUrl } })
   const text = await res.text()
-  if (!res.ok) throw new Error(`Facebook refused the chunk (HTTP ${res.status}): ${text.slice(0, 200)}`)
+  if (!res.ok) throw new Error(`Facebook could not take the file (HTTP ${res.status}): ${text.slice(0, 200)}`)
 }
+
+/** The upload phase is over (Facebook has every byte), or failed. */
+export const uploadPhase = (video: FacebookVideo) => video.status?.uploading_phase?.status
 
 export interface ReelFinish {
   description: string

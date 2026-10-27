@@ -117,38 +117,41 @@ async function toTiktok(release: Release, source: VideoSource, update: Update) {
   update({ state: 'done', fraction: 1, message: 'Uploaded; TikTok is still processing. Check the inbox in a few minutes.' })
 }
 
+type TempPlan = { key: string; uploadId: string; chunkSize: number; chunkCount: number }
+
+/** The video into the release's temporary R2 file, part by part: from the browser, or read from Drive by the Worker. */
+async function toTemp(release: Release, platform: 'instagram' | 'facebook', source: VideoSource, plan: TempPlan, update: Update) {
+  const total = sizeOf(source)
+  if (source.kind === 'file') {
+    const answers = await chunkedUpload(
+      {
+        ...plan,
+        request: (index) => ({
+          url: `/api/releases/${release.id}/${platform}/part?${new URLSearchParams({ key: plan.key, uploadId: plan.uploadId, part: String(index + 1) })}`,
+        }),
+      },
+      source.file,
+      (fraction) => update({ fraction }),
+    )
+    return answers.map((text) => JSON.parse(text) as { partNumber: number; etag: string })
+  }
+  const parts: Array<{ partNumber: number; etag: string }> = []
+  for (let index = 0; index < plan.chunkCount; index++) {
+    const start = index * plan.chunkSize
+    const end = Math.min(start + plan.chunkSize, total)
+    parts.push(await relay(() => api.drivePart(release.id, platform, { key: plan.key, uploadId: plan.uploadId, part: index + 1, fileId: source.video.fileId, start, end })))
+    update({ fraction: end / total })
+  }
+  return parts
+}
+
 /** Instagram: parts into R2 (from the browser or from Drive), Instagram fetches the file, the Worker publishes once it is processed. */
 async function toInstagram(release: Release, source: VideoSource, update: Update) {
   needsSize(source)
   const total = sizeOf(source)
   const plan = await api.instagramUpload(release.id, total, typeOf(source))
   update({ state: 'uploading', message: source.kind === 'drive' ? 'Moving from Google Drive…' : 'Uploading…' })
-  let parts: Array<{ partNumber: number; etag: string }>
-  if (source.kind === 'file') {
-    const answers = await chunkedUpload(
-      {
-        ...plan,
-        request: (index) => ({
-          url: `/api/releases/${release.id}/instagram/part?${new URLSearchParams({ key: plan.key, uploadId: plan.uploadId, part: String(index + 1) })}`,
-        }),
-      },
-      source.file,
-      (fraction) => update({ fraction }),
-    )
-    parts = answers.map((text) => JSON.parse(text) as { partNumber: number; etag: string })
-  } else {
-    parts = []
-    for (let index = 0; index < plan.chunkCount; index++) {
-      const start = index * plan.chunkSize
-      const end = Math.min(start + plan.chunkSize, total)
-      parts.push(
-        await relay(() =>
-          api.instagramDrivePart(release.id, { key: plan.key, uploadId: plan.uploadId, part: index + 1, fileId: source.video.fileId, start, end }),
-        ),
-      )
-      update({ fraction: end / total })
-    }
-  }
+  const parts = await toTemp(release, 'instagram', source, plan, update)
   await api.instagramContainer(release.id, { key: plan.key, uploadId: plan.uploadId, parts })
   update({ message: 'Instagram is processing it…' })
   // Instagram fetches and transcodes the video (usually under a minute), then we publish.
@@ -163,40 +166,19 @@ async function toInstagram(release: Release, source: VideoSource, update: Update
   throw new Error('Instagram is still processing after 5 minutes. Check the account; the Reel was not published.')
 }
 
-/** Facebook: the file to the Page's Reel upload in one request (through the Worker either way), then a draft, a schedule or a public Reel. */
+/** Facebook: like Instagram, the file goes into R2 (from the browser or from Drive) and Facebook fetches it; then a draft, a schedule or a public Reel. */
 async function toFacebook(release: Release, source: VideoSource, update: Update) {
   needsSize(source)
   const total = sizeOf(source)
-  // One request per file (see FACEBOOK_LOCAL_MAX_BYTES in the Worker).
-  if (source.kind === 'file' && total > 95 * 1024 * 1024) throw new Error('Over 95 MB: publish this file from Google Drive (the Worker streams it), or export it smaller.')
-  const plan = await api.facebookSession(release.id, total)
+  const plan = await api.facebookSession(release.id, total, typeOf(source))
   update({ state: 'uploading', message: source.kind === 'drive' ? 'Moving from Google Drive…' : 'Uploading…' })
-  if (source.kind === 'file') {
-    await chunkedUpload(
-      {
-        ...plan,
-        request: (_index, start) => ({
-          url: `/api/releases/${release.id}/facebook/chunk?${new URLSearchParams({ offset: String(start), total: String(total) })}`,
-          headers: { 'content-type': 'application/octet-stream' },
-        }),
-      },
-      source.file,
-      (fraction) => update({ fraction }),
-    )
-  } else {
-    for (let index = 0; index < plan.chunkCount; index++) {
-      const start = index * plan.chunkSize
-      const end = index === plan.chunkCount - 1 ? total : start + plan.chunkSize
-      await relay(() => api.facebookDriveChunk(release.id, { fileId: source.video.fileId, start, end, total }))
-      update({ fraction: end / total })
-    }
-  }
-  await api.facebookFinish(release.id)
-  update({ message: 'Facebook is processing it…' })
+  const parts = await toTemp(release, 'facebook', source, plan, update)
+  await api.facebookTransfer(release.id, { key: plan.key, uploadId: plan.uploadId, parts })
+  update({ message: 'Facebook is fetching and processing it…' })
   for (let poll = 0; poll < 60; poll++) {
     await wait(5000)
     const { state, url } = await api.facebookStatus(release.id)
-    if (state === 'processing') continue
+    if (state === 'uploading' || state === 'processing') continue
     const message = {
       draft: 'A draft on the Facebook Page: publish it in Meta Business Suite.',
       scheduled: 'Scheduled on the Facebook Page.',
@@ -205,7 +187,7 @@ async function toFacebook(release: Release, source: VideoSource, update: Update)
     update({ state: 'done', fraction: 1, url, message })
     return
   }
-  update({ state: 'done', fraction: 1, message: 'Uploaded; Facebook is still processing. Check the Page in a few minutes.' })
+  update({ state: 'done', fraction: 1, message: 'Sent; Facebook is still processing. Check the Page in a few minutes.' })
 }
 
 const DELIVERIES: Record<string, (release: Release, source: VideoSource, update: Update) => Promise<void>> = {

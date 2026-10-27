@@ -11,7 +11,7 @@ import {
 import type { AccessVariables } from '../access.ts'
 import { recordPost } from '../posts.ts'
 import { mediaUrl } from '../media.ts'
-import { facebookUrl, facebookVideo, finishFacebookUpload, reelState, relayFacebookChunk, startFacebookUpload } from './facebook.ts'
+import { facebookFetchFile, facebookUrl, facebookVideo, finishFacebookUpload, reelState, startFacebookUpload, uploadPhase } from './facebook.ts'
 import { cleanTemp, containerStatus, createReelsContainer, publishContainer, setInstagramComments, tempPrefix } from './instagram.ts'
 import { NotConnectedError } from './google.ts'
 import { isTiktokUploadUrl, relayTiktokChunk, startTiktokUpload, tiktokPublishStatus } from './tiktok.ts'
@@ -102,6 +102,25 @@ async function linkItem(db: D1Database, release: Release) {
         .bind(crypto.randomUUID(), release.itemId, target.platform, target.remoteUrl),
     ),
   )
+}
+
+/** A multipart upload into R2 under the release's temporary prefix: Instagram and Facebook fetch the file from there. */
+async function startTemp(env: Env, releaseId: string, size: number, type: unknown) {
+  const contentType = type === 'video/quicktime' ? 'video/quicktime' : 'video/mp4'
+  await cleanTemp(env)
+  const key = `${tempPrefix(releaseId)}${crypto.randomUUID()}.${contentType === 'video/quicktime' ? 'mov' : 'mp4'}`
+  const upload = await env.MEDIA.createMultipartUpload(key, { httpMetadata: { contentType } })
+  // R2: every part but the last has the same size, at least 5 MiB.
+  const chunkSize = 10 * 1024 * 1024
+  return { key, uploadId: upload.uploadId, chunkSize, chunkCount: Math.max(1, Math.ceil(size / chunkSize)) }
+}
+
+/** One part of a release's temporary file (request body). Query: key, uploadId, part (1-based). */
+async function putTempPart(c: Context<AdminEnv>) {
+  const { key = '', uploadId = '', part = '' } = c.req.query()
+  if (!key.startsWith(tempPrefix(c.req.param('id') ?? ''))) return fail(c, 422, 'Not a file of this release.')
+  const uploaded = await c.env.MEDIA.resumeMultipartUpload(key, uploadId).uploadPart(Number(part), await c.req.arrayBuffer())
+  return c.json(uploaded)
 }
 
 export const releases = new Hono<AdminEnv>()
@@ -233,7 +252,7 @@ releases.post('/:id/tiktok/status', async (c) => {
   }
 })
 
-/** Facebook, step 1: open a Reel upload on the Page. Body: { size }. Returns the chunk plan. */
+/** Facebook, step 1: open a Reel upload on the Page and an R2 upload for the file. Body: { size, type }. Returns the part plan. */
 releases.post('/:id/facebook/session', async (c) => {
   const id = c.req.param('id')
   const release = await loadRelease(c.env.DB, id)
@@ -241,13 +260,13 @@ releases.post('/:id/facebook/session', async (c) => {
   if (!release || !target) return fail(c, 404, 'No Facebook target in this release.')
   if (target.status === 'done') return fail(c, 409, 'Already sent to Facebook.')
 
-  const { size } = ((await c.req.json().catch(() => null)) ?? {}) as { size?: unknown }
-  if (typeof size !== 'number' || size <= 0) return fail(c, 422, 'Expected { size } of the file.')
+  const { size, type } = ((await c.req.json().catch(() => null)) ?? {}) as { size?: unknown; type?: unknown }
+  if (typeof size !== 'number' || size <= 0) return fail(c, 422, 'Expected { size, type } of the file.')
 
   try {
-    const upload = await startFacebookUpload(c.env, size)
-    await setTarget(c.env.DB, id, 'facebook', { status: 'uploading', remoteId: upload.videoId })
-    return c.json(upload)
+    const videoId = await startFacebookUpload(c.env)
+    await setTarget(c.env.DB, id, 'facebook', { status: 'uploading', remoteId: videoId })
+    return c.json(await startTemp(c.env, id, size, type))
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     await setTarget(c.env.DB, id, 'facebook', { status: 'failed', error: message })
@@ -255,62 +274,59 @@ releases.post('/:id/facebook/session', async (c) => {
   }
 })
 
-/** The release's Facebook video id, while it is being uploaded. */
-async function facebookUploadOf(db: D1Database, releaseId: string) {
-  const target = (await loadRelease(db, releaseId))?.targets.find((candidate) => candidate.platform === 'facebook')
-  return target?.remoteId && target.status === 'uploading' ? target.remoteId : null
-}
+/** Facebook, step 2: one part of the temporary file (request body). Query: key, uploadId, part (1-based). */
+releases.put('/:id/facebook/part', (c) => putTempPart(c))
 
-/** Facebook, step 2: one chunk (request body). Query: offset, total. */
-releases.put('/:id/facebook/chunk', async (c) => {
-  const videoId = await facebookUploadOf(c.env.DB, c.req.param('id'))
-  if (!videoId) return fail(c, 409, 'No Facebook upload open in this release.')
-  const offset = Number(c.req.query('offset'))
-  const total = Number(c.req.query('total'))
-  const length = Number(c.req.header('content-length'))
-  if (!c.req.raw.body || !Number.isInteger(offset) || offset < 0 || !total || !length) return fail(c, 422, 'Expected a body, Content-Length, offset and total.')
-  try {
-    await relayFacebookChunk(c.env, videoId, offset, total, length, c.req.raw.body)
-    return c.json({ next: offset + length })
-  } catch (error) {
-    return fail(c, error instanceof NotConnectedError ? 412 : 502, error instanceof Error ? error.message : String(error))
-  }
-})
-
-/** Facebook, step 3: every byte is there; Facebook processes it and keeps it as a draft, schedules or publishes it. */
-releases.post('/:id/facebook/finish', async (c) => {
+/** Facebook, step 3: finish the R2 file and let Facebook fetch it. Body: { key, uploadId, parts }. */
+releases.post('/:id/facebook/transfer', async (c) => {
   const id = c.req.param('id')
-  const release = await loadRelease(c.env.DB, id)
-  const target = release?.targets.find((candidate) => candidate.platform === 'facebook')
-  if (!release || !target?.remoteId) return fail(c, 404, 'No Facebook upload in this release.')
-  const { options } = target
+  const target = (await loadRelease(c.env.DB, id))?.targets.find((candidate) => candidate.platform === 'facebook')
+  if (!target?.remoteId) return fail(c, 404, 'No Facebook upload in this release.')
+  const { key, uploadId, parts } = ((await c.req.json().catch(() => null)) ?? {}) as { key?: string; uploadId?: string; parts?: R2UploadedPart[] }
+  if (!key?.startsWith(tempPrefix(id)) || !uploadId || !Array.isArray(parts)) return fail(c, 422, 'Expected { key, uploadId, parts }.')
   try {
-    await finishFacebookUpload(c.env, target.remoteId, {
-      description: release.description,
-      state: options.state === 'scheduled' || options.state === 'published' ? options.state : 'draft',
-      publishAt: typeof options.publishAt === 'string' ? options.publishAt : null,
-      aiGenerated: options.aiGenerated !== false,
-    })
-    await setTarget(c.env.DB, id, 'facebook', { status: 'processing' })
+    await c.env.MEDIA.resumeMultipartUpload(key, uploadId).complete(parts)
+    await facebookFetchFile(c.env, target.remoteId, `${c.env.PUBLIC_ORIGIN}${mediaUrl(key)}`)
     return c.json({ ok: true })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     await setTarget(c.env.DB, id, 'facebook', { status: 'failed', error: message })
+    await cleanTemp(c.env, id)
     return fail(c, error instanceof NotConnectedError ? 412 : 502, message)
   }
 })
 
-/** Facebook, step 4 (polled): done once the Reel is a draft, scheduled or public on the Page. */
+/**
+ * Facebook, step 4 (polled): once Facebook has the whole file, finish the upload
+ * (draft, schedule or public) and delete the temporary file; done once the Reel is
+ * a draft, scheduled or public on the Page.
+ */
 releases.post('/:id/facebook/status', async (c) => {
   const id = c.req.param('id')
   const db = c.env.DB
-  const target = (await loadRelease(db, id))?.targets.find((candidate) => candidate.platform === 'facebook')
-  if (!target?.remoteId) return fail(c, 404, 'No Facebook upload in this release.')
+  const release = await loadRelease(db, id)
+  const target = release?.targets.find((candidate) => candidate.platform === 'facebook')
+  if (!release || !target?.remoteId) return fail(c, 404, 'No Facebook upload in this release.')
   if (target.status === 'done') return c.json({ state: target.options.state ?? 'draft', url: target.remoteUrl })
 
   try {
     const video = await facebookVideo(c.env, target.remoteId)
     if (!video) throw new Error('Facebook does not know this video (any more).')
+    if (target.status === 'uploading') {
+      const phase = uploadPhase(video)
+      if (phase === 'error') throw new Error(`Facebook could not fetch the file (${JSON.stringify(video.status?.uploading_phase).slice(0, 200)}).`)
+      if (phase !== 'complete' && phase !== 'completed') return c.json({ state: 'uploading' })
+      const { options } = target
+      await finishFacebookUpload(c.env, target.remoteId, {
+        description: release.description,
+        state: options.state === 'scheduled' || options.state === 'published' ? options.state : 'draft',
+        publishAt: typeof options.publishAt === 'string' ? options.publishAt : null,
+        aiGenerated: options.aiGenerated !== false,
+      })
+      await setTarget(db, id, 'facebook', { status: 'processing' })
+      await cleanTemp(c.env, id)
+      return c.json({ state: 'processing' })
+    }
     const { state, reason } = reelState(video)
     if (state === 'processing') return c.json({ state })
     if (state === 'failed') throw new Error(`Facebook could not process the video (${reason ?? 'error'}).`)
@@ -323,6 +339,7 @@ releases.post('/:id/facebook/status', async (c) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     await setTarget(db, id, 'facebook', { status: 'failed', error: message })
+    await cleanTemp(c.env, id)
     return fail(c, error instanceof NotConnectedError ? 412 : 502, message)
   }
 })
@@ -337,24 +354,13 @@ releases.post('/:id/instagram/upload', async (c) => {
 
   const { size, type } = ((await c.req.json().catch(() => null)) ?? {}) as { size?: unknown; type?: unknown }
   if (typeof size !== 'number' || size <= 0) return fail(c, 422, 'Expected { size, type } of the file.')
-  const contentType = type === 'video/quicktime' ? 'video/quicktime' : 'video/mp4'
-
-  await cleanTemp(c.env)
-  const key = `${tempPrefix(id)}${crypto.randomUUID()}.${contentType === 'video/quicktime' ? 'mov' : 'mp4'}`
-  const upload = await c.env.MEDIA.createMultipartUpload(key, { httpMetadata: { contentType } })
+  const plan = await startTemp(c.env, id, size, type)
   await setTarget(c.env.DB, id, 'instagram', { status: 'uploading' })
-  // R2: every part but the last has the same size, at least 5 MiB.
-  const chunkSize = 10 * 1024 * 1024
-  return c.json({ key, uploadId: upload.uploadId, chunkSize, chunkCount: Math.max(1, Math.ceil(size / chunkSize)) })
+  return c.json(plan)
 })
 
 /** Instagram, step 2: one part (request body). Query: key, uploadId, part (1-based). */
-releases.put('/:id/instagram/part', async (c) => {
-  const { key = '', uploadId = '', part = '' } = c.req.query()
-  if (!key.startsWith(tempPrefix(c.req.param('id')))) return fail(c, 422, 'Not a file of this release.')
-  const uploaded = await c.env.MEDIA.resumeMultipartUpload(key, uploadId).uploadPart(Number(part), await c.req.arrayBuffer())
-  return c.json(uploaded)
-})
+releases.put('/:id/instagram/part', (c) => putTempPart(c))
 
 /** Instagram, step 3: finish the R2 upload and hand its public URL to Instagram. Body: { key, uploadId, parts }. */
 releases.post('/:id/instagram/container', async (c) => {

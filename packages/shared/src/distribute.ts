@@ -276,7 +276,7 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     id: 'facebook',
     label: 'Facebook',
     status: 'available',
-    delivery: 'server-stream',
+    delivery: 'temporary-url',
     oauth: 'facebook',
     limits: registryLimits('facebook'),
     // A Reel's description: hashtags inside, links not clickable in the Reels viewer (to confirm on the first posts).
