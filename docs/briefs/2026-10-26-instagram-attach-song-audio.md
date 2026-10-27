@@ -1,6 +1,6 @@
 # Brief: attach the released song to Instagram Reels (Audio API)
 
-- **Status:** agreed — direction decided; step 1 is a test, the rest depends on it
+- **Status:** draft — the test (2026-10-27) found the API works but does not offer our song; one more check left (see Test result)
 - **Date:** 2026-10-26
 - **Origin:** discussion in the Claude app; background in [2026-10-26-distrokid-first-and-tiktok-sound-matching.md](2026-10-26-distrokid-first-and-tiktok-sound-matching.md) (open question 6)
 
@@ -49,6 +49,26 @@ The Audio API is available **only on the Instagram API with Facebook Login**, no
   - `connections.account_id`.
 
   "Keep both" means two Instagram connections. Decide in step 2 from the test's result, not before.
+
+## Test result (2026-10-27)
+
+**How the token was obtained.** The Graph API Explorer does not issue a user token for an app with a Facebook Login for Business configuration: its "Get User Access Token" does nothing. What worked was a manual login link:
+
+```
+https://www.facebook.com/v26.0/dialog/oauth?client_id=<app id>&config_id=<configuration id>&redirect_uri=https://hi.wesang.workers.dev/&response_type=token
+```
+
+- The app is "We Sang Publisher", the same Meta app, in Development mode.
+- The use case is Instagram API → "API setup with Facebook login".
+- The configuration is "Explorer test": a user access token with `instagram_basic`, `instagram_content_publish`, `pages_read_engagement`, `pages_show_list`.
+
+**What the calls showed:**
+- **Development mode is enough.** All four permissions came back granted, with no App Review.
+- **`me/accounts` is empty**, although the Page is reachable by its username: `GET /hi.wesang` gave Page `1333832839822409`, Instagram `17841414330817232` (`hi_we_sang`). The Page was probably not ticked in the login dialog. For the real connection, check the page choice step, or reach the Page by id.
+- **`ig_audio` works**, but **Starlight is not in it.** Searches for "We Sang Starlight", "Starlight We Sang", "WeSang" returned nothing; "We Sang" and "Starlight" returned only other artists. The results look like Meta's licensed / Sound Collection catalogue ("authorized for third party use"). DistroKid releases are apparently not offered to apps, though the Instagram app's Add Music finds the song.
+- **Not tried yet:** `GET /{audio-id}?user_id=…` with the id of the song's own audio page (`instagram.com/reels/audio/<id>`, from the app's "Copy link"). If it answers, an id taken from the app might still work in `audio_configuration`.
+
+**Conclusion so far:** attaching the song through the API is not possible by search. The last chance is the audio id from the app (above); otherwise it stays manual in the Instagram app. Facebook Login itself works in Development mode, which unblocks the Facebook Page platform.
 
 ## Steps
 
