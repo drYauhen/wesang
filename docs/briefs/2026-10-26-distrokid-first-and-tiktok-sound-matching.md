@@ -46,13 +46,14 @@ Artist name everywhere: **We Sang** (exactly; display names on YouTube / TikTok 
 - [x] Spotify for Artists — connected (DistroKid → Special Access)
 - [ ] YouTube Official Artist Channel — requested for our main channel (the one the admin publishes to); DistroKid review up to 6 weeks. Irreversible once approved. The "We Sang - Topic" channel then merges into it
 - [ ] TikTok Artist Account — request via Special Access (2–7 days); then check the admin's TikTok connection still works
-- [ ] Instagram / Facebook — automatic; check: Reel → Add Music → search "We Sang"
+- [x] Instagram / Facebook — automatic: Starlight is in Meta's music library under "We Sang" (Reel → Add Music finds it; checked 2026-10-26)
 - [ ] Apple Music for Artists, Amazon Music for Artists — optional, on their sites
 - [ ] Spotify profile: photo + bio. Check Spotify's "AI Persona" rule first (reportedly from Sept 2026: profiles whose public identity is a photorealistic AI person are left out of recommendations by default) — prefer a non-photorealistic image (logo / drawn)
 
 Rules for the next releases:
 - Upload to DistroKid **at least 4 weeks before** the release date (pre-save, early profile claim; Spotify playlist pitching needs ≥ 3 weeks and the Musician Plus / Ultimate plan).
 - Always pick the existing artist "We Sang" in the upload form, never type it anew.
+- The upload form's "Artist already on Instagram?" / "…on Facebook?" (Meta's music library, shared by both): answer **Yes — group with my other We Sang releases**. "No" may create a second "We Sang" artist there and split the songs (DistroKid preselects No; seen 2026-10-27).
 - Suno audio only from a paid-plan download (commercial rights); fill DistroKid's AI credits.
 - YouTube Content ID: not now (needs exclusive rights in the recording; risky with Suno music).
 - Publish the clips **after** the song is live.
