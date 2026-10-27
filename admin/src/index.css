@@ -186,6 +186,40 @@ body {
   object-position: center;
 }
 
+.cover-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+
+  &:focus-visible {
+    outline: 2px solid var(--ws-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+/* The stored cover at its own size, never wider than the modal or taller than the window. */
+.cover-view {
+  display: grid;
+  gap: var(--ws-space-3);
+  justify-items: center;
+}
+
+/* The actions keep to the modal's edge, as in the other modals. */
+.cover-view-actions {
+  justify-self: stretch;
+}
+
+.cover-view-image {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  border-radius: var(--ws-radius-sm);
+}
+
 .cover-empty {
   padding: var(--ws-space-3);
   text-align: center;

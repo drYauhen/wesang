@@ -2,11 +2,10 @@ import { useState } from 'react'
 import { Button, TextField } from '@wesang/ui'
 import type { ReleaseCandidate, ReleaseStore } from '@wesang/shared'
 import { api, type AdminItem } from './api'
+import { storeCoverAtSize } from './coverImage'
 
 const STORE_NAMES: Record<ReleaseStore['store'], string> = { deezer: 'Deezer', apple: 'Apple Music' }
 
-/** The store's cover a size up for the song's own cover: enough for the site, still small (Apple 600 px, Deezer 500 px). */
-const coverForSong = (url: string) => url.replace(/\/100x100bb\./, '/600x600bb.').replace(/\/250x250-/, '/500x500-')
 
 interface ReleaseFieldProps {
   /** null: a new song (checking needs it saved). */
@@ -47,7 +46,7 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
 
   const checkStores = () => run('Checking…', async () => item && onItemChange(await api.checkRelease(item.id)))
   const findCodes = () => run('Looking…', async () => item && setCandidates(await api.findRelease(item.id)))
-  const takeCover = (url: string) => run('Fetching the cover…', async () => item && onItemChange(await api.importCover(item.id, coverForSong(url))))
+  const takeCover = (url: string) => run('Fetching the cover…', async () => item && onItemChange(await api.importCover(item.id, storeCoverAtSize(url))))
 
   return (
     <fieldset className="release-field">
