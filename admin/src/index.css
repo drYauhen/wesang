@@ -488,6 +488,14 @@ body {
   }
 }
 
+/* A post's label across the width, its Save beside it. */
+.post-label-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--ws-space-3);
+}
+
 /* Lines up with the input, below the field label. */
 .editor-inline-action {
   margin-block-start: 1.6em;
