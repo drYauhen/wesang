@@ -30,5 +30,5 @@ Only Eugene uses it. Must allow:
   YouTube description + date need the YouTube Data API v3 (`YOUTUBE_API_KEY` secret on the admin Worker, optional — see the [README](../README.md)).
   TikTok's oEmbed sends only the player HTML since 2026 (no caption / title / thumbnail).
   The Worker imports images only from those platforms' image hosts. Manual upload always overrides.
-- covers are shown 3:4 vertical, centered, `object-fit: cover` (YouTube thumbnails are 16:9 — only the centre survives; upload a custom image when that crops badly)
+- covers are square (like the release's in the stores): the admin and the site's details panel show them 1:1, centered, `object-fit: cover` (YouTube thumbnails are 16:9 — only the centre survives; upload a custom image when that crops badly); the wall keeps a cover's own proportions
 - platform list = `platforms` table; ids match `@wesang/ui` `BrandIcon` ids (logos from Simple Icons, CC0). Unknown ids get a neutral link icon

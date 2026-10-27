@@ -7,7 +7,7 @@ import { WallCard } from './WallCard'
 import './WallView.css'
 
 /** Shape of cards without a known image size (also the cover format elsewhere). */
-const FALLBACK_RATIO = 3 / 4
+const FALLBACK_RATIO = 1
 
 export default function WallView({ items }: ViewProps) {
   const songs = useMemo(() => items.filter((item) => item.kind === 'song'), [items])

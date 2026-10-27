@@ -150,7 +150,7 @@ body {
 .row-cover {
   flex: none;
   width: 30px;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 1;
   object-fit: cover;
   border-radius: var(--ws-radius-sm);
   background: var(--ws-bg-raised);
@@ -175,7 +175,7 @@ body {
 .cover-drop {
   display: grid;
   place-items: center;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 1;
   overflow: hidden;
 }
 

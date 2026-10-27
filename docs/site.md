@@ -9,7 +9,7 @@ First view: **disco ball**.
 - Hover highlights a facet and shows a tooltip; click opens a popover with the links (rules below).
 - Mirror look: environment map, light bloom.
 
-Second view: **wall** — Kling-style masonry (`src/views/wall/`): equal-width columns (min 220px, 2–6 columns, max width 1680px), cards keep the cover's natural proportions (`thumbnailWidth/Height` from the API; measured in the browser when unknown, 3:4 fallback). Title + platform logos over the cover; hover / focus / tap reveals a panel *below* the card (description + link choice) that overlaps the next card instead of pushing it.
+Second view: **wall** — Kling-style masonry (`src/views/wall/`): equal-width columns (min 220px, 2–6 columns, max width 1680px), cards keep the cover's natural proportions (`thumbnailWidth/Height` from the API; measured in the browser when unknown, square fallback). Title + platform logos over the cover; hover / focus / tap reveals a panel *below* the card (description + link choice) that overlaps the next card instead of pushing it.
 
 Hover preview (wall): the own preview video (`preview_video_key`, MP4/WebM ≤ 20 MB, muted loop) if uploaded, otherwise the item's frames cross-fading (`frame_keys`). Frames are prefetched when a card nears the viewport; the first change comes 150 ms after the pointer arrives, then every *frame speed* (admin → Settings, 5 presets in `FRAME_SPEEDS`). Default frames come from YouTube: every video has three unsigned stills `i.ytimg.com/vi/<id>/{maxres,sd,hq}{1,2,3}.jpg` (~25/50/75 %), copied to R2. YouTube's own animated hover previews need signed URLs — not usable. Downloading videos from YouTube is against its terms, so own videos are exported by hand. Mobile behaviour of previews: open (see [ideas.md](ideas.md)).
 

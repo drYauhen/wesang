@@ -25,7 +25,7 @@ interface CoverFieldProps {
   onPendingChange?: (pending: PendingMedia) => void
 }
 
-/** Cover image: 3:4 preview, upload (pick or drop), import from the link, remove. */
+/** Cover image: square preview (covers are square, like the release's), upload (pick or drop), import from the link, remove. */
 export function CoverField({ item, previewImageUrl, onChange, pending, onPendingChange }: CoverFieldProps) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -99,7 +99,7 @@ export function CoverField({ item, previewImageUrl, onChange, pending, onPending
 
       <p className="editor-hint" role="status">
         {busy ??
-          `${item ? '' : 'Uploaded when you save. '}Shown 3:4 vertical, centred and cropped to fill. JPEG, PNG, WebP, GIF or AVIF, up to 5 MB.`}
+          `${item ? '' : 'Uploaded when you save. '}Shown square, centred and cropped to fill. JPEG, PNG, WebP, GIF or AVIF, up to 5 MB.`}
       </p>
       {error && (
         <p className="editor-error" role="alert">
