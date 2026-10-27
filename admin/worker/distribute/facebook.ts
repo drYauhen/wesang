@@ -19,8 +19,13 @@ const VERSION = 'v26.0'
 const GRAPH = `https://graph.facebook.com/${VERSION}`
 const RUPLOAD = `https://rupload.facebook.com/video-upload/${VERSION}`
 
-/** Chunk size of the upload (resumed by `offset`). */
-const CHUNK_BYTES = 10 * 1024 * 1024
+/**
+ * The file goes in one request: rupload waits for every byte from `offset` to
+ * `file_size` in the same request (a 10 MiB chunk of 55 MB hung, Oct 2026), so
+ * `offset` only resumes. A request to the Worker carries at most 100 MB (free
+ * plan): a bigger local file has to come from Drive (streamed by the Worker).
+ */
+export const FACEBOOK_LOCAL_MAX_BYTES = 95 * 1024 * 1024
 
 interface FacebookTokens {
   /** Long-lived user token (60 days): revoking on disconnect. */
@@ -82,10 +87,10 @@ export async function startFacebookUpload(env: Env, size: number): Promise<Faceb
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ upload_phase: 'start', access_token: pageToken }),
   })
-  return { videoId, chunkSize: CHUNK_BYTES, chunkCount: Math.max(1, Math.ceil(size / CHUNK_BYTES)) }
+  return { videoId, chunkSize: size, chunkCount: 1 }
 }
 
-/** Passes one chunk (bytes `offset`… of a `total`-byte file) on to Facebook's upload host. */
+/** Passes the bytes from `offset` to the end of a `total`-byte file on to Facebook's upload host. */
 export async function relayFacebookChunk(env: Env, videoId: string, offset: number, total: number, length: number, body: ReadableStream) {
   const { pageToken } = await facebookTokens(env)
   // A fixed length so Facebook gets Content-Length instead of a chunked body.

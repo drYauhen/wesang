@@ -163,10 +163,12 @@ async function toInstagram(release: Release, source: VideoSource, update: Update
   throw new Error('Instagram is still processing after 5 minutes. Check the account; the Reel was not published.')
 }
 
-/** Facebook: chunks to the Page's Reel upload (through the Worker either way), then a draft, a schedule or a public Reel. */
+/** Facebook: the file to the Page's Reel upload in one request (through the Worker either way), then a draft, a schedule or a public Reel. */
 async function toFacebook(release: Release, source: VideoSource, update: Update) {
   needsSize(source)
   const total = sizeOf(source)
+  // One request per file (see FACEBOOK_LOCAL_MAX_BYTES in the Worker).
+  if (source.kind === 'file' && total > 95 * 1024 * 1024) throw new Error('Over 95 MB: publish this file from Google Drive (the Worker streams it), or export it smaller.')
   const plan = await api.facebookSession(release.id, total)
   update({ state: 'uploading', message: source.kind === 'drive' ? 'Moving from Google Drive…' : 'Uploading…' })
   if (source.kind === 'file') {
