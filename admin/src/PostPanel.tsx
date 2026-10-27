@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { BrandIcon, Button, Checkbox, Form, ProgressBar, TextField } from '@wesang/ui'
+import { BrandIcon, Button, Checkbox, Form, Modal, ProgressBar, TextField } from '@wesang/ui'
 import {
   assemblePost,
   distributionPlatform,
   parseTags,
+  publicAtOnce,
   validateRelease,
   type FieldErrors,
   type OptionValues,
   type Post,
   type PostCheck,
   type Release,
+  type ReleaseInput,
   type SiteSettings,
 } from '@wesang/shared'
 import { api, ApiError, type AdminItem } from './api'
@@ -18,6 +20,7 @@ import { CopyButton, PlatformField } from './platformFields'
 import { optionDefaults, optionSummary } from './postOptions'
 import { ReleaseHistory } from './ReleaseHistory'
 import { VideoSourcePicker } from './VideoSourcePicker'
+import { sourceProblems } from './videoFacts'
 
 /** Checks kept for a while: switching tabs back and forth does not ask the platform again. */
 const CHECK_TTL_MS = 10 * 60_000
@@ -88,6 +91,8 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const [errors, setErrors] = useState<FieldErrors>({})
   const [message, setMessage] = useState<string | null>(null)
   const [source, setSource] = useState<VideoSource | null>(null)
+  /** A publish waiting for a second yes: it goes public at once, or the video does not fit. */
+  const [confirming, setConfirming] = useState<{ input: ReleaseInput; live: string | null; problems: string[] } | null>(null)
   const [progress, setProgress] = useState<Progress | null>(null)
   const [history, setHistory] = useState<Release[]>([])
   const [historyVersion, setHistoryVersion] = useState(0)
@@ -227,17 +232,28 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
       setMessage('Check the fields above.')
       return
     }
+    const live = publicAtOnce(post.platform, result.value.targets[post.platform] ?? {})
+    const problems = sourceProblems(source, post.platform)
+    if (live || problems.length > 0) {
+      setConfirming({ input: result.value, live, problems })
+      return
+    }
+    await send(result.value, source)
+  }
+
+  /** Saves the tab, then uploads the video as one release. */
+  async function send(input: ReleaseInput, video: VideoSource) {
     if (!(await save())) return
 
     let release: Release
     try {
-      release = (await api.createRelease(result.value)).release
+      release = (await api.createRelease(input)).release
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not start.')
       return
     }
     setProgress({ state: 'waiting', fraction: 0 })
-    await deliver(release, source, (_platform, patch) => setProgress((current) => ({ ...(current ?? { state: 'waiting', fraction: 0 }), ...patch })))
+    await deliver(release, video, (_platform, patch) => setProgress((current) => ({ ...(current ?? { state: 'waiting', fraction: 0 }), ...patch })))
 
     // The post (status, link) and the song (its new link) changed on the server.
     const [posts, items] = await Promise.all([api.posts(song.id).catch(() => []), api.items().catch(() => [])])
@@ -543,6 +559,40 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
           </Button>
         </div>
       )}
+
+      <Modal
+        title={confirming?.live ? `Publish on ${spec.label} now?` : `Publish a video that does not fit ${spec.label}?`}
+        isOpen={confirming !== null}
+        onOpenChange={(isOpen) => !isOpen && setConfirming(null)}
+      >
+        {({ close }) =>
+          confirming && (
+            <>
+              {confirming.live && <p className="confirm-text">It goes public at once, not to drafts. {confirming.live}</p>}
+              {confirming.problems.length > 0 && (
+                <p className="editor-error">
+                  ⚠ The video does not fit {spec.label}: {confirming.problems.join('; ')}. {spec.label} will likely refuse it.
+                </p>
+              )}
+              <div className="editor-actions">
+                <Button
+                  onPress={() => {
+                    const { input } = confirming
+                    close()
+                    if (source) void send(input, source)
+                  }}
+                >
+                  {confirming.problems.length > 0 ? 'Publish anyway' : 'Publish now'}
+                </Button>
+                {/* Cancel is the safe default. */}
+                <Button variant="secondary" autoFocus onPress={close}>
+                  Cancel
+                </Button>
+              </div>
+            </>
+          )
+        }
+      </Modal>
 
       <ReleaseHistory releases={history} />
     </Form>

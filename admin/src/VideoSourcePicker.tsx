@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, DropZone, FileTrigger, Select } from '@wesang/ui'
-import { formatBytes, type SongVideo } from '@wesang/shared'
+import { formatBytes, formatSeconds, type SongVideo } from '@wesang/shared'
 import { api, type AdminItem } from './api'
 import type { VideoSource } from './deliver'
-import { facts, fullName, problemsFor } from './videoFacts'
+import { facts, fullName, problemsFor, readLocalFacts, sourceProblems } from './videoFacts'
 
 const LOCAL = 'local'
 
@@ -23,6 +23,7 @@ interface VideoSourcePickerProps {
 export function VideoSourcePicker({ song, platform, platformLabel, value, onChange, isDisabled }: VideoSourcePickerProps) {
   const [videos, setVideos] = useState<SongVideo[] | null>(null)
   const [local, setLocal] = useState(false)
+  const latestFile = useRef<File | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -44,7 +45,16 @@ export function VideoSourcePicker({ song, platform, platformLabel, value, onChan
   }, [song.id, platform, onChange])
 
   const chosen = value?.kind === 'drive' ? value.video : null
-  const problems = chosen ? problemsFor(chosen, platform) : []
+  const problems = value ? sourceProblems(value, platform) : []
+
+  /** A local file: shown at once, its length and frame size follow once the browser has read them. */
+  function chooseFile(file: File | undefined) {
+    if (!file) return
+    latestFile.current = file
+    onChange({ kind: 'file', file })
+    // Only if it is still the chosen file when the browser has read it.
+    void readLocalFacts(file).then((localFacts) => latestFile.current === file && onChange({ kind: 'file', file, facts: localFacts }))
+  }
   const options = [
     ...(videos ?? []).map((video) => ({
       id: video.fileId,
@@ -78,8 +88,8 @@ export function VideoSourcePicker({ song, platform, platformLabel, value, onChan
       )}
 
       {problems.length > 0 && (
-        <p className="editor-error">
-          {platformLabel} may refuse this file: {problems.join('; ')}.
+        <p className="editor-error" role="alert">
+          ⚠ Does not fit {platformLabel}: {problems.join('; ')}. {platformLabel} will likely refuse it.
         </p>
       )}
 
@@ -87,17 +97,19 @@ export function VideoSourcePicker({ song, platform, platformLabel, value, onChan
         <DropZone
           className="distribute-file"
           acceptedTypes={['video/mp4', 'video/quicktime', 'video/webm', 'video/x-matroska', 'video/x-msvideo']}
-          onDropFiles={(files) => files[0] && onChange({ kind: 'file', file: files[0] })}
+          onDropFiles={(files) => chooseFile(files[0])}
           aria-label="Drop the video file"
         >
           {value?.kind === 'file' ? (
             <span>
               <strong>{value.file.name}</strong> · {formatBytes(value.file.size)}
+              {value.facts && ` · ${formatSeconds(Math.round(value.facts.durationSeconds))} · ${value.facts.width}×${value.facts.height}`}
+              {value.facts === null && ' · length and size unknown (the browser cannot read this format)'}
             </span>
           ) : (
             <span className="editor-hint">The video for {platformLabel}: drop it here</span>
           )}
-          <FileTrigger acceptedFileTypes={['video/*']} onSelect={(files) => files?.[0] && onChange({ kind: 'file', file: files[0] })}>
+          <FileTrigger acceptedFileTypes={['video/*']} onSelect={(files) => chooseFile(files?.[0])}>
             <Button variant="secondary" isDisabled={isDisabled}>
               {value?.kind === 'file' ? 'Choose another file' : 'Choose a file'}
             </Button>

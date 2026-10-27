@@ -8,6 +8,7 @@ import {
   videoProblems,
   type DriveVideo,
 } from '@wesang/shared'
+import type { LocalFacts, VideoSource } from './deliver'
 
 // What a Drive video is, in words, and what does not fit where (from the compatibility registry).
 
@@ -37,6 +38,41 @@ const factsForCheck = (video: DriveVideo) => ({
 export function problemsFor(video: DriveVideo, platform: string): string[] {
   const requirements = requirementsFor(platform)
   return requirements ? videoProblems(factsForCheck(video), requirements) : []
+}
+
+/** What does not fit one platform, for a Drive video or a local file (the facts the browser could read). */
+export function sourceProblems(source: VideoSource, platform: string): string[] {
+  if (source.kind === 'drive') return problemsFor(source.video, platform)
+  const requirements = requirementsFor(platform)
+  if (!requirements) return []
+  return videoProblems(
+    {
+      sizeBytes: source.file.size,
+      durationSeconds: source.facts?.durationSeconds,
+      width: source.facts?.width,
+      height: source.facts?.height,
+      container: fileExtension(source.file.name) || undefined,
+    },
+    requirements,
+  )
+}
+
+/** Length and frame size of a local video file, read by the browser from its metadata; null when it cannot play the format. */
+export function readLocalFacts(file: File): Promise<LocalFacts | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file)
+    const video = document.createElement('video')
+    const done = (facts: LocalFacts | null) => {
+      URL.revokeObjectURL(url)
+      video.removeAttribute('src')
+      resolve(facts)
+    }
+    video.preload = 'metadata'
+    video.onloadedmetadata = () =>
+      done(Number.isFinite(video.duration) && video.videoWidth ? { durationSeconds: video.duration, width: video.videoWidth, height: video.videoHeight } : null)
+    video.onerror = () => done(null)
+    video.src = url
+  })
 }
 
 /** Per platform of the registry, what does not fit. */

@@ -16,8 +16,15 @@ export interface Progress {
   url?: string | null
 }
 
+/** Length and frame size of a local file, as the browser reads them (null: it could not). */
+export interface LocalFacts {
+  durationSeconds: number
+  width: number
+  height: number
+}
+
 /** What gets published: a file from the computer, or a video of the song on Drive. */
-export type VideoSource = { kind: 'file'; file: File } | { kind: 'drive'; video: SongVideo }
+export type VideoSource = { kind: 'file'; file: File; facts?: LocalFacts | null } | { kind: 'drive'; video: SongVideo }
 
 type Update = (patch: Partial<Progress>) => void
 

@@ -9,7 +9,7 @@ Not urgent, not decided: things to build or check some day, research findings. N
 - **Publishing — ideas**, roughly by value (YouTube, TikTok inbox drafts, Instagram Reels and Facebook Page Reels work; see [publishing.md](publishing.md)):
   - **Cover and frames after the first YouTube upload**: today the song gets them later by hand (Fill from link / Fetch missing frames). Could poll YouTube until processing ends and fetch them automatically.
   - **Audit of all songs at once**: a Settings button running the post check over every published post and listing the problems (batch `videos.list` by 50 ids to save quota).
-  - **Instagram safety**: it publishes at once. A confirmation step before Publish on Instagram, and the token expiry (60 days unused) in Settings → Platforms.
+  - **Instagram token expiry** (60 days unused) shown in Settings → Platforms. (The confirmation before publishing at once is built.)
   - **Scheduling for TikTok / Instagram**: their APIs have none. Would need our own scheduler (Cron Trigger + the file kept in R2 until then; storage cost).
   - **TikTok without the relay**: check whether TikTok's upload URL allows CORS; if yes, the browser could PUT chunks directly (like YouTube) and skip the Worker.
   - **Facebook, the rest**: statistics (`read_insights` is already granted) and editing a published Reel.

@@ -406,6 +406,17 @@ export function checkOptions(spec: PlatformSpec, raw: unknown, prefix: string, e
   return out
 }
 
+/**
+ * Why a publish with these options is public at once (no draft, no private or
+ * scheduled step in between), or null when it is not: the admin asks first.
+ */
+export function publicAtOnce(platform: string, options: OptionValues): string | null {
+  if (platform === 'instagram') return 'Instagram has no drafts: the Reel is public as soon as it is processed, and it cannot be changed afterwards.'
+  if (platform === 'youtube' && options.privacy === 'public' && !options.publishAt) return 'Visibility is Public: the video is public as soon as YouTube has processed it.'
+  if (platform === 'facebook' && options.state === 'published') return '“Public right away”: the Reel is public on the Page as soon as Facebook has processed it.'
+  return null
+}
+
 /** Instagram usernames from "a, @b c" → ['a', 'b', 'c']. */
 export const instagramCollaborators = (raw: unknown): string[] =>
   typeof raw === 'string' ? raw.split(/[\s,]+/).map((name) => name.replace(/^@/, '')).filter(Boolean) : []
