@@ -12,6 +12,7 @@ import {
 } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
 import { connectedAccount } from './distribute/accounts.ts'
+import { facebookUrl, facebookVideo, reelState } from './distribute/facebook.ts'
 import { instagramMedia } from './distribute/instagram.ts'
 import { NotConnectedError } from './distribute/google.ts'
 import { tiktokDraftStatus, tiktokVideos } from './distribute/tiktok.ts'
@@ -64,14 +65,16 @@ async function loadPost(db: D1Database, itemId: string, platform: string) {
 
 /**
  * A release target finished: its song's post on that platform takes the
- * release's text and options, and becomes sent (TikTok inbox) or published.
+ * release's text and options, and becomes sent (TikTok inbox, a Facebook draft or
+ * schedule) or published.
  */
 export async function recordPost(db: D1Database, releaseId: string, platform: string) {
   await db
     .prepare(
       `INSERT INTO posts (id, item_id, platform, title, description, tags, options, status, remote_id, remote_url, published_at, account_id)
        SELECT ?, r.item_id, t.platform, r.title, r.description, r.tags, t.options,
-              CASE t.platform WHEN 'tiktok' THEN 'sent' ELSE 'published' END, t.remote_id, t.remote_url, ${NOW},
+              CASE WHEN t.platform = 'tiktok' OR (t.platform = 'facebook' AND COALESCE(json_extract(t.options, '$.state'), 'draft') <> 'published')
+                THEN 'sent' ELSE 'published' END, t.remote_id, t.remote_url, ${NOW},
               (SELECT account_id FROM connections WHERE platform = t.platform)
        FROM release_targets t JOIN releases r ON r.id = t.release_id
        WHERE t.release_id = ? AND t.platform = ? AND r.item_id IS NOT NULL
@@ -223,8 +226,8 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
   const spec = distributionPlatform(post.platform)
   const label = spec?.label ?? post.platform
   if (post.status === 'sent') {
-    if (post.platform !== 'tiktok' || !post.remoteId) return result('unchecked', `${label} drafts cannot be read through our access.`)
-    return checkTiktokDraft(env, post, result)
+    if (!post.remoteId || (post.platform !== 'tiktok' && post.platform !== 'facebook')) return result('unchecked', `${label} drafts cannot be read through our access.`)
+    return post.platform === 'tiktok' ? checkTiktokDraft(env, post, result) : checkFacebookSent(env, post, result)
   }
   if (post.status !== 'published') return result('unchecked', 'Not published.')
 
@@ -278,6 +281,20 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
       ? result('ok', 'On Instagram, on the connected account, as here.')
       : result('changed', 'On Instagram, on the connected account, but it differs (an Instagram caption and AI label cannot be changed through the API).', differences)
   }
+  if (post.platform === 'facebook') {
+    if (!post.remoteId) return result('unchecked', 'No Facebook video id stored for this post.')
+    const video = await facebookVideo(env, post.remoteId)
+    if (!video) return result('missing', 'Not on the Facebook Page (deleted), or not visible to the connected Page.')
+    if (video.from?.id && account.id && video.from.id !== account.id) {
+      return result('other-account', `This Reel belongs to “${video.from.name ?? video.from.id}”, not the connected Page ${account.name ?? ''}.`)
+    }
+    await adopt()
+    return norm(video.description ?? '') === norm(post.description)
+      ? result('ok', 'On the Facebook Page, as here.')
+      : result('changed', 'On the Facebook Page, but the description differs (it cannot be changed through our access).', [
+          `Description on Facebook: “${(video.description ?? '').slice(0, 140)}${(video.description ?? '').length > 140 ? '…' : ''}”`,
+        ])
+  }
   if (post.platform === 'tiktok') {
     const videoId = tiktokVideoId(post)
     if (!videoId) return result('unchecked', 'No TikTok video id stored for this post.')
@@ -325,6 +342,31 @@ async function checkTiktokDraft(env: Env, post: Post, result: (state: PostCheck[
   ])
   const extra = draft.postIds.length > 1 ? [`The draft became ${draft.postIds.length} posts; linked the first.`] : []
   return { ...result('ok', 'Posted in the TikTok app: now published, and the song links to it.', extra), post: (await loadPost(db, post.itemId, 'tiktok'))! }
+}
+
+/**
+ * A Reel sent to the Facebook Page as a draft or a schedule: still waiting, or
+ * public by now (published in Meta Business Suite, or its time came). Public, the
+ * post becomes published with its link and the song links to it.
+ */
+async function checkFacebookSent(env: Env, post: Post, result: (state: PostCheck['state'], message: string, differences?: string[]) => PostCheck): Promise<PostCheck> {
+  const video = await facebookVideo(env, post.remoteId!)
+  if (!video) return result('missing', 'Not on the Facebook Page any more: the draft was deleted.')
+  const { state, reason } = reelState(video)
+  if (state === 'failed') return result('missing', `Facebook could not process the video (${reason ?? 'error'}).`)
+  if (state === 'processing') return result('waiting', 'Facebook is still processing the video.')
+  if (state === 'draft') return result('waiting', 'A draft on the Facebook Page: publish it in Meta Business Suite.')
+  if (state === 'scheduled') {
+    const at = video.status?.publishing_phase?.publish_time
+    return result('waiting', `Scheduled on the Facebook Page${at ? ` for ${new Date(at * 1000).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC` : ''}.`)
+  }
+  const url = facebookUrl(video)
+  const db = env.DB
+  await db.batch([
+    db.prepare(`UPDATE posts SET status = 'published', remote_url = ?, published_at = ${NOW}, updated_at = ${NOW} WHERE id = ?`).bind(url, post.id),
+    db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), post.itemId, 'facebook', url),
+  ])
+  return { ...result('ok', 'Public on the Facebook Page now: published, and the song links to it.'), post: (await loadPost(db, post.itemId, 'facebook'))! }
 }
 
 /** Compares the post with the platform (see PostCheck). */

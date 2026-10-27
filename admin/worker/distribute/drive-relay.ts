@@ -2,12 +2,14 @@ import { Hono, type Context } from 'hono'
 import type { ErrorResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
 import { DriveError, DriveNotConfiguredError, driveRange } from '../drive/google-drive.ts'
+import { relayFacebookChunk } from './facebook.ts'
+import { NotConnectedError } from './google.ts'
 import { isTiktokUploadUrl } from './tiktok.ts'
 import { tempPrefix } from './instagram.ts'
 
 // Publishing from Google Drive: the browser only says "next chunk"; the Worker
 // reads that byte range from Drive and passes it straight on (YouTube resumable
-// session, TikTok upload URL, an R2 part for Instagram). No video passes through
+// session, TikTok upload URL, Facebook's upload host, an R2 part for Instagram). No video passes through
 // the computer. Only a file bound to the release's song can be read this way.
 
 type AdminEnv = { Bindings: Env; Variables: AccessVariables }
@@ -116,6 +118,25 @@ driveRelay.post('/:id/instagram/drive-part', async (c) => {
     const uploaded = await c.env.MEDIA.resumeMultipartUpload(key, uploadId).uploadPart(part, await driveRange(c.env, chunk.fileId, chunk.start, chunk.end))
     return c.json(uploaded)
   } catch (error) {
+    return driveFail(c, error)
+  }
+})
+
+/** Facebook: one chunk of the release's open Reel upload. Body: { fileId, start, end, total }. → { next }. */
+driveRelay.post('/:id/facebook/drive-chunk', async (c) => {
+  const body = ((await c.req.json().catch(() => null)) ?? {}) as ChunkBody
+  const chunk = await chunkOf(c, body)
+  if (!chunk || typeof body.total !== 'number') return fail(c, 422, 'Not a chunk of a video of this song.')
+  const target = await c.env.DB.prepare(`SELECT remote_id FROM release_targets WHERE release_id = ? AND platform = 'facebook' AND status = 'uploading'`)
+    .bind(c.req.param('id'))
+    .first<{ remote_id: string | null }>()
+  if (!target?.remote_id) return fail(c, 409, 'No Facebook upload open in this release.')
+  try {
+    const length = chunk.end - chunk.start
+    await relayFacebookChunk(c.env, target.remote_id, chunk.start, body.total, length, await driveRange(c.env, chunk.fileId, chunk.start, chunk.end))
+    return c.json({ next: chunk.end })
+  } catch (error) {
+    if (error instanceof NotConnectedError) return fail(c, 412, error.message)
     return driveFail(c, error)
   }
 })

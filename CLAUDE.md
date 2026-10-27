@@ -117,4 +117,4 @@ Where things go:
 6. ✅ Real data on the site: published songs with covers exist (Oct 2026), so the demo data no longer shows. Left: delete the demo fallback (see [docs/ideas.md](docs/ideas.md))
 7. ✅ Publishing: songs as the core record, a tab per platform (YouTube, TikTok, Instagram), new song from a platform, checks against the platforms, per-platform settings and templates, the compatibility registry, the songs' videos on Google Drive (binding, player, publishing from Drive)
 8. ✅ Statistics: collection twice a day + the song's Statistics (a line per platform)
-9. Next candidates: the song package (JSON → drafts on several platforms, see the brief); more views, polish; next platforms (Facebook Page, Vimeo); DistroKid stats
+9. Next candidates: the song package (JSON → drafts on several platforms, see the brief); more views, polish; Facebook statistics, next platforms (Vimeo); DistroKid stats

@@ -93,6 +93,29 @@
         "postsPerDay": { "value": 50, "source": "publishing", "note": "the page says 100 API-published posts per 24 hours in one place and 50 in another: the lower one kept" }
       },
       "notes": ["No drafts: a Reel is public as soon as it is published.", "At most 400 containers per 24 hours; a container expires after 24 hours."]
+    },
+    "facebook": {
+      "label": "Facebook",
+      "verifiedAt": "2026-10-27",
+      "reviewEveryMonths": 6,
+      "sources": {
+        "reels": { "title": "Meta Video API: Reels Publishing (Facebook Pages)", "url": "https://developers.facebook.com/docs/video-api/guides/reels-publishing" }
+      },
+      "video": {
+        "durationSeconds": { "min": { "value": 3, "source": "reels" }, "max": { "value": 90, "source": "reels", "note": "a Reel shared as a Page story: at most 60 s" } },
+        "width": { "min": { "value": 540, "source": "reels", "note": "1080 recommended" } },
+        "height": { "min": { "value": 960, "source": "reels", "note": "1920 recommended" } },
+        "aspectRatio": { "min": { "value": 0.5625, "source": "reels", "note": "9:16 recommended; Meta's errors accept 9:16 to 16:9" }, "max": { "value": 1.7778, "source": "reels" } },
+        "frameRate": { "min": { "value": 24, "source": "reels" }, "max": { "value": 60, "source": "reels", "note": "fixed, progressive" } },
+        "containers": { "value": ["mp4"], "source": "reels", "note": "MP4 recommended" },
+        "videoCodecs": { "value": ["h264", "hevc", "vp9", "av1"], "source": "reels", "note": "H.264 or H.265 recommended; 4:2:0, closed GOP of 2–5 s" },
+        "audio": { "value": ["AAC-LC", "stereo", "48 kHz", "≥ 128 kbps"], "source": "reels" }
+      },
+      "text": {},
+      "publishing": {
+        "postsPerDay": { "value": 30, "source": "reels", "note": "API-published posts per Page in a moving 24 hours" }
+      },
+      "notes": ["Drafts and schedules (10 minutes to 29 days ahead) exist; a draft is published in Meta Business Suite.", "No size or description limits are documented for Reels."]
     }
   }
 }

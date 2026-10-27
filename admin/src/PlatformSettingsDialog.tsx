@@ -24,7 +24,7 @@ const EXAMPLE = {
 }
 
 /** The account field of each platform: which SiteSettings key, how it is written. */
-const ACCOUNT_FIELDS: Record<string, { key: 'youtubeChannel' | 'instagramAccount' | 'tiktokAccount'; label: string; description: string; placeholder: string }> = {
+const ACCOUNT_FIELDS: Record<string, { key: 'youtubeChannel' | 'instagramAccount' | 'tiktokAccount' | 'facebookPage'; label: string; description: string; placeholder: string }> = {
   youtube: {
     key: 'youtubeChannel',
     label: 'Project channel',
@@ -42,6 +42,12 @@ const ACCOUNT_FIELDS: Record<string, { key: 'youtubeChannel' | 'instagramAccount
     label: 'Project account (display name)',
     description: 'The name TikTok shows (e.g. We Sang): our permissions do not include the @username. Only this account can be connected.',
     placeholder: 'We Sang',
+  },
+  facebook: {
+    key: 'facebookPage',
+    label: 'Project Page',
+    description: 'The Page’s username (hi.wesang), link or id. Only this Page can be connected.',
+    placeholder: 'hi.wesang',
   },
 }
 

@@ -24,6 +24,14 @@ const RESULT_TEXT: Record<string, string> = {
   'error:instagram:missing-client': 'INSTAGRAM_APP_ID / INSTAGRAM_APP_SECRET secrets are missing on the admin Worker.',
   'error:instagram:token':
     'Instagram refused the sign-in. Check the app id / secret and the redirect URI; in development mode the account must be an accepted Instagram tester.',
+  facebook: 'Facebook connected.',
+  'error:facebook:access_denied': 'Facebook sign-in was cancelled.',
+  'error:facebook:user_denied': 'Facebook sign-in was cancelled.',
+  'error:facebook:state': 'The sign-in expired or came from elsewhere. Try again.',
+  'error:facebook:missing-client': 'FACEBOOK_APP_SECRET (secret) or FACEBOOK_APP_ID / FACEBOOK_CONFIG_ID (vars) are missing on the admin Worker.',
+  'error:facebook:token': 'Facebook refused the sign-in code. Check the app secret and the redirect URI of the Facebook Login configuration.',
+  'error:facebook:choose-page': 'That sign-in manages several Pages: set the project Page in Facebook ⚙ first, then connect again.',
+  'error:facebook:no-pages': 'No Page came with that sign-in. Connect again and tick the We Sang Page in Facebook’s dialog.',
   'error:tiktok:token': 'TikTok refused the sign-in code. Check the app keys and the redirect URI (sandbox: the account must be a target user).',
 }
 
@@ -35,6 +43,10 @@ function resultText(result: string): string {
   // error:wrong-account:<the account that signed in> (Instagram, TikTok)
   if (result.startsWith('error:wrong-account:')) {
     return `That sign-in is the account “${result.slice('error:wrong-account:'.length)}”, not the project's account (⚙ of the platform below). Nothing was changed. Connect again with the We Sang account.`
+  }
+  // error:facebook:no-page:<the project Page>
+  if (result.startsWith('error:facebook:no-page:')) {
+    return `The Page “${result.slice('error:facebook:no-page:'.length)}” (Facebook ⚙) did not come with that sign-in, or you do not manage it. Connect again and tick it in Facebook’s dialog.`
   }
   return RESULT_TEXT[result] ?? `Could not connect (${result}).`
 }

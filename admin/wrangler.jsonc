@@ -30,7 +30,11 @@
 		// Comma-separated; checked in addition to the Access policy.
 		"ADMIN_EMAILS": "4eugene@gmail.com",
 		// Public site: Instagram fetches videos for Distribute from its /media (temporary files).
-		"PUBLIC_ORIGIN": "https://hi.wesang.workers.dev"
+		"PUBLIC_ORIGIN": "https://hi.wesang.workers.dev",
+		// Facebook Page: the Meta app "We Sang Publisher" and its Facebook Login for Business configuration
+		// (not secret; FACEBOOK_APP_SECRET is a secret).
+		"FACEBOOK_APP_ID": "1864152508081085",
+		"FACEBOOK_CONFIG_ID": "1482631727098456"
 	},
 	"r2_buckets": [
 		{

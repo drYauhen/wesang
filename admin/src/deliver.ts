@@ -163,10 +163,54 @@ async function toInstagram(release: Release, source: VideoSource, update: Update
   throw new Error('Instagram is still processing after 5 minutes. Check the account; the Reel was not published.')
 }
 
+/** Facebook: chunks to the Page's Reel upload (through the Worker either way), then a draft, a schedule or a public Reel. */
+async function toFacebook(release: Release, source: VideoSource, update: Update) {
+  needsSize(source)
+  const total = sizeOf(source)
+  const plan = await api.facebookSession(release.id, total)
+  update({ state: 'uploading', message: source.kind === 'drive' ? 'Moving from Google Drive…' : 'Uploading…' })
+  if (source.kind === 'file') {
+    await chunkedUpload(
+      {
+        ...plan,
+        request: (_index, start) => ({
+          url: `/api/releases/${release.id}/facebook/chunk?${new URLSearchParams({ offset: String(start), total: String(total) })}`,
+          headers: { 'content-type': 'application/octet-stream' },
+        }),
+      },
+      source.file,
+      (fraction) => update({ fraction }),
+    )
+  } else {
+    for (let index = 0; index < plan.chunkCount; index++) {
+      const start = index * plan.chunkSize
+      const end = index === plan.chunkCount - 1 ? total : start + plan.chunkSize
+      await relay(() => api.facebookDriveChunk(release.id, { fileId: source.video.fileId, start, end, total }))
+      update({ fraction: end / total })
+    }
+  }
+  await api.facebookFinish(release.id)
+  update({ message: 'Facebook is processing it…' })
+  for (let poll = 0; poll < 60; poll++) {
+    await wait(5000)
+    const { state, url } = await api.facebookStatus(release.id)
+    if (state === 'processing') continue
+    const message = {
+      draft: 'A draft on the Facebook Page: publish it in Meta Business Suite.',
+      scheduled: 'Scheduled on the Facebook Page.',
+      published: 'Published on the Facebook Page.',
+    }[state]
+    update({ state: 'done', fraction: 1, url, message })
+    return
+  }
+  update({ state: 'done', fraction: 1, message: 'Uploaded; Facebook is still processing. Check the Page in a few minutes.' })
+}
+
 const DELIVERIES: Record<string, (release: Release, source: VideoSource, update: Update) => Promise<void>> = {
   youtube: toYoutube,
   tiktok: toTiktok,
   instagram: toInstagram,
+  facebook: toFacebook,
 }
 
 /** Sends the video to every target of the release, one after the other; a failure stays with its platform. */

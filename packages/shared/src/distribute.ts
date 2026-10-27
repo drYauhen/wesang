@@ -72,6 +72,8 @@ export interface PlatformSpec {
   fields: FieldSpec[]
   /** Short note shown in the admin (e.g. why it is planned only). */
   note?: string
+  /** Platforms whose uploads can wait there before going public (TikTok inbox, Facebook drafts): how the tab says it. */
+  sent?: { status: string; next: string; linkExample: string }
   /** Settings only the platform's own app can set (its API takes none of them here): a checklist in the tab. */
   appSteps?: string[]
 }
@@ -193,6 +195,7 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     editableAfterPublish: false,
     fields: [],
     note: 'Goes to the TikTok inbox as a draft. Add the caption and post it in the TikTok app.',
+    sent: { status: 'Draft sent to the TikTok inbox', next: 'Post it in the app.', linkExample: 'https://www.tiktok.com/@…/video/…' },
     appSteps: [
       'Paste the caption (Copy caption above)',
       'More options → turn on “AI-generated content”',
@@ -272,12 +275,47 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
   {
     id: 'facebook',
     label: 'Facebook',
-    status: 'planned',
-    delivery: 'temporary-url',
-    limits: { title: 255, description: 5000 },
-    text: { title: true, body: 'Description', tags: 'field', linksClickable: true },
-    editableAfterPublish: true,
-    fields: [],
+    status: 'available',
+    delivery: 'server-stream',
+    oauth: 'facebook',
+    limits: registryLimits('facebook'),
+    // A Reel's description: hashtags inside, links not clickable in the Reels viewer (to confirm on the first posts).
+    text: { title: false, body: 'Description', tags: 'hashtags', linksClickable: false },
+    editableAfterPublish: false,
+    fields: [
+      {
+        id: 'state',
+        label: 'Send as',
+        type: 'select',
+        options: [
+          { id: 'draft', label: 'Draft: publish it yourself in Meta Business Suite' },
+          { id: 'scheduled', label: 'Scheduled: public at “Publish at”' },
+          { id: 'published', label: 'Public right away' },
+        ],
+        default: 'draft',
+        required: true,
+      },
+      {
+        id: 'publishAt',
+        label: 'Publish at',
+        type: 'datetime',
+        description: 'Only with “Scheduled”: 10 minutes to 29 days ahead.',
+        default: null,
+      },
+      {
+        id: 'aiGenerated',
+        label: 'Made with AI',
+        type: 'boolean',
+        description: 'Facebook’s “AI info” label.',
+        default: true,
+      },
+    ],
+    note: 'Sends a Reel to the Facebook Page, as a draft unless chosen otherwise. Vertical 9:16, 3–90 s.',
+    sent: {
+      status: 'Sent to the Facebook Page',
+      next: 'Publish it in Meta Business Suite: the check here notices when it is out.',
+      linkExample: 'https://www.facebook.com/reel/…',
+    },
   },
   {
     id: 'vimeo',
@@ -472,6 +510,17 @@ export function validateRelease(raw: unknown): Validation<ReleaseInput> {
   // YouTube: a scheduled publish only works for private videos.
   if (targets.youtube?.publishAt && targets.youtube.privacy !== 'private') {
     errors['targets.youtube.publishAt'] = 'Scheduling needs visibility "Private".'
+  }
+
+  // Facebook: a schedule is 10 minutes to 29 days ahead, and only with "Scheduled".
+  const facebook = targets.facebook
+  if (facebook) {
+    const at = typeof facebook.publishAt === 'string' ? Date.parse(facebook.publishAt) : null
+    if (facebook.state === 'scheduled' && at === null) errors['targets.facebook.publishAt'] = 'Choose when it goes public.'
+    else if (facebook.state !== 'scheduled' && at !== null) errors['targets.facebook.publishAt'] = 'Only with “Scheduled”: clear it, or choose Scheduled.'
+    else if (at !== null && (at < Date.now() + 10 * 60_000 || at > Date.now() + 29 * 86_400_000)) {
+      errors['targets.facebook.publishAt'] = 'Between 10 minutes and 29 days from now.'
+    }
   }
 
   // Instagram: the caption is the text as it is.

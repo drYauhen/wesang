@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Connection, ErrorResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
+import { revokeFacebook } from './facebook.ts'
 import { revokeTiktok } from './tiktok.ts'
 import { decryptJson } from './tokens.ts'
 import { NotConnectedError } from './google.ts'
@@ -43,6 +44,7 @@ connections.delete('/:platform', async (c) => {
     }
   }
   if (platform === 'tiktok') await revokeTiktok(c.env, row.token_data)
+  if (platform === 'facebook') await revokeFacebook(c.env, row.token_data)
   await c.env.DB.prepare('DELETE FROM connections WHERE platform = ?').bind(platform).run()
   console.log(JSON.stringify({ message: 'Platform disconnected', platform, by: c.get('email') }))
   return c.body(null, 204)

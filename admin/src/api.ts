@@ -124,6 +124,13 @@ export const api = {
     }),
   tiktokStatus: (releaseId: string) =>
     request<{ status: string; failReason: string | null }>(`/releases/${releaseId}/tiktok/status`, { method: 'POST' }),
+  facebookSession: (releaseId: string, size: number) =>
+    request<{ videoId: string; chunkSize: number; chunkCount: number }>(`/releases/${releaseId}/facebook/session`, { method: 'POST', body: json({ size }) }),
+  facebookDriveChunk: (releaseId: string, body: { fileId: string; start: number; end: number; total: number }) =>
+    request<{ next: number }>(`/releases/${releaseId}/facebook/drive-chunk`, { method: 'POST', body: json(body) }),
+  facebookFinish: (releaseId: string) => request<{ ok: true }>(`/releases/${releaseId}/facebook/finish`, { method: 'POST' }),
+  facebookStatus: (releaseId: string) =>
+    request<{ state: 'processing' | 'draft' | 'scheduled' | 'published'; url?: string | null }>(`/releases/${releaseId}/facebook/status`, { method: 'POST' }),
   instagramUpload: (releaseId: string, size: number, type: string) =>
     request<{ key: string; uploadId: string; chunkSize: number; chunkCount: number }>(`/releases/${releaseId}/instagram/upload`, {
       method: 'POST',

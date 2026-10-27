@@ -3,6 +3,7 @@ import type { ErrorResponse } from '@wesang/shared'
 import { requireAdmin, type AccessVariables } from './access.ts'
 import { covers, previews } from './covers.ts'
 import { connections } from './distribute/connections.ts'
+import { facebook } from './distribute/facebook.ts'
 import { google } from './distribute/google.ts'
 import { instagram } from './distribute/instagram.ts'
 import { driveRelay } from './distribute/drive-relay.ts'
@@ -43,6 +44,7 @@ app.route('/api/connections', connections)
 app.route('/api/oauth/google', google)
 app.route('/api/oauth/tiktok', tiktok)
 app.route('/api/oauth/instagram', instagram)
+app.route('/api/oauth/facebook', facebook)
 app.route('/api/releases', releases)
 app.route('/api/releases', driveRelay)
 

@@ -322,7 +322,11 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
             )}
           </span>
         )}
-        {post.status === 'sent' && <span>Draft sent to the TikTok inbox {day(post.publishedAt)}. Post it in the app.</span>}
+        {post.status === 'sent' && (
+          <span>
+            {spec.sent?.status ?? 'Sent'} {day(post.publishedAt)}. {spec.sent?.next}
+          </span>
+        )}
         {post.status === 'draft' && <span>Not published yet.</span>}
       </div>
 
@@ -465,7 +469,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
             name="remoteUrl"
             label={`${spec.label} link`}
             description="Posted it in the app? Paste the link: the song links to it on the site."
-            placeholder="https://www.tiktok.com/@…/video/…"
+            placeholder={spec.sent?.linkExample}
             value={remoteUrl}
             onChange={setRemoteUrl}
           />

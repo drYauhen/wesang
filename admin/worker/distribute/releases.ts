@@ -11,6 +11,7 @@ import {
 import type { AccessVariables } from '../access.ts'
 import { recordPost } from '../posts.ts'
 import { mediaUrl } from '../media.ts'
+import { facebookUrl, facebookVideo, finishFacebookUpload, reelState, relayFacebookChunk, startFacebookUpload } from './facebook.ts'
 import { cleanTemp, containerStatus, createReelsContainer, publishContainer, setInstagramComments, tempPrefix } from './instagram.ts'
 import { NotConnectedError } from './google.ts'
 import { isTiktokUploadUrl, relayTiktokChunk, startTiktokUpload, tiktokPublishStatus } from './tiktok.ts'
@@ -229,6 +230,100 @@ releases.post('/:id/tiktok/status', async (c) => {
     return c.json({ status, failReason: fail_reason ?? null })
   } catch (error) {
     return fail(c, 502, error instanceof Error ? error.message : String(error))
+  }
+})
+
+/** Facebook, step 1: open a Reel upload on the Page. Body: { size }. Returns the chunk plan. */
+releases.post('/:id/facebook/session', async (c) => {
+  const id = c.req.param('id')
+  const release = await loadRelease(c.env.DB, id)
+  const target = release?.targets.find((candidate) => candidate.platform === 'facebook')
+  if (!release || !target) return fail(c, 404, 'No Facebook target in this release.')
+  if (target.status === 'done') return fail(c, 409, 'Already sent to Facebook.')
+
+  const { size } = ((await c.req.json().catch(() => null)) ?? {}) as { size?: unknown }
+  if (typeof size !== 'number' || size <= 0) return fail(c, 422, 'Expected { size } of the file.')
+
+  try {
+    const upload = await startFacebookUpload(c.env, size)
+    await setTarget(c.env.DB, id, 'facebook', { status: 'uploading', remoteId: upload.videoId })
+    return c.json(upload)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    await setTarget(c.env.DB, id, 'facebook', { status: 'failed', error: message })
+    return fail(c, error instanceof NotConnectedError ? 412 : 502, message)
+  }
+})
+
+/** The release's Facebook video id, while it is being uploaded. */
+async function facebookUploadOf(db: D1Database, releaseId: string) {
+  const target = (await loadRelease(db, releaseId))?.targets.find((candidate) => candidate.platform === 'facebook')
+  return target?.remoteId && target.status === 'uploading' ? target.remoteId : null
+}
+
+/** Facebook, step 2: one chunk (request body). Query: offset, total. */
+releases.put('/:id/facebook/chunk', async (c) => {
+  const videoId = await facebookUploadOf(c.env.DB, c.req.param('id'))
+  if (!videoId) return fail(c, 409, 'No Facebook upload open in this release.')
+  const offset = Number(c.req.query('offset'))
+  const total = Number(c.req.query('total'))
+  const length = Number(c.req.header('content-length'))
+  if (!c.req.raw.body || !Number.isInteger(offset) || offset < 0 || !total || !length) return fail(c, 422, 'Expected a body, Content-Length, offset and total.')
+  try {
+    await relayFacebookChunk(c.env, videoId, offset, total, length, c.req.raw.body)
+    return c.json({ next: offset + length })
+  } catch (error) {
+    return fail(c, error instanceof NotConnectedError ? 412 : 502, error instanceof Error ? error.message : String(error))
+  }
+})
+
+/** Facebook, step 3: every byte is there; Facebook processes it and keeps it as a draft, schedules or publishes it. */
+releases.post('/:id/facebook/finish', async (c) => {
+  const id = c.req.param('id')
+  const release = await loadRelease(c.env.DB, id)
+  const target = release?.targets.find((candidate) => candidate.platform === 'facebook')
+  if (!release || !target?.remoteId) return fail(c, 404, 'No Facebook upload in this release.')
+  const { options } = target
+  try {
+    await finishFacebookUpload(c.env, target.remoteId, {
+      description: release.description,
+      state: options.state === 'scheduled' || options.state === 'published' ? options.state : 'draft',
+      publishAt: typeof options.publishAt === 'string' ? options.publishAt : null,
+      aiGenerated: options.aiGenerated !== false,
+    })
+    await setTarget(c.env.DB, id, 'facebook', { status: 'processing' })
+    return c.json({ ok: true })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    await setTarget(c.env.DB, id, 'facebook', { status: 'failed', error: message })
+    return fail(c, error instanceof NotConnectedError ? 412 : 502, message)
+  }
+})
+
+/** Facebook, step 4 (polled): done once the Reel is a draft, scheduled or public on the Page. */
+releases.post('/:id/facebook/status', async (c) => {
+  const id = c.req.param('id')
+  const db = c.env.DB
+  const target = (await loadRelease(db, id))?.targets.find((candidate) => candidate.platform === 'facebook')
+  if (!target?.remoteId) return fail(c, 404, 'No Facebook upload in this release.')
+  if (target.status === 'done') return c.json({ state: target.options.state ?? 'draft', url: target.remoteUrl })
+
+  try {
+    const video = await facebookVideo(c.env, target.remoteId)
+    if (!video) throw new Error('Facebook does not know this video (any more).')
+    const { state, reason } = reelState(video)
+    if (state === 'processing') return c.json({ state })
+    if (state === 'failed') throw new Error(`Facebook could not process the video (${reason ?? 'error'}).`)
+    // Only a public Reel has a link to give the song.
+    const url = state === 'published' ? facebookUrl(video) : undefined
+    await setTarget(db, id, 'facebook', { status: 'done', remoteUrl: url })
+    if (url) await linkItem(db, (await loadRelease(db, id))!)
+    console.log(JSON.stringify({ message: 'Distributed', id, platform: 'facebook', remoteId: target.remoteId, state, by: c.get('email') }))
+    return c.json({ state, url: url ?? null })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    await setTarget(db, id, 'facebook', { status: 'failed', error: message })
+    return fail(c, error instanceof NotConnectedError ? 412 : 502, message)
   }
 })
 

@@ -36,6 +36,8 @@ export interface SiteSettings {
   instagramAccount: string | null
   /** The project's TikTok account by display name (our scopes do not give the @username). Only this one can be connected. */
   tiktokAccount: string | null
+  /** The project's Facebook Page: its username ('hi.wesang') or numeric id. Only this Page can be connected. */
+  facebookPage: string | null
   /** Description template per platform we publish to. */
   templates: Record<string, DescriptionTemplate>
   /** Google Drive folder id of the songs' root folder (shared with the service account). */
@@ -74,6 +76,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   youtubeChannel: null,
   instagramAccount: null,
   tiktokAccount: null,
+  facebookPage: null,
   driveRootFolder: null,
   postDefaults: {},
   templates: Object.fromEntries(TEMPLATE_PLATFORMS.map((platform) => [platform, defaultTemplate(platform)])),
@@ -104,6 +107,16 @@ export function normalizeInstagramAccount(value: string): string | null {
   if (fromUrl) text = fromUrl[1]
   text = text.replace(/^@/, '')
   return /^[\w.]{1,30}$/.test(text) ? `@${text.toLowerCase()}` : null
+}
+
+/** 'hi.wesang', '@hi.wesang', a facebook.com link or a numeric Page id → 'hi.wesang' / the id; null if not recognisable. */
+export function normalizeFacebookPage(value: string): string | null {
+  let text = value.trim()
+  const fromUrl = text.match(/facebook\.com\/(?:profile\.php\?id=(\d+)|([\w.]+))/)
+  if (fromUrl) text = fromUrl[1] ?? fromUrl[2]
+  text = text.replace(/^@/, '')
+  // Usernames: letters, digits and dots, at least 5 characters.
+  return /^\d{5,}$/.test(text) || /^[a-z\d.]{5,50}$/i.test(text) ? text.toLowerCase() : null
 }
 
 /** A folder link (https://drive.google.com/drive/folders/<id>?…) or a bare id → the id; null if not recognisable. */
@@ -143,6 +156,7 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
   if (typeof parsed.youtubeChannel === 'string') settings.youtubeChannel = normalizeYoutubeChannel(parsed.youtubeChannel)
   if (typeof parsed.instagramAccount === 'string') settings.instagramAccount = normalizeInstagramAccount(parsed.instagramAccount)
   if (isText(parsed.tiktokAccount)) settings.tiktokAccount = parsed.tiktokAccount.trim()
+  if (typeof parsed.facebookPage === 'string') settings.facebookPage = normalizeFacebookPage(parsed.facebookPage)
   if (typeof parsed.driveRootFolder === 'string') settings.driveRootFolder = normalizeDriveFolder(parsed.driveRootFolder)
   settings.postDefaults = postDefaultsFrom(parsed.postDefaults, {})
   // Before templates per platform there was one for all (descriptionTemplate / descriptionLinkLine). Every settings save
@@ -177,6 +191,9 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
   const instagramAccount = rawInstagram ? normalizeInstagramAccount(rawInstagram) : null
   if (rawInstagram && !instagramAccount) errors.instagramAccount = 'Use the account name, like @hi_we_sang.'
   const tiktokAccount = typeof data.tiktokAccount === 'string' && data.tiktokAccount.trim() ? data.tiktokAccount.trim().slice(0, 60) : null
+  const rawFacebook = typeof data.facebookPage === 'string' ? data.facebookPage.trim() : ''
+  const facebookPage = rawFacebook ? normalizeFacebookPage(rawFacebook) : null
+  if (rawFacebook && !facebookPage) errors.facebookPage = 'Use the Page’s username (hi.wesang), its link or its id.'
   const rawDrive = typeof data.driveRootFolder === 'string' ? data.driveRootFolder.trim() : ''
   const driveRootFolder = rawDrive ? normalizeDriveFolder(rawDrive) : null
   if (rawDrive && !driveRootFolder) errors.driveRootFolder = 'Paste the folder link (drive.google.com/drive/folders/…) or its id.'
@@ -196,5 +213,5 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
   }
   const postDefaults = postDefaultsFrom(data.postDefaults, errors)
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, templates, driveRootFolder, postDefaults } }
+  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, facebookPage, templates, driveRootFolder, postDefaults } }
 }
