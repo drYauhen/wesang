@@ -18,6 +18,7 @@ import { collectStats } from './stats/collect.ts'
 import { stats } from './stats/routes.ts'
 import { serveMedia } from './media.ts'
 import { platforms } from './platforms.ts'
+import { release } from './release.ts'
 import { posts } from './posts.ts'
 import { sources } from './sources.ts'
 
@@ -32,6 +33,7 @@ app.route('/api/items', items)
 app.route('/api/items', covers)
 app.route('/api/items', hover)
 app.route('/api/items', posts)
+app.route('/api/items', release)
 app.route('/api/frames', frames)
 app.route('/api/link-preview', previews)
 app.route('/api/platforms', platforms)

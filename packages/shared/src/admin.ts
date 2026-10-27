@@ -32,6 +32,10 @@ export interface ItemInput {
   language?: string | null
   /** BCP-47 language sung, when it differs from `language`. */
   audioLanguage?: string | null
+  /** The audio release (songs): ISRC of the recording, e.g. QT6HY2614304; missing = left as stored. */
+  isrc?: string | null
+  /** UPC / EAN of the release (12–13 digits); missing = left as stored. */
+  upc?: string | null
 }
 
 /** Item as the admin sees it: raw fields, links with their override order. */
@@ -42,9 +46,43 @@ export interface AdminItem extends ItemInput {
   thumbnailHeight: number | null
   frameKeys: string[]
   previewVideoKey: string | null
+  /** Where the release was found last time (null: never checked). */
+  releaseCheck: ReleaseCheck | null
   sortOrder: number
   createdAt: string
   updatedAt: string
+}
+
+/** One store's answer about the song's release. */
+export interface ReleaseStore {
+  store: 'deezer' | 'apple'
+  /** What the store was asked by. */
+  by: 'isrc' | 'upc'
+  found: boolean
+  title: string | null
+  artist: string | null
+  /** A small cover as the store has it now (shown from the store, not copied). */
+  coverUrl: string | null
+  url: string | null
+  /** The store could not be asked (network, an error): not the same as not found. */
+  error?: string
+}
+
+export interface ReleaseCheck {
+  checkedAt: string
+  stores: ReleaseStore[]
+}
+
+/** 'qt-6hy-26-14304' → 'QT6HY2614304'; null if it is not an ISRC (CC XXX YY NNNNN). */
+export function normalizeIsrc(value: string): string | null {
+  const text = value.replace(/[\s-]/g, '').toUpperCase()
+  return /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(text) ? text : null
+}
+
+/** Digits only; a UPC-A (12) or EAN-13 (13); null otherwise. */
+export function normalizeUpc(value: string): string | null {
+  const text = value.replace(/[\s-]/g, '')
+  return /^\d{12,13}$/.test(text) ? text : null
 }
 
 /** What a public video link tells about itself (oEmbed). */
@@ -151,6 +189,18 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
     return value
   }
   const languages = { language: language('language'), audioLanguage: language('audioLanguage') }
+  const code = (key: 'isrc' | 'upc', normalize: (value: string) => string | null, hint: string) => {
+    if (data[key] === undefined) return undefined
+    const value = asString(data[key])
+    if (!value) return null
+    const normal = normalize(value)
+    if (!normal) errors[key] = hint
+    return normal
+  }
+  const release = {
+    isrc: code('isrc', normalizeIsrc, 'An ISRC like QT6HY2614304 (2 letters, 3 letters or digits, 7 digits).'),
+    upc: code('upc', normalizeUpc, 'A UPC of 12 digits (or an EAN of 13).'),
+  }
 
   const rawLinks = Array.isArray(data.links) ? data.links : []
   const seen = new Set<string>()
@@ -171,7 +221,7 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
   })
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { kind: kind as ItemKind, isPublished, title, description, publishedAt, tags, links, ...languages } }
+  return { ok: true, value: { kind: kind as ItemKind, isPublished, title, description, publishedAt, tags, links, ...languages, ...release } }
 }
 
 export function validateReorder(raw: unknown): Validation<ReorderInput> {

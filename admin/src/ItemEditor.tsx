@@ -5,6 +5,7 @@ import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview,
 import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
 import { PackageLoadModal } from './PackageLoad'
+import { ReleaseField } from './ReleaseField'
 import { NO_PENDING_MEDIA, type PendingMedia } from './pendingMedia'
 import { SongVideosField } from './SongVideosField'
 
@@ -53,6 +54,8 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
         links: item.links,
         language: item.language ?? null,
         audioLanguage: item.audioLanguage ?? null,
+        isrc: item.isrc ?? null,
+        upc: item.upc ?? null,
       }
     : {
         kind,
@@ -64,6 +67,8 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
         links: [{ platform: '', url: '', sortOrder: null }],
         language: null,
         audioLanguage: null,
+        isrc: null,
+        upc: null,
       }
 }
 
@@ -369,6 +374,18 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
         </div>
       )}
 
+      {draft.kind === 'song' && (
+        <ReleaseField
+          item={item}
+          isrc={draft.isrc ?? null}
+          upc={draft.upc ?? null}
+          onChange={(patch) => {
+            update(patch)
+            clearErrors(...Object.keys(patch))
+          }}
+          onItemChange={onItemChange}
+        />
+      )}
 
       <fieldset className="editor-links">
         <legend className="field-group-legend">Links</legend>

@@ -29,6 +29,9 @@ interface ItemRow {
   tags: string
   language: string | null
   audio_language: string | null
+  isrc: string | null
+  upc: string | null
+  release_check: string | null
   sort_order: number
   created_at: string
   updated_at: string
@@ -42,7 +45,7 @@ interface LinkRow {
 }
 
 const ITEM_COLUMNS =
-  'id, kind, is_published, title, description, thumbnail_key, cover_width, cover_height, frame_keys, preview_video_key, published_at, tags, language, audio_language, sort_order, created_at, updated_at'
+  'id, kind, is_published, title, description, thumbnail_key, cover_width, cover_height, frame_keys, preview_video_key, published_at, tags, language, audio_language, isrc, upc, release_check, sort_order, created_at, updated_at'
 
 // Same effective order as the public API: per-item override, then global priority.
 const linksSql = (where: string) => `
@@ -64,6 +67,9 @@ function toAdminItem(row: ItemRow, links: LinkRow[]): AdminItem {
     tags: JSON.parse(row.tags) as string[],
     language: row.language,
     audioLanguage: row.audio_language,
+    isrc: row.isrc,
+    upc: row.upc,
+    releaseCheck: row.release_check ? (JSON.parse(row.release_check) as AdminItem['releaseCheck']) : null,
     links: links.map(({ platform, url, sort_order }) => ({ platform, url, sortOrder: sort_order })),
     thumbnailKey: row.thumbnail_key,
     thumbnailWidth: row.cover_width,
@@ -183,8 +189,8 @@ export async function createItem(db: D1Database, input: ItemInput): Promise<stri
   await db.batch([
     db
       .prepare(
-        `INSERT INTO items (id, kind, is_published, title, description, published_at, tags, language, audio_language, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM items WHERE kind = ?))`,
+        `INSERT INTO items (id, kind, is_published, title, description, published_at, tags, language, audio_language, isrc, upc, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM items WHERE kind = ?))`,
       )
       .bind(
         id,
@@ -196,6 +202,8 @@ export async function createItem(db: D1Database, input: ItemInput): Promise<stri
         JSON.stringify(input.tags),
         input.language ?? null,
         input.audioLanguage ?? null,
+        input.isrc ?? null,
+        input.upc ?? null,
         input.kind,
       ),
     ...insertLinks(db, id, input.links),
@@ -228,10 +236,12 @@ items.put('/:id', async (c) => {
     db
       .prepare(
         `UPDATE items SET kind = ?, is_published = ?, title = ?, description = ?, published_at = ?, tags = ?,
-           language = CASE WHEN ? THEN ? ELSE language END, audio_language = CASE WHEN ? THEN ? ELSE audio_language END, updated_at = ${NOW}
+           language = CASE WHEN ? THEN ? ELSE language END, audio_language = CASE WHEN ? THEN ? ELSE audio_language END,
+           release_check = CASE WHEN (? AND COALESCE(isrc, '') <> COALESCE(?, '')) OR (? AND COALESCE(upc, '') <> COALESCE(?, '')) THEN NULL ELSE release_check END,
+           isrc = CASE WHEN ? THEN ? ELSE isrc END, upc = CASE WHEN ? THEN ? ELSE upc END, updated_at = ${NOW}
          WHERE id = ?`,
       )
-      // Languages left out of the input stay as stored.
+      // Languages and release codes left out of the input stay as stored; new codes drop the last check (it was about the old ones).
       .bind(
         input.kind,
         input.isPublished ? 1 : 0,
@@ -243,6 +253,14 @@ items.put('/:id', async (c) => {
         input.language ?? null,
         input.audioLanguage !== undefined ? 1 : 0,
         input.audioLanguage ?? null,
+        input.isrc !== undefined ? 1 : 0,
+        input.isrc ?? null,
+        input.upc !== undefined ? 1 : 0,
+        input.upc ?? null,
+        input.isrc !== undefined ? 1 : 0,
+        input.isrc ?? null,
+        input.upc !== undefined ? 1 : 0,
+        input.upc ?? null,
         id,
       ),
     db.prepare('DELETE FROM item_links WHERE item_id = ?').bind(id),

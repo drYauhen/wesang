@@ -105,6 +105,8 @@ export const api = {
   savePost: async (itemId: string, postId: string, input: PostInput | { remoteUrl: string } | { label: string }) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}`, { method: 'PUT', body: json(input) })).post,
   showOnSite: (itemId: string, postId: string) => request<void>(`/items/${itemId}/posts/${postId}/site-link`, { method: 'POST' }),
+  /** Asks the stores about the song's saved ISRC / UPC; the song comes back with the answer. */
+  checkRelease: async (itemId: string) => (await request<{ item: AdminItem }>(`/items/${itemId}/release-check`, { method: 'POST' })).item,
   remotePost: (itemId: string, postId: string) =>
     request<{ title: string; description: string; tags: string[]; options: Record<string, string | boolean | null> }>(
       `/items/${itemId}/posts/${postId}/remote`,
