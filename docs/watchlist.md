@@ -39,9 +39,8 @@ Details are in [the brief](briefs/2026-10-26-instagram-attach-song-audio.md).
 **Last result (2026-10-27).**
 - The Page Reels API has no audio parameter.
 - The Music Recommendations API only lists tracks; it gives no id to attach.
-- By hand, the Reels composer's Audio tool can add a track.
-
-See [ideas.md](ideas.md).
+- By hand, the Reels composer's Audio tool (Business Suite / the app) adds a library track, with separate volumes for the original sound and the music. Pages get a smaller catalogue; music cannot be changed after publishing.
+- The API gives the upload's copyright check: `fields=copyright_check_information`.
 
 **How to check:**
 1. Open a published Reel of a released song on the We Sang Page. Does it show the song (title · We Sang) or "Original audio"?

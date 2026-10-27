@@ -116,6 +116,7 @@ Where things go:
 4. ✅ Disco ball view with static test data (demo items in `src/data/demoItems.ts`)
 5. ✅ Admin + R2 uploads + Cloudflare Access: items CRUD, links per platform, global platform priority, covers (upload / oEmbed import). Per-item link order: schema ready, no UI
 6. ✅ Real data on the site: published songs with covers exist (Oct 2026), so the demo data no longer shows. Left: delete the demo fallback (see [docs/ideas.md](docs/ideas.md))
-7. ✅ Publishing: songs as the core record, a tab per platform (YouTube, TikTok, Instagram), new song from a platform, checks against the platforms, per-platform settings and templates, the compatibility registry, the songs' videos on Google Drive (binding, player, publishing from Drive)
+7. ✅ Publishing: songs as the core record, a tab per platform (YouTube, TikTok, Instagram, Facebook Page), new song from a platform, checks against the platforms, per-platform settings and templates, the compatibility registry, the songs' videos on Google Drive (binding, player, publishing from Drive)
 8. ✅ Statistics: collection twice a day + the song's Statistics (a line per platform)
-9. Next candidates: the song package (JSON → drafts on several platforms, see the brief); more views, polish; Facebook statistics, next platforms (Vimeo); DistroKid stats
+9. ✅ Song package: `<song>.json` → the song (We Sang tab) → platform drafts (Refresh drafts), the content guide
+10. Next candidates: more views, polish; Facebook statistics, next platforms (Vimeo); DistroKid (release-first workflow, stats); the periodic checks in [docs/watchlist.md](docs/watchlist.md)

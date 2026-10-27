@@ -69,4 +69,4 @@ Eugene creates (or names) the song's folder in the Drive root and asks the agent
 
 The Drive connector of the Claude app and of Claude Code works as Eugene (it sees his whole Drive, unlike the admin's service account): write only inside the root folder, and only when asked. It cannot overwrite a file's content — an updated file is created anew and the old one goes to the trash.
 
-Later the agent fills the package JSON from the lyrics, the style and the videos (after Eugene agrees with the texts); the admin imports it one way, into drafts.
+Then the agent fills the package JSON from the lyrics, the style and the videos (after Eugene agrees with the texts): see [song-package.md](song-package.md). The admin loads it one way, into the song (We Sang tab).

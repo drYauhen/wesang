@@ -1,6 +1,6 @@
 # Brief: song package file + how we work across Claude app and Claude Code
 
-- **Status:** section 1 `draft` — direction agreed (2026-10-26, see "Direction" below), the format still to be fixed before building; sections 2 and 3 `done` (2026-10-26: the workflow is in `CLAUDE.md`, the docs are split into `docs/*.md`)
+- **Status:** done — section 1 built (2026-10-26: package v1, Load from the package, Refresh drafts; the facts are in [song-package.md](../song-package.md), the format may differ from the sketch below); sections 2 and 3 done (the workflow is in `CLAUDE.md`, the docs are split into `docs/*.md`)
 - **Date:** 2026-10-25
 - **Origin:** discussion in the Claude desktop app (not in Claude Code)
 - **Topics:** (1) a "song package" file that Claude prepares and the admin imports; (2) how to keep work transparent between the Claude app and Claude Code; (3) splitting `CLAUDE.md` into smaller docs
