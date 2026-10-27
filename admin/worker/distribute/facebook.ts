@@ -229,9 +229,18 @@ facebook.get('/callback', async (c) => {
     // The Pages chosen in the login dialog; the project's Page (Settings → Platforms → Facebook ⚙) is the only one we accept.
     const fields = 'id,name,username,access_token'
     const listed = await graph<{ data?: PageRow[] }>(`${GRAPH}/me/accounts?${query({ fields, limit: '100', access_token: userToken })}`)
-    const pages = listed.data ?? []
+    let pages = listed.data ?? []
+    // With Facebook Login for Business me/accounts can come back empty: the Pages ticked in the dialog are in the token's granular scopes.
+    if (pages.length === 0) {
+      const debug = await graph<{ data?: { granular_scopes?: Array<{ scope: string; target_ids?: string[] }> } }>(
+        `${GRAPH}/debug_token?${query({ input_token: userToken, access_token: `${app.id}|${app.secret}` })}`,
+      )
+      const ids = new Set((debug.data?.granular_scopes ?? []).filter((grant) => grant.scope.startsWith('pages_')).flatMap((grant) => grant.target_ids ?? []))
+      const found = await Promise.all([...ids].map((pageId) => graph<PageRow>(`${GRAPH}/${pageId}?${query({ fields, access_token: userToken })}`).catch(() => null)))
+      pages = found.filter((candidate): candidate is PageRow => candidate !== null)
+    }
     let page = expected ? pages.find((candidate) => candidate.id === expected || candidate.username?.toLowerCase() === expected) : pages.length === 1 ? pages[0] : undefined
-    // Not ticked in the dialog, but the user manages it: ask for it directly.
+    // Not among them, but the user may manage it: ask for it directly.
     if (!page && expected) page = await graph<PageRow>(`${GRAPH}/${expected}?${query({ fields, access_token: userToken })}`).catch(() => undefined)
     if (!page?.access_token) {
       console.warn(JSON.stringify({ message: 'Facebook connect refused: no Page', expected, pages: pages.map((candidate) => candidate.username ?? candidate.id), by: c.get('email') }))
