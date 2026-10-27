@@ -101,10 +101,12 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const checkKey = `${song.id}:${post.platform}:${post.status}:${post.updatedAt}`
   const [check, setCheck] = useState<PostCheck | { error: string } | null>(() => cachedCheck(checkKey))
   const [checkVersion, setCheckVersion] = useState(0)
-  // The latest callback, without making the check depend on a function that is new on every render.
+  // The latest callbacks, without making the check depend on functions that are new on every render.
   const postChanged = useRef(onPostChange)
+  const songChanged = useRef(onSongChange)
   useEffect(() => {
     postChanged.current = onPostChange
+    songChanged.current = onSongChange
   })
 
   // This platform's uploads of the song; reloaded after a publish.
@@ -127,8 +129,15 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
       .then((result) => {
         checkCache.set(checkKey, result)
         if (current) setCheck(result)
-        // The check moved the post on (a TikTok draft found posted): show it as it is now.
-        if (current && result.post) postChanged.current(result.post)
+        // The check moved the post on (a draft found public): show it as it is now, and the song with its new link.
+        if (current && result.post) {
+          postChanged.current(result.post)
+          void api
+            .items()
+            .then((items) => items.find((candidate) => candidate.id === song.id))
+            .then((fresh) => fresh && songChanged.current(fresh))
+            .catch(() => undefined)
+        }
       })
       .catch((error: Error) => current && setCheck({ error: error.message }))
     return () => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { BrandIcon, Button, Form, MenuItem, MoreMenu, Select, Switch, TextField } from '@wesang/ui'
 import { VIDEO_LANGUAGES, validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, type ItemKind, type LinkInput } from '@wesang/shared'
 import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview, type Platform } from './api'
@@ -70,6 +70,24 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
 export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange, onCancel, showHeading = true, onDirtyChange }: ItemEditorProps) {
   const [draft, setDraft] = useState(() => toDraft(item, defaultKind))
   const [tagsText, setTagsText] = useState(() => draft.tags.join(', '))
+
+  // Links the server added meanwhile (a publish, a check that found a draft posted) go into the form too:
+  // saving replaces all of a song's links, so a form holding the old list would drop them.
+  const savedLinks = JSON.stringify(item?.links ?? [])
+  const knownLinks = useRef(savedLinks)
+  useEffect(() => {
+    if (knownLinks.current === savedLinks) return
+    const before = knownLinks.current
+    knownLinks.current = savedLinks
+    const now = JSON.parse(savedLinks) as LinkInput[]
+    const known = JSON.parse(before) as LinkInput[]
+    setDraft((current) => {
+      // Links not touched here: simply the saved ones. Edited: the new platforms are added to the edits.
+      if (JSON.stringify(current.links) === before) return { ...current, links: now }
+      const added = now.filter((link) => !known.some((old) => old.platform === link.platform) && !current.links.some((mine) => mine.platform === link.platform))
+      return added.length > 0 ? { ...current, links: [...current.links, ...added] } : current
+    })
+  }, [savedLinks])
 
   // Unsaved = the form fields differ from the item as saved (cover / frames save at once and do not count).
   const saved = toDraft(item, defaultKind)
