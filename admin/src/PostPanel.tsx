@@ -330,11 +330,11 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     }
   }
 
-  /** Our label of a post that went out (drafts save it with Save draft). */
-  async function saveLabel() {
+  /** What is ours on a post that went out: the label (drafts save it with Save draft). */
+  async function saveOwn() {
     try {
       onPostChange(await api.savePost(song.id, post.id, { label: label.trim() }))
-      setMessage('Label saved.')
+      setMessage('Saved.')
     } catch (error) {
       if (error instanceof ApiError) setErrors(error.fields)
       setMessage(error instanceof Error ? error.message : 'Could not save the label.')
@@ -387,22 +387,13 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
         {post.videoName && <span className="editor-hint"> · {post.videoName}</span>}
       </div>
 
-      <div className="editor-field-with-action">
-        <TextField
-          name="label"
-          label="Label"
-          description={`Yours, to tell the song’s ${spec.label} posts apart (e.g. Teaser); never sent. Empty: taken from the video’s marks on publish.`}
-          value={label}
-          onChange={setLabel}
-        />
-        {!isDraft && label.trim() !== post.label && (
-          <div className="editor-actions">
-            <Button variant="secondary" onPress={() => void saveLabel()}>
-              Save label
-            </Button>
-          </div>
-        )}
-      </div>
+      <TextField
+        name="label"
+        label="Label"
+        description={`Yours, to tell the song’s ${spec.label} posts apart (e.g. Teaser); never sent. Empty: taken from the video’s marks on publish.`}
+        value={label}
+        onChange={setLabel}
+      />
 
       {!isDraft && (
         <div className="post-check" data-state={check && 'state' in check ? check.state : 'checking'} role="status">
@@ -600,6 +591,15 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
           <Button variant="secondary" onPress={cancelEditing} isDisabled={isBusy}>
             Cancel
           </Button>
+        </div>
+      )}
+
+      {!isDraft && !isEditing && (
+        <div className="editor-actions">
+          <Button onPress={() => void saveOwn()} isDisabled={isBusy || label.trim() === post.label}>
+            Save
+          </Button>
+          <span className="editor-hint">Saves what is ours here (the label). What went out to {spec.label} stays as it is.</span>
         </div>
       )}
 
