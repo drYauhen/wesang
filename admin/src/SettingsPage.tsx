@@ -5,6 +5,7 @@ import { api, type Platform } from './api'
 import { DriveBlock } from './DriveBlock'
 import { PlatformsBlock } from './PlatformsBlock'
 import { StatsBlock } from './StatsBlock'
+import { StoresBlock } from './StoresBlock'
 
 const SPEED_OPTIONS = FRAME_SPEEDS.map((speed) => ({
   id: speed.id,
@@ -71,6 +72,8 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
       />
 
       <DriveBlock settings={settings} onSettingsChange={setSettings} />
+
+      <StoresBlock key={settings?.deezerArtist ?? ''} settings={settings} onSettingsChange={setSettings} />
 
       <StatsBlock />
 

@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { Button, TextField } from '@wesang/ui'
-import type { ReleaseStore } from '@wesang/shared'
+import type { ReleaseCandidate, ReleaseStore } from '@wesang/shared'
 import { api, type AdminItem } from './api'
 
 const STORE_NAMES: Record<ReleaseStore['store'], string> = { deezer: 'Deezer', apple: 'Apple Music' }
+
+/** The store's cover a size up for the song's own cover: enough for the site, still small (Apple 600 px, Deezer 500 px). */
+const coverForSong = (url: string) => url.replace(/\/100x100bb\./, '/600x600bb.').replace(/\/250x250-/, '/500x500-')
 
 interface ReleaseFieldProps {
   /** null: a new song (checking needs it saved). */
@@ -18,26 +21,33 @@ interface ReleaseFieldProps {
 /**
  * The song's audio release: its codes, and whether the stores have it — each
  * store's answer with its small cover, kept from the last check (a quick sign
- * that the release is live and how its cover looks there).
+ * that the release is live and how its cover looks there). Find codes looks for
+ * the song among the artist's releases on Deezer and fills the codes in (to be
+ * saved with the song); a store's cover can become the song's cover.
  */
 export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: ReleaseFieldProps) {
-  const [isChecking, setChecking] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /** null: not looked for yet. */
+  const [candidates, setCandidates] = useState<ReleaseCandidate[] | null>(null)
   const unsaved = (isrc ?? '') !== (item?.isrc ?? '') || (upc ?? '') !== (item?.upc ?? '')
   const check = item?.releaseCheck ?? null
 
-  async function run() {
-    if (!item) return
-    setChecking(true)
+  async function run(label: string, action: () => Promise<unknown>) {
+    setBusy(label)
     setError(null)
     try {
-      onItemChange(await api.checkRelease(item.id))
+      await action()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not check.')
+      setError(cause instanceof Error ? cause.message : 'Something went wrong.')
     } finally {
-      setChecking(false)
+      setBusy(null)
     }
   }
+
+  const checkStores = () => run('Checking…', async () => item && onItemChange(await api.checkRelease(item.id)))
+  const findCodes = () => run('Looking…', async () => item && setCandidates(await api.findRelease(item.id)))
+  const takeCover = (url: string) => run('Fetching the cover…', async () => item && onItemChange(await api.importCover(item.id, coverForSong(url))))
 
   return (
     <fieldset className="release-field">
@@ -60,15 +70,20 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
         />
       </div>
       <div className="editor-actions">
-        <Button variant="secondary" onPress={() => void run()} isDisabled={!item || isChecking || unsaved || (!item.isrc && !item.upc)}>
-          {isChecking ? 'Checking…' : 'Check the stores'}
+        <Button variant="secondary" onPress={() => void findCodes()} isDisabled={!item || busy !== null}>
+          {busy === 'Looking…' ? busy : 'Find codes'}
         </Button>
-        <span className="editor-hint">
-          {unsaved
-            ? 'Save first: the check asks about the saved codes.'
-            : check
-              ? `Checked ${new Date(check.checkedAt).toLocaleString()}.`
-              : 'Deezer by ISRC, Apple Music by UPC.'}
+        <Button variant="secondary" onPress={() => void checkStores()} isDisabled={!item || busy !== null || unsaved || (!item.isrc && !item.upc)}>
+          {busy === 'Checking…' ? busy : 'Check the stores'}
+        </Button>
+        <span className="editor-hint" role="status">
+          {busy === 'Fetching the cover…'
+            ? busy
+            : unsaved
+              ? 'Save first: the check asks about the saved codes.'
+              : check
+                ? `Checked ${new Date(check.checkedAt).toLocaleString()}.`
+                : 'Find codes: the song on Deezer by its title. Check: Deezer by ISRC, Apple Music by UPC.'}
         </span>
       </div>
       {error && (
@@ -76,6 +91,43 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
           {error}
         </p>
       )}
+
+      {candidates && (
+        <div className="release-found">
+          <p className="editor-hint">
+            {candidates.length > 0
+              ? 'On Deezer: choose the release to fill its codes in, then Save.'
+              : `No release titled “${item?.title ?? ''}” among the artist’s releases on Deezer (not live there yet?).`}
+          </p>
+          {candidates.length > 0 && (
+            <ul className="release-stores" aria-label="Releases found">
+              {candidates.map((candidate) => (
+                <li key={`${candidate.upc}-${candidate.isrc}`} className="release-store" data-found="">
+                  {candidate.coverUrl ? <img className="release-cover" src={candidate.coverUrl} alt="" /> : <span className="release-cover" />}
+                  <span className="release-store-text">
+                    <span className="row-title">{[candidate.album, candidate.recordType, candidate.releaseDate].filter(Boolean).join(' · ')}</span>
+                    <span className="editor-hint">
+                      {candidate.title !== candidate.album && `${candidate.title} · `}ISRC {candidate.isrc ?? '—'} · UPC {candidate.upc ?? '—'}
+                    </span>
+                  </span>
+                  <span className="release-store-actions">
+                    <Button
+                      variant="secondary"
+                      onPress={() => {
+                        onChange({ isrc: candidate.isrc, upc: candidate.upc })
+                        setCandidates(null)
+                      }}
+                    >
+                      Use these
+                    </Button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       {check && check.stores.length > 0 && (
         <ul className="release-stores" aria-label="Stores">
           {check.stores.map((store) => (
@@ -93,11 +145,18 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
                       : `Not found by ${store.by.toUpperCase()} (not live there yet, or another code).`}
                 </span>
               </span>
-              {store.url && (
-                <a className="post-status-link" href={store.url} target="_blank" rel="noreferrer">
-                  Open ↗
-                </a>
-              )}
+              <span className="release-store-actions">
+                {store.coverUrl && (
+                  <Button variant="secondary" onPress={() => store.coverUrl && void takeCover(store.coverUrl)} isDisabled={busy !== null}>
+                    Use as cover
+                  </Button>
+                )}
+                {store.url && (
+                  <a className="post-status-link" href={store.url} target="_blank" rel="noreferrer">
+                    Open ↗
+                  </a>
+                )}
+              </span>
             </li>
           ))}
         </ul>

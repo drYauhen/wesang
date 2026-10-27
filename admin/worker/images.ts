@@ -16,7 +16,7 @@ export function detectImage(bytes: Uint8Array): { type: string; ext: string } | 
   return SIGNATURES.find((signature) => signature.test(bytes)) ?? null
 }
 
-/** Hosts we import remote covers from (oEmbed / API thumbnails). Prevents fetching arbitrary URLs. */
+/** Hosts we import remote covers from (oEmbed / API thumbnails, store covers). Prevents fetching arbitrary URLs. */
 const IMPORT_HOSTS = [
   /^i\.ytimg\.com$/,
   /^img\.youtube\.com$/,
@@ -25,6 +25,9 @@ const IMPORT_HOSTS = [
   // Instagram Reel thumbnails (Graph API thumbnail_url).
   /(^|\.)cdninstagram\.com$/,
   /(^|\.)fbcdn\.net$/,
+  // Release covers from the stores (the song's Release block).
+  /^cdn-images\.dzcdn\.net$/,
+  /^is\d+-ssl\.mzstatic\.com$/,
 ]
 
 export function isImportableImageUrl(value: string): boolean {

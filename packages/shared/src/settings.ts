@@ -40,6 +40,8 @@ export interface SiteSettings {
   facebookPage: string | null
   /** Description template per platform we publish to. */
   templates: Record<string, DescriptionTemplate>
+  /** The project's artist on Deezer (numeric id): Find codes looks for the song among its releases. */
+  deezerArtist: string | null
   /** Google Drive folder id of the songs' root folder (shared with the service account). */
   driveRootFolder: string | null
   /** Per platform: the options a new tab starts with (over the platform's own defaults). */
@@ -77,6 +79,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   instagramAccount: null,
   tiktokAccount: null,
   facebookPage: null,
+  deezerArtist: null,
   driveRootFolder: null,
   postDefaults: {},
   templates: Object.fromEntries(TEMPLATE_PLATFORMS.map((platform) => [platform, defaultTemplate(platform)])),
@@ -119,6 +122,13 @@ export function normalizeFacebookPage(value: string): string | null {
   return /^\d{5,}$/.test(text) || /^[a-z\d.]{5,50}$/i.test(text) ? text.toLowerCase() : null
 }
 
+/** A Deezer artist link (deezer.com/<lang>/artist/<id>) or a bare id → the id; null if not recognisable. */
+export function normalizeDeezerArtist(value: string): string | null {
+  const text = value.trim()
+  const id = text.match(/deezer\.com\/(?:[a-z]{2}\/)?artist\/(\d+)/)?.[1] ?? text
+  return /^\d{1,15}$/.test(id) ? id : null
+}
+
 /** A folder link (https://drive.google.com/drive/folders/<id>?…) or a bare id → the id; null if not recognisable. */
 export function normalizeDriveFolder(value: string): string | null {
   const text = value.trim()
@@ -157,6 +167,7 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
   if (typeof parsed.instagramAccount === 'string') settings.instagramAccount = normalizeInstagramAccount(parsed.instagramAccount)
   if (isText(parsed.tiktokAccount)) settings.tiktokAccount = parsed.tiktokAccount.trim()
   if (typeof parsed.facebookPage === 'string') settings.facebookPage = normalizeFacebookPage(parsed.facebookPage)
+  if (typeof parsed.deezerArtist === 'string') settings.deezerArtist = normalizeDeezerArtist(parsed.deezerArtist)
   if (typeof parsed.driveRootFolder === 'string') settings.driveRootFolder = normalizeDriveFolder(parsed.driveRootFolder)
   settings.postDefaults = postDefaultsFrom(parsed.postDefaults, {})
   // Before templates per platform there was one for all (descriptionTemplate / descriptionLinkLine). Every settings save
@@ -194,6 +205,9 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
   const rawFacebook = typeof data.facebookPage === 'string' ? data.facebookPage.trim() : ''
   const facebookPage = rawFacebook ? normalizeFacebookPage(rawFacebook) : null
   if (rawFacebook && !facebookPage) errors.facebookPage = 'Use the Page’s username (hi.wesang), its link or its id.'
+  const rawDeezer = typeof data.deezerArtist === 'string' ? data.deezerArtist.trim() : ''
+  const deezerArtist = rawDeezer ? normalizeDeezerArtist(rawDeezer) : null
+  if (rawDeezer && !deezerArtist) errors.deezerArtist = 'Paste the artist’s Deezer link (deezer.com/artist/…) or its id.'
   const rawDrive = typeof data.driveRootFolder === 'string' ? data.driveRootFolder.trim() : ''
   const driveRootFolder = rawDrive ? normalizeDriveFolder(rawDrive) : null
   if (rawDrive && !driveRootFolder) errors.driveRootFolder = 'Paste the folder link (drive.google.com/drive/folders/…) or its id.'
@@ -213,5 +227,5 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
   }
   const postDefaults = postDefaultsFrom(data.postDefaults, errors)
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, facebookPage, templates, driveRootFolder, postDefaults } }
+  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, facebookPage, deezerArtist, templates, driveRootFolder, postDefaults } }
 }

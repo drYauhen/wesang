@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import type { AdminItemResponse, ErrorResponse, ReleaseCheck, ReleaseStore } from '@wesang/shared'
+import { settingsFromRows, type AdminItemResponse, type ErrorResponse, type ReleaseCandidate, type ReleaseCandidatesResponse, type ReleaseCheck, type ReleaseStore } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
 import { loadItem } from './items.ts'
 
@@ -7,6 +7,9 @@ import { loadItem } from './items.ts'
 // APIs without keys — Deezer by ISRC (the recording), Apple by UPC (the release;
 // its lookup takes no ISRC) —, the answer (with each store's small cover) kept on
 // the song, so its page shows it at once. Spotify needs keys for a code lookup.
+// Find codes goes the other way: the song's title among our artist's releases on
+// Deezer (its search does not find a new artist with a common name; the artist's
+// album list does), each with its UPC and the track's ISRC.
 
 type AdminEnv = { Bindings: Env; Variables: AccessVariables }
 
@@ -72,7 +75,86 @@ async function apple(upc: string): Promise<ReleaseStore> {
   }
 }
 
+/** 'Starlight (Radio Edit)!' → 'starlight radio edit': for comparing titles. */
+const simple = (text: string) =>
+  text
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+
+/** A track of the song: the same title, or the title with a version after it ('Starlight (Acoustic)'). */
+const sameSong = (track: string, song: string) => {
+  const a = simple(track)
+  const b = simple(song)
+  return a === b || a.startsWith(`${b} `)
+}
+
+interface DeezerAlbum {
+  id: number
+  title: string
+  record_type?: string
+  release_date?: string
+  link?: string
+  cover_medium?: string
+  upc?: string
+  tracks?: { data?: Array<{ id: number; title: string }> }
+}
+
+const deezerGet = async <T>(path: string): Promise<T> => {
+  const res = await fetch(`https://api.deezer.com/${path}`)
+  const data = (await res.json()) as T & { error?: { message?: string } }
+  if (!res.ok || data.error) throw new Error(data.error?.message ?? `HTTP ${res.status}`)
+  return data
+}
+
+/**
+ * The artist's releases with the song on them. Releases titled like the song come
+ * first (a single); when none is, the newest few are opened to look for it as a track
+ * (an EP, an album) — a bounded number of requests either way.
+ */
+async function findOnDeezer(artist: string, title: string): Promise<ReleaseCandidate[]> {
+  const { data: albums = [] } = await deezerGet<{ data?: DeezerAlbum[] }>(`artist/${artist}/albums?limit=100`)
+  const titled = albums.filter((album) => sameSong(album.title, title))
+  const opened = titled.length > 0 ? titled.slice(0, 5) : [...albums].sort((a, b) => (b.release_date ?? '').localeCompare(a.release_date ?? '')).slice(0, 10)
+  const candidates: ReleaseCandidate[] = []
+  for (const summary of opened) {
+    const album = await deezerGet<DeezerAlbum>(`album/${summary.id}`)
+    for (const track of (album.tracks?.data ?? []).filter((candidate) => sameSong(candidate.title, title))) {
+      const full = await deezerGet<{ isrc?: string }>(`track/${track.id}`)
+      candidates.push({
+        title: track.title,
+        album: album.title,
+        recordType: album.record_type ?? null,
+        releaseDate: album.release_date ?? null,
+        isrc: full.isrc ?? null,
+        upc: album.upc ?? null,
+        coverUrl: album.cover_medium ?? null,
+        url: album.link ?? null,
+      })
+    }
+  }
+  return candidates
+}
+
 export const release = new Hono<AdminEnv>()
+
+/** The song among our artist's releases on Deezer (Settings → Stores): candidates with their codes, nothing saved. */
+release.post('/:id/release-find', async (c) => {
+  const id = c.req.param('id')
+  const db = c.env.DB
+  const row = await db.prepare(`SELECT title FROM items WHERE id = ? AND kind = 'song'`).bind(id).first<{ title: string }>()
+  if (!row) return c.json<ErrorResponse>({ error: 'No such song.' }, 404)
+  const { results } = await db.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
+  const artist = settingsFromRows(results).deezerArtist
+  if (!artist) return c.json<ErrorResponse>({ error: 'Set the project’s Deezer artist first: Settings → Stores.' }, 409)
+  try {
+    return c.json<ReleaseCandidatesResponse>({ candidates: await findOnDeezer(artist, row.title) })
+  } catch (error) {
+    return c.json<ErrorResponse>({ error: `Could not ask Deezer: ${error instanceof Error ? error.message : String(error)}` }, 502)
+  }
+})
 
 /** Asks the stores about the song's ISRC / UPC (as saved), keeps and returns the answer with the song. */
 release.post('/:id/release-check', async (c) => {

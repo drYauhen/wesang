@@ -73,6 +73,26 @@ export interface ReleaseCheck {
   stores: ReleaseStore[]
 }
 
+/** A release of our artist on Deezer that may be the song's (Find codes): its codes to fill in. */
+export interface ReleaseCandidate {
+  /** The track's title. */
+  title: string
+  /** The release (album, EP or single) it is on. */
+  album: string
+  /** 'single', 'ep', 'album'. */
+  recordType: string | null
+  /** YYYY-MM-DD. */
+  releaseDate: string | null
+  isrc: string | null
+  upc: string | null
+  coverUrl: string | null
+  url: string | null
+}
+
+export interface ReleaseCandidatesResponse {
+  candidates: ReleaseCandidate[]
+}
+
 /** 'qt-6hy-26-14304' → 'QT6HY2614304'; null if it is not an ISRC (CC XXX YY NNNNN). */
 export function normalizeIsrc(value: string): string | null {
   const text = value.replace(/[\s-]/g, '').toUpperCase()

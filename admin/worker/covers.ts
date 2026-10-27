@@ -35,7 +35,7 @@ export async function storeCover(env: Env, id: string, bytes: Uint8Array): Promi
 
 /** Downloads a remote preview image (allowed hosts only) as the item's cover. */
 export async function importCover(env: Env, id: string, url: string): Promise<CoverResult | { ok: false; status: 422 | 502; error: string }> {
-  if (!isImportableImageUrl(url)) return { ok: false, status: 422, error: 'Covers can be imported only from YouTube, TikTok, Vimeo or Instagram previews.' }
+  if (!isImportableImageUrl(url)) return { ok: false, status: 422, error: 'Covers can be imported only from YouTube, TikTok, Vimeo or Instagram previews, or Deezer / Apple Music covers.' }
   const res = await fetch(url)
   if (!res.ok || !isImportableImageUrl(res.url)) return { ok: false, status: 502, error: `Could not download the preview (HTTP ${res.status}).` }
   return storeCover(env, id, new Uint8Array(await res.arrayBuffer()))

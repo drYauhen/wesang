@@ -257,6 +257,15 @@ body {
   max-width: 720px;
 }
 
+/* Settings → a field with its Save beside it. */
+.settings-inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--ws-space-3);
+  max-width: 720px;
+}
+
 /* Settings → a heading with its action. */
 .settings-heading-row {
   display: flex;
@@ -529,6 +538,19 @@ body {
 .release-store-text {
   display: grid;
   min-width: 0;
+}
+
+.release-store-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ws-space-3);
+}
+
+.release-found {
+  display: grid;
+  gap: var(--ws-space-2);
 }
 
 /* A post's label across the width, its Save beside it. */
