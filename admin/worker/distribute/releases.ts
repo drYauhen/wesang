@@ -37,6 +37,7 @@ interface TargetRow {
   id: string
   release_id: string
   platform: string
+  post_id: string | null
   status: TargetStatus
   options: string
   remote_id: string | null
@@ -48,6 +49,7 @@ interface TargetRow {
 const toTarget = (row: TargetRow): ReleaseTarget => ({
   id: row.id,
   platform: row.platform,
+  postId: row.post_id,
   status: row.status,
   options: JSON.parse(row.options) as ReleaseTarget['options'],
   remoteId: row.remote_id,
@@ -164,8 +166,12 @@ releases.post('/', async (c) => {
       .bind(id, input.title, input.description, JSON.stringify(input.tags), input.itemId),
     ...Object.entries(input.targets).map(([platform, options]) =>
       db
-        .prepare('INSERT INTO release_targets (id, release_id, platform, options) VALUES (?, ?, ?, ?)')
-        .bind(crypto.randomUUID(), id, platform, JSON.stringify(options)),
+        .prepare(
+          // The post must be the song's, on that platform; otherwise the upload makes a new post.
+          `INSERT INTO release_targets (id, release_id, platform, options, post_id)
+           VALUES (?, ?, ?, ?, (SELECT id FROM posts WHERE id = ? AND item_id = ? AND platform = ?))`,
+        )
+        .bind(crypto.randomUUID(), id, platform, JSON.stringify(options), input.posts?.[platform] ?? null, input.itemId, platform),
     ),
   ])
   // The We Sang item (if wanted) is created when the first platform reports the video.

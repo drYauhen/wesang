@@ -344,11 +344,15 @@ export interface ReleaseInput {
   targets: Record<string, Record<string, string | boolean | null>>
   /** The song the video belongs to: its links go into the descriptions, new links are added to it. */
   itemId: string
+  /** Platform id → the post (of that song) this upload is for. */
+  posts?: Record<string, string>
 }
 
 export interface ReleaseTarget {
   id: string
   platform: string
+  /** The post this upload was for (null: older uploads before posts had ids here). */
+  postId: string | null
   status: TargetStatus
   options: Record<string, string | boolean | null>
   remoteId: string | null
@@ -429,11 +433,15 @@ export function parseTags(raw: unknown): string[] {
 
 export type PostStatus = 'draft' | 'sent' | 'published'
 
-/** A song on one platform: its own text and options, and where it stands there. */
+/** One publication of a song on a platform (a song may have several there): its own text and options, and where it stands. */
 export interface Post {
   id: string
   itemId: string
   platform: string
+  /** Ours, to tell a platform's posts apart ("Teaser", "Clip v2"); '' = none. */
+  label: string
+  /** The video that went out (or is chosen), as its file name; null = not known. */
+  videoName: string | null
   title: string
   description: string
   tags: string[]
@@ -444,6 +452,7 @@ export interface Post {
   publishedAt: string | null
   /** The platform account it went out from (YouTube channel id…); null for older posts until their first check. */
   accountId: string | null
+  createdAt: string
   updatedAt: string
 }
 
@@ -470,7 +479,12 @@ export interface PostInput {
   description: string
   tags: string[]
   options: OptionValues
+  /** Saved with a draft when given. */
+  label?: string
+  videoName?: string | null
 }
+
+export const POST_LABEL_MAX = 40
 
 /** A post's text and options as saved (a draft may be incomplete: completeness is checked on publish). */
 export function validatePostInput(platform: string, raw: unknown): Validation<PostInput> {
@@ -486,8 +500,11 @@ export function validatePostInput(platform: string, raw: unknown): Validation<Po
   // Lenient on drafts: a missing choice is only an error when publishing.
   const optionErrors: Record<string, string> = {}
   const options = checkOptions(spec, data.options, 'options', optionErrors)
+  const label = typeof data.label === 'string' ? data.label.trim() : undefined
+  if (label && label.length > POST_LABEL_MAX) errors.label = `At most ${POST_LABEL_MAX} characters.`
+  const videoName = typeof data.videoName === 'string' ? data.videoName.slice(0, 300) : data.videoName === null ? null : undefined
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { title, description, tags, options } }
+  return { ok: true, value: { title, description, tags, options, label, videoName } }
 }
 
 /**
@@ -546,7 +563,9 @@ export function validateRelease(raw: unknown): Validation<ReleaseInput> {
 
   const itemId = typeof data.itemId === 'string' ? data.itemId : ''
   if (!itemId) errors.itemId = 'A release belongs to a song.'
+  const rawPosts = (typeof data.posts === 'object' && data.posts !== null ? data.posts : {}) as Record<string, unknown>
+  const posts = Object.fromEntries(Object.entries(rawPosts).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[0] in targets))
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { title, description, tags, targets, itemId } }
+  return { ok: true, value: { title, description, tags, targets, itemId, posts } }
 }

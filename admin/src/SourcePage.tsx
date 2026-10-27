@@ -47,11 +47,14 @@ export function SourcePage({ platform, onCreated, onClose }: SourcePageProps) {
   const freshCount = load.status === 'ready' ? load.list.videos.filter((video) => !video.itemId).length : 0
 
   /** A sent draft turned into this public video: the song's post takes its link (no new song). */
-  async function attach(video: SourceVideo, itemId: string) {
+  async function attach(video: SourceVideo, postId: string) {
+    const waiting = load.status === 'ready' ? load.list.waiting.find((candidate) => candidate.postId === postId) : undefined
+    if (!waiting) return
+    const { itemId } = waiting
     setBusy(video.remoteId)
     setError(null)
     try {
-      await api.savePost(itemId, platform, { remoteUrl: video.url })
+      await api.savePost(itemId, postId, { remoteUrl: video.url })
       const song = (await api.items()).find((candidate) => candidate.id === itemId)
       if (song) onCreated(song)
     } catch (cause) {
@@ -141,7 +144,7 @@ export function SourcePage({ platform, onCreated, onClose }: SourcePageProps) {
                         onAction={(key) => void attach(video, String(key))}
                       >
                         {load.list.waiting.map((song) => (
-                          <MenuItem key={song.itemId} id={song.itemId} textValue={song.title}>
+                          <MenuItem key={song.postId} id={song.postId} textValue={song.title}>
                             {song.title}
                           </MenuItem>
                         ))}

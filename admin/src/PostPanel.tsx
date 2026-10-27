@@ -20,7 +20,7 @@ import { CopyButton, PlatformField } from './platformFields'
 import { optionDefaults, optionSummary } from './postOptions'
 import { ReleaseHistory } from './ReleaseHistory'
 import { VideoSourcePicker } from './VideoSourcePicker'
-import { sourceProblems } from './videoFacts'
+import { labelFromVideo, sourceName, sourceProblems } from './videoFacts'
 
 /** Checks kept for a while: switching tabs back and forth does not ask the platform again. */
 const CHECK_TTL_MS = 10 * 60_000
@@ -84,6 +84,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   if (isActive && !visited) setVisited(true)
   const spec = distributionPlatform(post.platform)!
   const isDraft = post.status === 'draft'
+  const [label, setLabel] = useState(post.label)
   const [title, setTitle] = useState(post.title)
   const [description, setDescription] = useState(post.description)
   const [tagsText, setTagsText] = useState(post.tags.join(', '))
@@ -97,13 +98,14 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const [history, setHistory] = useState<Release[]>([])
   const [historyVersion, setHistoryVersion] = useState(0)
   const [remoteUrl, setRemoteUrl] = useState('')
+  const [isForgetting, setForgetting] = useState(false)
   /** A published post being changed (platforms with editableAfterPublish). */
   const [isEditing, setEditing] = useState(false)
   const [isWorking, setWorking] = useState(false)
   const isBusy = progress?.state === 'uploading' || progress?.state === 'waiting' || isWorking
   const isEditable = isDraft || isEditing
   // A new status or an update (updatedAt) means a new check.
-  const checkKey = `${song.id}:${post.platform}:${post.status}:${post.updatedAt}`
+  const checkKey = `${song.id}:${post.id}:${post.status}:${post.updatedAt}`
   const [check, setCheck] = useState<PostCheck | { error: string } | null>(() => cachedCheck(checkKey))
   const [checkVersion, setCheckVersion] = useState(0)
   // The latest callbacks, without making the check depend on functions that are new on every render.
@@ -119,9 +121,10 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     if (!visited) return
     api
       .releases(song.id)
-      .then((all) => setHistory(all.filter((release) => release.targets.some((target) => target.platform === post.platform))))
+      // Uploads for this post (older ones, before targets knew their post: this platform's).
+      .then((all) => setHistory(all.filter((release) => release.targets.some((target) => (target.postId ? target.postId === post.id : target.platform === post.platform)))))
       .catch(() => undefined)
-  }, [song.id, post.platform, historyVersion, visited])
+  }, [song.id, post.id, post.platform, historyVersion, visited])
 
   // A post that left: compare it with the platform and the connected account.
   useEffect(() => {
@@ -130,7 +133,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     if (checkVersion === 0 && cachedCheck(checkKey)) return
     let current = true
     api
-      .checkPost(song.id, post.platform)
+      .checkPost(song.id, post.id)
       .then((result) => {
         checkCache.set(checkKey, result)
         if (current) setCheck(result)
@@ -148,12 +151,12 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     return () => {
       current = false
     }
-  }, [song.id, post.platform, post.status, checkVersion, checkKey, visited])
+  }, [song.id, post.id, post.status, checkVersion, checkKey, visited])
 
   async function adopt() {
     setWorking(true)
     try {
-      const adopted = await api.adoptPost(song.id, post.platform)
+      const adopted = await api.adoptPost(song.id, post.id)
       setTitle(adopted.title)
       setDescription(adopted.description)
       setTagsText(adopted.tags.join(', '))
@@ -170,11 +173,12 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
 
   // Unsaved = an editable tab whose fields differ from the post as saved.
   const isDirty =
-    isEditable &&
+    label.trim() !== post.label ||
+    (isEditable &&
     (title !== post.title ||
       description !== post.description ||
       tagsText !== post.tags.join(', ') ||
-      JSON.stringify(options) !== JSON.stringify({ ...optionDefaults(spec), ...post.options }))
+      JSON.stringify(options) !== JSON.stringify({ ...optionDefaults(spec), ...post.options })))
   useEffect(() => {
     onDirtyChange(isDirty)
   }, [isDirty, onDirtyChange])
@@ -199,10 +203,11 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     setMessage(`Filled from the saved song through the ${spec.label} template (Settings → Platforms → ⚙). Edit it freely: it goes out as it is.`)
   }
 
-  async function save(): Promise<Post | null> {
+  /** Saves the draft; `extra`: what a publish adds (the video, a label from it). */
+  async function save(extra: { label?: string; videoName?: string | null } = {}): Promise<Post | null> {
     setMessage(null)
     try {
-      const saved = await api.savePost(song.id, post.platform, { title, description, tags, options })
+      const saved = await api.savePost(song.id, post.id, { title, description, tags, options, label: label.trim(), ...extra })
       setErrors({})
       onPostChange(saved)
       return saved
@@ -225,6 +230,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
       tags,
       targets: { [post.platform]: options },
       itemId: song.id,
+      posts: { [post.platform]: post.id },
     })
     if (!result.ok) {
       // Keys match the field names (title, description, targets.<platform>.<field>).
@@ -243,7 +249,10 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
 
   /** Saves the tab, then uploads the video as one release. */
   async function send(input: ReleaseInput, video: VideoSource) {
-    if (!(await save())) return
+    // No label yet: the video's marks name the post ("Teaser").
+    const named = label.trim() || labelFromVideo(sourceName(video))
+    if (named !== label) setLabel(named)
+    if (!(await save({ label: named, videoName: sourceName(video) }))) return
 
     let release: Release
     try {
@@ -257,7 +266,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
 
     // The post (status, link) and the song (its new link) changed on the server.
     const [posts, items] = await Promise.all([api.posts(song.id).catch(() => []), api.items().catch(() => [])])
-    const fresh = posts.find((candidate) => candidate.platform === post.platform)
+    const fresh = posts.find((candidate) => candidate.id === post.id)
     if (fresh) onPostChange(fresh)
     const freshSong = items.find((candidate) => candidate.id === song.id)
     if (freshSong) onSongChange(freshSong)
@@ -266,7 +275,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
 
   async function saveLink() {
     try {
-      onPostChange(await api.savePost(song.id, post.platform, { remoteUrl }))
+      onPostChange(await api.savePost(song.id, post.id, { remoteUrl }))
       const freshSong = (await api.items().catch(() => [])).find((candidate) => candidate.id === song.id)
       if (freshSong) onSongChange(freshSong)
     } catch (error) {
@@ -280,7 +289,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     setWorking(true)
     setMessage(null)
     try {
-      const remote = await api.remotePost(song.id, post.platform)
+      const remote = await api.remotePost(song.id, post.id)
       setOptions({ ...optionDefaults(spec), ...remote.options })
       if (!title) setTitle(remote.title)
       if (tags.length === 0) setTagsText(remote.tags.join(', '))
@@ -307,7 +316,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     setWorking(true)
     setMessage(null)
     try {
-      const updated = await api.updatePost(song.id, post.platform, { title, description, tags, options })
+      const updated = await api.updatePost(song.id, post.id, { title, description, tags, options })
       setErrors({})
       setEditing(false)
       onPostChange(updated)
@@ -321,9 +330,31 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     }
   }
 
-  async function remove() {
+  /** Our label of a post that went out (drafts save it with Save draft). */
+  async function saveLabel() {
     try {
-      await api.deletePost(song.id, post.platform)
+      onPostChange(await api.savePost(song.id, post.id, { label: label.trim() }))
+      setMessage('Label saved.')
+    } catch (error) {
+      if (error instanceof ApiError) setErrors(error.fields)
+      setMessage(error instanceof Error ? error.message : 'Could not save the label.')
+    }
+  }
+
+  async function showOnSite() {
+    try {
+      await api.showOnSite(song.id, post.id)
+      const fresh = (await api.items().catch(() => [])).find((candidate) => candidate.id === song.id)
+      if (fresh) onSongChange(fresh)
+      setMessage(`The song’s ${spec.label} link on the site is this post now.`)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not change the link.')
+    }
+  }
+
+  async function remove(forget = false) {
+    try {
+      await api.deletePost(song.id, post.id, forget)
       onRemoved()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not remove.')
@@ -353,6 +384,24 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
           </span>
         )}
         {post.status === 'draft' && <span>Not published yet.</span>}
+        {post.videoName && <span className="editor-hint"> · {post.videoName}</span>}
+      </div>
+
+      <div className="editor-field-with-action">
+        <TextField
+          name="label"
+          label="Label"
+          description={`Yours, to tell the song’s ${spec.label} posts apart (e.g. Teaser); never sent. Empty: taken from the video’s marks on publish.`}
+          value={label}
+          onChange={setLabel}
+        />
+        {!isDraft && label.trim() !== post.label && (
+          <div className="editor-actions">
+            <Button variant="secondary" onPress={() => void saveLabel()}>
+              Save label
+            </Button>
+          </div>
+        )}
       </div>
 
       {!isDraft && (
@@ -403,6 +452,14 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
               {isWorking ? 'Reading…' : 'Edit'}
             </Button>
           )}
+          {post.status === 'published' && post.remoteUrl && !song.links.some((link) => link.url === post.remoteUrl) && (
+            <Button variant="secondary" onPress={() => void showOnSite()} isDisabled={isBusy}>
+              Show this one on the site
+            </Button>
+          )}
+          <Button variant="secondary" onPress={() => setForgetting(true)} isDisabled={isBusy}>
+            Remove from the song…
+          </Button>
           <span className="editor-hint">
             {spec.editableAfterPublish
               ? `What is on ${spec.label}. Edit changes it there.`
@@ -554,8 +611,8 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
           <Button variant="secondary" onPress={() => void save().then((saved) => saved && setMessage('Saved.'))} isDisabled={isBusy}>
             Save draft
           </Button>
-          <Button variant="secondary" onPress={remove} isDisabled={isBusy}>
-            Remove tab
+          <Button variant="secondary" onPress={() => void remove()} isDisabled={isBusy}>
+            Remove draft
           </Button>
         </div>
       )}
@@ -592,6 +649,30 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
             </>
           )
         }
+      </Modal>
+
+      <Modal title={`Remove this ${spec.label} post from the song?`} isOpen={isForgetting} onOpenChange={setForgetting}>
+        {({ close }) => (
+          <>
+            <p className="confirm-text">
+              It stays on {spec.label}: only the admin forgets it, with its statistics here. Delete it on {spec.label} yourself if it should go. The song’s
+              link on the site stays (change it in the We Sang tab).
+            </p>
+            <div className="editor-actions">
+              <Button
+                onPress={() => {
+                  close()
+                  void remove(true)
+                }}
+              >
+                Remove from the song
+              </Button>
+              <Button variant="secondary" autoFocus onPress={close}>
+                Cancel
+              </Button>
+            </div>
+          </>
+        )}
       </Modal>
 
       <ReleaseHistory releases={history} />

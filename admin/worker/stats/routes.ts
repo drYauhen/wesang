@@ -28,7 +28,7 @@ stats.get('/items/:id', async (c) => {
   const db = c.env.DB
   const id = c.req.param('id')
   const [posts, snapshots, days] = await db.batch([
-    db.prepare("SELECT id, platform, published_at, remote_url FROM posts WHERE item_id = ? AND status = 'published'").bind(id),
+    db.prepare("SELECT id, platform, label, published_at, remote_url FROM posts WHERE item_id = ? AND status = 'published' ORDER BY created_at").bind(id),
     db
       .prepare(
         `SELECT s.post_id, s.taken_at, s.views, s.likes, s.comments, s.shares, s.saves, s.reach
@@ -46,7 +46,7 @@ stats.get('/items/:id', async (c) => {
   const byPost = new Map<string, PostStats>(
     (posts.results as Row[]).map((row) => [
       row.id as string,
-      { platform: row.platform as string, publishedAt: row.published_at as string | null, remoteUrl: row.remote_url as string | null, snapshots: [], days: [] },
+      { id: row.id as string, platform: row.platform as string, label: row.label as string, publishedAt: row.published_at as string | null, remoteUrl: row.remote_url as string | null, snapshots: [], days: [] },
     ]),
   )
   const counts = (row: Row) => ({ views: row.views as number | null, likes: row.likes as number | null, comments: row.comments as number | null, shares: row.shares as number | null })

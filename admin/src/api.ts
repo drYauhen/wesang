@@ -99,19 +99,25 @@ export const api = {
   createFromSource: async (platform: string, remoteId: string) =>
     (await request<AdminItemResponse>(`/sources/${platform}/${encodeURIComponent(remoteId)}`, { method: 'POST' })).item,
   posts: async (itemId: string) => (await request<{ posts: Post[] }>(`/items/${itemId}/posts`)).posts,
-  savePost: async (itemId: string, platform: string, input: PostInput | { remoteUrl: string }) =>
-    (await request<{ post: Post }>(`/items/${itemId}/posts/${platform}`, { method: 'PUT', body: json(input) })).post,
-  remotePost: (itemId: string, platform: string) =>
+  /** A new draft of the song on a platform (one more, if there are posts there already). */
+  createPost: async (itemId: string, platform: string, input: PostInput) =>
+    (await request<{ post: Post }>(`/items/${itemId}/posts`, { method: 'POST', body: json({ ...input, platform }) })).post,
+  savePost: async (itemId: string, postId: string, input: PostInput | { remoteUrl: string } | { label: string }) =>
+    (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}`, { method: 'PUT', body: json(input) })).post,
+  showOnSite: (itemId: string, postId: string) => request<void>(`/items/${itemId}/posts/${postId}/site-link`, { method: 'POST' }),
+  remotePost: (itemId: string, postId: string) =>
     request<{ title: string; description: string; tags: string[]; options: Record<string, string | boolean | null> }>(
-      `/items/${itemId}/posts/${platform}/remote`,
+      `/items/${itemId}/posts/${postId}/remote`,
     ),
-  checkPost: async (itemId: string, platform: string) =>
-    (await request<{ check: PostCheck }>(`/items/${itemId}/posts/${platform}/check`)).check,
-  adoptPost: async (itemId: string, platform: string) =>
-    (await request<{ post: Post }>(`/items/${itemId}/posts/${platform}/adopt`, { method: 'POST' })).post,
-  updatePost: async (itemId: string, platform: string, input: PostInput) =>
-    (await request<{ post: Post }>(`/items/${itemId}/posts/${platform}/update`, { method: 'POST', body: json(input) })).post,
-  deletePost: (itemId: string, platform: string) => request<void>(`/items/${itemId}/posts/${platform}`, { method: 'DELETE' }),
+  checkPost: async (itemId: string, postId: string) =>
+    (await request<{ check: PostCheck }>(`/items/${itemId}/posts/${postId}/check`)).check,
+  adoptPost: async (itemId: string, postId: string) =>
+    (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}/adopt`, { method: 'POST' })).post,
+  updatePost: async (itemId: string, postId: string, input: PostInput) =>
+    (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}/update`, { method: 'POST', body: json(input) })).post,
+  /** A draft; `forget`: a post that went out (it stays on the platform). */
+  deletePost: (itemId: string, postId: string, forget = false) =>
+    request<void>(`/items/${itemId}/posts/${postId}${forget ? '?forget=1' : ''}`, { method: 'DELETE' }),
   releases: async (itemId?: string) =>
     (await request<{ releases: Release[] }>(itemId ? `/releases?itemId=${encodeURIComponent(itemId)}` : '/releases')).releases,
   createRelease: (input: ReleaseInput) => request<{ release: Release }>('/releases', { method: 'POST', body: json(input) }),

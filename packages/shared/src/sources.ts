@@ -26,7 +26,8 @@ export interface SourceListResponse {
   /** E.g. "Public videos only: connect YouTube to see all." */
   note: string | null
   /** Songs whose post here was sent as a draft and still waits for its public video (TikTok): attach one instead of creating a song. */
-  waiting: Array<{ itemId: string; title: string }>
+  /** Sent TikTok drafts still waiting for their video: the post, its song and how to name it. */
+  waiting: Array<{ itemId: string; postId: string; title: string }>
 }
 
 /** Platforms a song can start from, and why not where it cannot (yet). */

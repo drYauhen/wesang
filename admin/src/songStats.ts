@@ -50,6 +50,26 @@ export function dailyValues(post: PostStats, metric: StatsMetric): Map<string, n
   return result
 }
 
+/**
+ * Name and colour slot of each post's line: the platform's name and slot; a
+ * platform's further posts add their name ("TikTok · Teaser") and take the free
+ * slots after the platforms' (the same post keeps its colour while the posts stay).
+ */
+export function seriesStyles(posts: PostStats[], platformLabel: (platform: string) => string): Map<string, { name: string; slot: number }> {
+  const styles = new Map<string, { name: string; slot: number }>()
+  let spare = DISTRIBUTION_PLATFORMS.length + 1
+  const seen = new Map<string, number>()
+  for (const post of posts) {
+    const index = seen.get(post.platform) ?? 0
+    seen.set(post.platform, index + 1)
+    const many = posts.filter((other) => other.platform === post.platform).length > 1
+    const name = many ? `${platformLabel(post.platform)} · ${post.label || `#${index + 1}`}` : platformLabel(post.platform)
+    const slot = index === 0 ? platformSlot(post.platform) : spare <= 8 ? spare++ : platformSlot(post.platform)
+    styles.set(post.id, { name, slot })
+  }
+  return styles
+}
+
 /** The latest total the platform reported (YouTube without snapshots: the sum of its days). */
 export function latestTotal(post: PostStats, metric: StatsMetric): number | null {
   const last = post.snapshots.findLast((snapshot) => snapshot[metric] !== null)
@@ -58,6 +78,8 @@ export function latestTotal(post: PostStats, metric: StatsMetric): number | null
 }
 
 export interface ChartSeries {
+  /** The post. */
+  id: string
   platform: string
   values: Array<number | null>
   provisional: boolean[]
@@ -133,6 +155,7 @@ export function chartData(
   const perDay = posts.map((post) => {
     const daily = dailyValues(post, options.metric)
     return {
+      id: post.id,
       platform: post.platform,
       values: positions.map((position) => {
         const day = position.day(post)
@@ -157,6 +180,7 @@ export function chartData(
   return {
     labels: members.map((indexes) => positions[indexes[0]].weekLabel),
     series: perDay.map((series) => ({
+      id: series.id,
       platform: series.platform,
       values: members.map((indexes) => {
         const known = indexes.map((index) => series.values[index]).filter((value): value is number => value !== null)

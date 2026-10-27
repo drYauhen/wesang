@@ -1,4 +1,7 @@
-import type { OptionValues, PlatformSpec, SiteSettings } from '@wesang/shared'
+import type { OptionValues, PlatformSpec, Post, SiteSettings } from '@wesang/shared'
+
+/** How a post is named among the song's posts on its platform: its label, else its number there. */
+export const postName = (post: Post, index: number) => post.label || `#${index + 1}`
 
 /** What a new tab starts with: the platform's defaults, then the ones chosen in Settings → Platforms → ⚙. */
 export const optionDefaults = (spec: PlatformSpec, settings?: SiteSettings | null): OptionValues => ({

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BrandIcon, MenuButton, MenuItem, Tab, TabList, TabPanel, Tabs, VisuallyHidden } from '@wesang/ui'
+import { BrandIcon, Button, MenuButton, MenuItem, Tab, TabList, TabPanel, Tabs, VisuallyHidden } from '@wesang/ui'
 import { assemblePost, DISTRIBUTION_PLATFORMS, type Connection, type Post, type SiteSettings } from '@wesang/shared'
 import { api, titleOf, type AdminItem, type Platform } from './api'
 import { ItemEditor } from './ItemEditor'
 import { PostPanel } from './PostPanel'
+import { postName } from './postOptions'
 import { RefreshDraftsButton } from './RefreshDrafts'
 import { UnsavedGuard } from './UnsavedGuard'
 import { SongStatsButton } from './SongStatsDialog'
@@ -16,8 +17,10 @@ const ORDER = DISTRIBUTION_PLATFORMS.map((spec) => spec.id)
 
 interface SongPageProps {
   song: AdminItem
-  /** Selected tab from the URL; undefined = the We Sang tab. */
+  /** Selected tab from the URL: a platform id; undefined = the We Sang tab. */
   tab: string | undefined
+  /** Selected post of that platform from the URL; undefined = its newest. */
+  postId: string | undefined
   platforms: Platform[]
   /** All songs, in the list's order: the title switches to another one. */
   songs: AdminItem[]
@@ -27,19 +30,21 @@ interface SongPageProps {
 
 /**
  * The song editor: the We Sang tab (the song's own record) on the left, opened
- * by default; one tab per platform the song is on (or prepared for) on the right;
- * "+ Platform" prepares another one. Every tab stays mounted, so unsaved edits
- * survive a switch; a tab with unsaved edits shows a dot, and leaving the song
- * with any asks first.
+ * by default; one tab per platform the song is on (or prepared for) on the right,
+ * and inside it one sub-tab per post there (a song may have several posts on a
+ * platform: another video, a teaser…). "+ Platform" prepares the first post on a
+ * new platform, "+ Post" another one on this platform. Every panel stays mounted,
+ * so unsaved edits survive a switch; a tab with unsaved edits shows a dot, and
+ * leaving the song with any asks first.
  */
-export function SongPage({ song, tab, platforms, songs, onSongChange, onClose }: SongPageProps) {
+export function SongPage({ song, tab, postId, platforms, songs, onSongChange, onClose }: SongPageProps) {
   const navigate = useNavigate()
   const [posts, setPosts] = useState<Post[] | null>(null)
   const [settings, setSettings] = useState<SiteSettings | null>(null)
   const [connections, setConnections] = useState<Connection[]>([])
   const [error, setError] = useState<string | null>(null)
 
-  // Unsaved edits per tab. The ref is read when a navigation is checked (it can happen in the same tick as a save).
+  // Unsaved edits per panel (the song's, each post's). The ref is read when a navigation is checked (it can happen in the same tick as a save).
   const [dirty, setDirty] = useState<Record<string, boolean>>({})
   const dirtyRef = useRef<Record<string, boolean>>({})
   const markDirty = useCallback((key: string, isDirty: boolean) => {
@@ -47,7 +52,7 @@ export function SongPage({ song, tab, platforms, songs, onSongChange, onClose }:
     dirtyRef.current = { ...dirtyRef.current, [key]: isDirty }
     setDirty(dirtyRef.current)
   }, [])
-  // Bumped per tab by a package update: only the tabs it changed start again from what is saved.
+  // Bumped per panel by a refresh or a save: only those start again from what is saved.
   const [versions, setVersions] = useState<Record<string, number>>({})
   const bump = (keys: string[]) => setVersions((now) => ({ ...now, ...Object.fromEntries(keys.map((key) => [key, (now[key] ?? 0) + 1])) }))
 
@@ -60,31 +65,45 @@ export function SongPage({ song, tab, platforms, songs, onSongChange, onClose }:
     api.connections().then(setConnections).catch(() => undefined)
   }, [song.id])
 
-  const sorted = useMemo(() => [...(posts ?? [])].sort((a, b) => ORDER.indexOf(a.platform) - ORDER.indexOf(b.platform)), [posts])
+  /** Platform → its posts, oldest first; platforms in the spec's order. */
+  const byPlatform = useMemo(() => {
+    const groups = new Map<string, Post[]>()
+    for (const platform of ORDER) {
+      const list = (posts ?? []).filter((post) => post.platform === platform)
+      if (list.length > 0) groups.set(platform, list)
+    }
+    return groups
+  }, [posts])
   const labels = useMemo(() => Object.fromEntries(platforms.map((platform) => [platform.id, platform.label])), [platforms])
   const connected = new Set(connections.map((connection) => connection.platform))
-  const selected = tab && sorted.some((post) => post.platform === tab) ? tab : SITE_TAB
-  const addable = DISTRIBUTION_PLATFORMS.filter((spec) => spec.status === 'available' && !sorted.some((post) => post.platform === spec.id))
-  const path = (key: string) => `/items/${song.id}/${key}`
-  const tabLabel = (key: string) => (key === SITE_TAB ? 'We Sang' : (labels[key] ?? key))
-  const replacePost = (next: Post) =>
-    setPosts((current) => [...(current ?? []).filter((post) => post.platform !== next.platform), next])
+  const selected = tab && byPlatform.has(tab) ? tab : SITE_TAB
+  const addable = DISTRIBUTION_PLATFORMS.filter((spec) => spec.status === 'available' && !byPlatform.has(spec.id))
+  const path = (key: string, post?: string) => `/items/${song.id}/${key}${post ? `/${post}` : ''}`
+  const platformLabel = (platform: string) => labels[platform] ?? platform
+  const panelLabel = (key: string) => {
+    if (key === SITE_TAB) return 'We Sang'
+    const post = posts?.find((candidate) => candidate.id === key)
+    if (!post) return key
+    return `${platformLabel(post.platform)} ${postName(post, byPlatform.get(post.platform)?.indexOf(post) ?? 0)}`
+  }
+  const replacePost = (next: Post) => setPosts((current) => [...(current ?? []).filter((post) => post.id !== next.id), next].sort((a, b) => a.createdAt.localeCompare(b.createdAt)))
 
-  async function addPlatform(platform: string) {
+  /** A new draft on a platform, filled from the saved song (the master record), as Refresh drafts would. */
+  async function newPost(platform: string) {
     try {
-      // Filled from the saved song (the master record), as Refresh drafts would.
       const draft = settings
         ? assemblePost({ song, platform, settings, labels, currentOptions: null })
         : { title: '', description: '', tags: [], options: {} }
-      replacePost(await api.savePost(song.id, platform, draft))
-      navigate(path(platform))
+      const created = await api.createPost(song.id, platform, draft)
+      replacePost(created)
+      navigate(path(platform, created.id))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not add the platform.')
+      setError(cause instanceof Error ? cause.message : 'Could not add the post.')
     }
   }
 
-  const dirtyMark = (key: string) =>
-    dirty[key] && (
+  const dirtyMark = (isDirty: boolean | undefined) =>
+    isDirty && (
       <>
         <span className="tab-dirty" aria-hidden="true">
           ●
@@ -92,6 +111,12 @@ export function SongPage({ song, tab, platforms, songs, onSongChange, onClose }:
         <VisuallyHidden>(unsaved changes)</VisuallyHidden>
       </>
     )
+
+  const statusMark = (post: Post) => (
+    <span className="tab-status" data-status={post.status}>
+      {post.status === 'published' ? '✓' : post.status === 'sent' ? 'sent' : 'draft'}
+    </span>
+  )
 
   return (
     <section className="page song-page">
@@ -123,16 +148,16 @@ export function SongPage({ song, tab, platforms, songs, onSongChange, onClose }:
               dirty={dirty}
               songTab={SITE_TAB}
               onApplied={(updated) => {
-                for (const post of updated) markDirty(post.platform, false)
-                setPosts((current) => [...(current ?? []).filter((post) => !updated.some((next) => next.platform === post.platform)), ...updated])
-                bump(updated.map((post) => post.platform))
-                if (updated[0]) navigate(path(updated[0].platform))
+                for (const post of updated) markDirty(post.id, false)
+                setPosts((current) => [...(current ?? []).filter((post) => !updated.some((next) => next.id === post.id)), ...updated].sort((a, b) => a.createdAt.localeCompare(b.createdAt)))
+                bump(updated.map((post) => post.id))
+                if (updated[0]) navigate(path(updated[0].platform, updated[0].id))
               }}
             />
           )}
-          {sorted.some((post) => post.status === 'published') && <SongStatsButton song={song} labels={labels} />}
+          {posts?.some((post) => post.status === 'published') && <SongStatsButton song={song} labels={labels} />}
           {addable.length > 0 && (
-            <MenuButton label="+ Platform" aria-label="Prepare the song for another platform" onAction={(key) => void addPlatform(String(key))}>
+            <MenuButton label="+ Platform" aria-label="Prepare the song for another platform" onAction={(key) => void newPost(String(key))}>
               {addable.map((spec) => (
                 <MenuItem key={spec.id} id={spec.id} textValue={spec.label}>
                   <BrandIcon brand={spec.id} /> {spec.label}
@@ -155,15 +180,13 @@ export function SongPage({ song, tab, platforms, songs, onSongChange, onClose }:
             {/* The song's own record first; the platforms keep to the right (margin on this tab). */}
             <Tab id={SITE_TAB} href={path(SITE_TAB)} className="song-tab-site">
               We Sang
-              {dirtyMark(SITE_TAB)}
+              {dirtyMark(dirty[SITE_TAB])}
             </Tab>
-            {sorted.map((post) => (
-              <Tab key={post.platform} id={post.platform} href={path(post.platform)}>
-                <BrandIcon brand={post.platform} /> {labels[post.platform] ?? post.platform}
-                <span className="tab-status" data-status={post.status}>
-                  {post.status === 'published' ? '✓' : post.status === 'sent' ? 'sent' : 'draft'}
-                </span>
-                {dirtyMark(post.platform)}
+            {[...byPlatform].map(([platform, list]) => (
+              <Tab key={platform} id={platform} href={path(platform)}>
+                <BrandIcon brand={platform} /> {platformLabel(platform)}
+                {list.length > 1 ? <span className="tab-status">{list.length}</span> : statusMark(list[0])}
+                {dirtyMark(list.some((post) => dirty[post.id]))}
               </Tab>
             ))}
           </TabList>
@@ -186,28 +209,53 @@ export function SongPage({ song, tab, platforms, songs, onSongChange, onClose }:
               }}
             />
           </TabPanel>
-          {sorted.map((post) => (
-            <TabPanel key={post.platform} id={post.platform} shouldForceMount>
-              <PostPanel
-                // A new state from the server (published, a link) re-reads the fields.
-                key={`${post.platform}-${post.status}-${versions[post.platform] ?? 0}`}
-                song={song}
-                post={post}
-                labels={labels}
-                settings={settings}
-                isConnected={connected.has(post.platform)}
-                isActive={selected === post.platform}
-                onDirtyChange={(value) => markDirty(post.platform, value)}
-                onPostChange={replacePost}
-                onSongChange={onSongChange}
-                onRemoved={() => {
-                  markDirty(post.platform, false)
-                  setPosts((current) => (current ?? []).filter((candidate) => candidate.platform !== post.platform))
-                  navigate(path(SITE_TAB), { replace: true })
-                }}
-              />
-            </TabPanel>
-          ))}
+          {[...byPlatform].map(([platform, list]) => {
+            // The post from the URL, else the newest.
+            const current = list.find((post) => post.id === postId)?.id ?? list[list.length - 1].id
+            return (
+              <TabPanel key={platform} id={platform} shouldForceMount>
+                <Tabs selectedKey={current}>
+                  <div className="post-tabs-row">
+                    <TabList aria-label={`${platformLabel(platform)} posts`} className="post-tabs">
+                      {list.map((post, index) => (
+                        <Tab key={post.id} id={post.id} href={path(platform, post.id)}>
+                          {postName(post, index)}
+                          {statusMark(post)}
+                          {dirtyMark(dirty[post.id])}
+                        </Tab>
+                      ))}
+                    </TabList>
+                    <Button variant="secondary" onPress={() => void newPost(platform)} aria-label={`Another ${platformLabel(platform)} post of this song`}>
+                      + Post
+                    </Button>
+                  </div>
+                  {list.map((post) => (
+                    <TabPanel key={post.id} id={post.id} shouldForceMount>
+                      <PostPanel
+                        // A new state from the server (published, a link) re-reads the fields.
+                        key={`${post.id}-${post.status}-${versions[post.id] ?? 0}`}
+                        song={song}
+                        post={post}
+                        labels={labels}
+                        settings={settings}
+                        isConnected={connected.has(platform)}
+                        isActive={selected === platform && current === post.id}
+                        onDirtyChange={(value) => markDirty(post.id, value)}
+                        onPostChange={replacePost}
+                        onSongChange={onSongChange}
+                        onRemoved={() => {
+                          markDirty(post.id, false)
+                          setPosts((all) => (all ?? []).filter((candidate) => candidate.id !== post.id))
+                          const rest = list.filter((candidate) => candidate.id !== post.id)
+                          navigate(rest.length > 0 ? path(platform, rest[rest.length - 1].id) : path(SITE_TAB), { replace: true })
+                        }}
+                      />
+                    </TabPanel>
+                  ))}
+                </Tabs>
+              </TabPanel>
+            )
+          })}
         </Tabs>
       )}
 
@@ -215,7 +263,7 @@ export function SongPage({ song, tab, platforms, songs, onSongChange, onClose }:
         unsaved={() =>
           Object.entries(dirtyRef.current)
             .filter(([, value]) => value)
-            .map(([key]) => tabLabel(key))
+            .map(([key]) => panelLabel(key))
         }
         subject={`“${titleOf(song)}”`}
         stays={(next) => next.pathname.startsWith(`/items/${song.id}`)}

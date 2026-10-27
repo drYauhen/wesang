@@ -75,6 +75,24 @@ export function readLocalFacts(file: File): Promise<LocalFacts | null> {
   })
 }
 
+/**
+ * A post's default label from its video's name: the free marks after the role,
+ * without the aspect ("Starlight [Video, Teaser, 9x16].mp4" → "Teaser"); see docs/song-folder.md.
+ */
+export function labelFromVideo(name: string): string {
+  const inside = /\[([^\]]*)\]/.exec(name)?.[1]
+  if (!inside) return ''
+  return inside
+    .split(',')
+    .map((part) => part.trim())
+    .slice(1)
+    .filter((mark) => mark && !/^\d+x\d+$/i.test(mark))
+    .join(' · ')
+}
+
+/** The file name of what a publish sends. */
+export const sourceName = (source: VideoSource) => (source.kind === 'file' ? source.file.name : fullName(source.video))
+
 /** Per platform of the registry, what does not fit. */
 export function compatibility(video: DriveVideo): Array<{ platform: string; problems: string[] }> {
   return Object.values(PLATFORM_REQUIREMENTS)

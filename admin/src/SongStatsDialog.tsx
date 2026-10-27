@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { BrandIcon, Button, Checkbox, DialogTrigger, LineChart, Modal, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import type { PostStats, StatsMetric } from '@wesang/shared'
 import { api, type AdminItem } from './api'
-import { chartData, latestTotal, platformSlot, type Alignment, type Grouping, type Period } from './songStats'
+import { chartData, latestTotal, platformSlot, seriesStyles, type Alignment, type Grouping, type Period } from './songStats'
 
 const METRICS: Array<{ id: StatsMetric; label: string }> = [
   { id: 'views', label: 'Views' },
@@ -56,17 +56,20 @@ function SongStats({ song, labels, close }: { song: AdminItem; labels: Record<st
   useEffect(() => {
     api
       .songStats(song.id)
+      // By platform, then each platform's posts oldest first (as the server sends them).
       .then((loaded) => setPosts([...loaded].sort((a, b) => platformSlot(a.platform) - platformSlot(b.platform))))
       .catch((cause: Error) => setError(cause.message))
   }, [song.id])
 
   const label = (platform: string) => labels[platform] ?? platform
-  const shown = (posts ?? []).filter((post) => !hidden.has(post.platform))
+  const styles = seriesStyles(posts ?? [], label)
+  const style = (id: string) => styles.get(id) ?? { name: id, slot: 8 }
+  const shown = (posts ?? []).filter((post) => !hidden.has(post.id))
   const data = chartData(shown, { metric, period, grouping, alignment })
   const all = chartData(posts ?? [], { metric, period, grouping, alignment })
   const metricLabel = METRICS.find((entry) => entry.id === metric)!.label
-  const periodSum = (platform: string) => {
-    const values = all.series.find((series) => series.platform === platform)?.values.filter((value): value is number => value !== null) ?? []
+  const periodSum = (id: string) => {
+    const values = all.series.find((series) => series.id === id)?.values.filter((value): value is number => value !== null) ?? []
     return values.length > 0 ? values.reduce((sum, value) => sum + value, 0) : null
   }
 
@@ -105,20 +108,20 @@ function SongStats({ song, labels, close }: { song: AdminItem; labels: Record<st
             />
           </div>
 
-          {/* The legend: a line per platform, switched on and off here; totals as the platform reports them now. */}
-          <ul className="stats-platforms" aria-label="Platforms">
+          {/* The legend: a line per post, switched on and off here; totals as the platform reports them now. */}
+          <ul className="stats-platforms" aria-label="Posts">
             {posts.map((post) => {
               const total = latestTotal(post, metric)
-              const inPeriod = periodSum(post.platform)
+              const inPeriod = periodSum(post.id)
               return (
-                <li key={post.platform} className="stats-platform" data-off={hidden.has(post.platform) ? '' : undefined}>
+                <li key={post.id} className="stats-platform" data-off={hidden.has(post.id) ? '' : undefined}>
                   <Checkbox
-                    isSelected={!hidden.has(post.platform)}
+                    isSelected={!hidden.has(post.id)}
                     onChange={(on) =>
                       setHidden((now) => {
                         const next = new Set(now)
-                        if (on) next.delete(post.platform)
-                        else next.add(post.platform)
+                        if (on) next.delete(post.id)
+                        else next.add(post.id)
                         return next
                       })
                     }
@@ -126,11 +129,11 @@ function SongStats({ song, labels, close }: { song: AdminItem; labels: Record<st
                     <span
                       className="stats-platform-key"
                       style={{
-                        background: `var(--ws-chart-series-${platformSlot(post.platform)})`,
+                        background: `var(--ws-chart-series-${style(post.id).slot})`,
                       }}
                       aria-hidden="true"
                     />
-                    <BrandIcon brand={post.platform} /> {label(post.platform)}
+                    <BrandIcon brand={post.platform} /> {style(post.id).name}
                   </Checkbox>
                   <span className="stats-platform-total">{format(total)}</span>
                   <span className="editor-hint">
@@ -144,19 +147,19 @@ function SongStats({ song, labels, close }: { song: AdminItem; labels: Record<st
 
           {data.labels.length > 0 && data.series.length > 0 ? (
             <LineChart
-              aria-label={`${metricLabel} per ${grouping} on ${data.series.map((series) => label(series.platform)).join(', ')}`}
+              aria-label={`${metricLabel} per ${grouping} on ${data.series.map((series) => style(series.id).name).join(', ')}`}
               labels={data.labels}
               series={data.series.map((series) => ({
-                id: series.platform,
-                label: label(series.platform),
-                slot: platformSlot(series.platform),
+                id: series.id,
+                label: style(series.id).name,
+                slot: style(series.id).slot,
                 values: series.values,
                 provisional: series.provisional,
               }))}
               height={260}
             />
           ) : (
-            <p className="editor-hint">Switch a platform on to see its line.</p>
+            <p className="editor-hint">Switch a post on to see its line.</p>
           )}
 
           <p className="editor-hint">
@@ -176,8 +179,8 @@ function SongStats({ song, labels, close }: { song: AdminItem; labels: Record<st
                         {grouping === 'day' ? 'Day' : 'Week'}
                       </th>
                       {data.series.map((series) => (
-                        <th key={series.platform} className="stats-table-head" scope="col">
-                          {label(series.platform)}
+                        <th key={series.id} className="stats-table-head" scope="col">
+                          {style(series.id).name}
                         </th>
                       ))}
                     </tr>
@@ -189,7 +192,7 @@ function SongStats({ song, labels, close }: { song: AdminItem; labels: Record<st
                           {rowLabel}
                         </th>
                         {data.series.map((series) => (
-                          <td key={series.platform} className="stats-table-cell" data-provisional={series.provisional[index] ? '' : undefined}>
+                          <td key={series.id} className="stats-table-cell" data-provisional={series.provisional[index] ? '' : undefined}>
                             {format(series.values[index])}
                           </td>
                         ))}

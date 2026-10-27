@@ -216,8 +216,9 @@ sources.get('/:platform', async (c) => {
         note: 'Public videos only: drafts and private videos are not listed by TikTok.',
         waiting: (
           await c.env.DB.prepare(
-            `SELECT i.id AS itemId, i.title FROM posts p JOIN items i ON i.id = p.item_id WHERE p.platform = 'tiktok' AND p.status = 'sent' ORDER BY p.updated_at DESC`,
-          ).all<{ itemId: string; title: string }>()
+            `SELECT i.id AS itemId, p.id AS postId, i.title || CASE WHEN p.label <> '' THEN ' · ' || p.label ELSE '' END AS title
+             FROM posts p JOIN items i ON i.id = p.item_id WHERE p.platform = 'tiktok' AND p.status = 'sent' ORDER BY p.updated_at DESC`,
+          ).all<{ itemId: string; postId: string; title: string }>()
         ).results,
       })
     }

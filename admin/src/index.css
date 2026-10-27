@@ -592,6 +592,19 @@ body {
   margin-inline-end: auto;
 }
 
+/* A platform's posts: their sub-tabs, then "+ Post". */
+.post-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  margin-block: var(--ws-space-3);
+}
+
+.post-tabs {
+  flex: 1;
+  min-width: 0;
+}
+
 /* A tab with unsaved edits. */
 .tab-dirty {
   color: var(--ws-accent-default);

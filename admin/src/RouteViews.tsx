@@ -38,7 +38,7 @@ export function ItemsRoute() {
 }
 
 export function ItemEditorRoute() {
-  const { id = 'new', tab } = useParams()
+  const { id = 'new', tab, post } = useParams()
   const [params] = useSearchParams()
   const { items, platforms } = useAdmin()
   const navigate = useNavigate()
@@ -67,6 +67,7 @@ export function ItemEditorRoute() {
         key={item.id}
         song={item}
         tab={tab}
+        postId={post}
         platforms={platforms}
         songs={items.filter((candidate) => candidate.kind === 'song')}
         onSongChange={upsert}

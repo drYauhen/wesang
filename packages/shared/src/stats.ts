@@ -23,7 +23,11 @@ export interface StatsDay extends StatsCounts {
 }
 
 export interface PostStats {
+  /** The post (a song may have several on one platform). */
+  id: string
   platform: string
+  /** The post's label ('' = none). */
+  label: string
   publishedAt: string | null
   remoteUrl: string | null
   snapshots: StatsSnapshot[]

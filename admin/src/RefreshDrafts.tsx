@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { BrandIcon, Button, Checkbox, DialogTrigger, Modal } from '@wesang/ui'
-import { assemblePost, DISTRIBUTION_PLATFORMS, type Post, type PostInput, type SiteSettings } from '@wesang/shared'
+import { assemblePost, DISTRIBUTION_PLATFORMS, type PlatformSpec, type Post, type PostInput, type SiteSettings } from '@wesang/shared'
 import { api, type AdminItem } from './api'
+import { postName } from './postOptions'
 
 // "Refresh drafts from the song": the saved song (the We Sang tab, the master
-// record) into its platforms' drafts — new tabs too —, chosen per platform and
-// shown before it is applied. Sent / published posts are never touched.
+// record) into its drafts — every draft post, and a first post on platforms the
+// song is not on yet —, chosen per row and shown before it is applied. Sent /
+// published posts are never touched.
 
 const AVAILABLE = DISTRIBUTION_PLATFORMS.filter((spec) => spec.status === 'available')
 
@@ -13,7 +15,7 @@ const sameList = (a: string[], b: string[]) => a.join('\n') === b.join('\n')
 const short = (text: string) => (text.length > 80 ? `${text.slice(0, 80)}…` : text) || '(empty)'
 
 function changes(current: Post | null, next: PostInput, fieldLabel: (id: string) => string): string[] {
-  if (!current) return ['new tab']
+  if (!current) return ['new post']
   const lines: string[] = []
   if (current.title !== next.title) lines.push(`title: ${short(current.title)} → ${short(next.title)}`)
   if (current.description !== next.description) lines.push('text: rewritten from the song')
@@ -23,12 +25,23 @@ function changes(current: Post | null, next: PostInput, fieldLabel: (id: string)
   return lines
 }
 
+/** One draft to refresh, or a first post to create (`current` null). */
+interface Row {
+  key: string
+  spec: PlatformSpec
+  name: string
+  current: Post | null
+  locked: boolean
+  next: PostInput
+  lines: string[]
+}
+
 interface RefreshDraftsProps {
   song: AdminItem
   posts: Post[]
   settings: SiteSettings
   labels: Record<string, string>
-  /** Tabs with unsaved edits: the song's (then it is not the saved one yet) and the drafts' (replaced). */
+  /** Panels with unsaved edits, by key: the song's (then it is not the saved one yet) and the posts' (by id: replaced). */
   dirty: Record<string, boolean>
   /** The key of the song's own tab in `dirty`. */
   songTab: string
@@ -43,32 +56,41 @@ function RefreshDialog({ song, posts, settings, labels, dirty, songTab, onApplie
 
   const rows = useMemo(
     () =>
-      AVAILABLE.map((spec) => {
-        const current = posts.find((post) => post.platform === spec.id) ?? null
-        const locked = current !== null && current.status !== 'draft'
-        const next = assemblePost({ song, platform: spec.id, settings, labels, currentOptions: current?.options ?? null })
+      AVAILABLE.flatMap((spec): Row[] => {
         const fieldLabel = (id: string) => spec.fields.find((field) => field.id === id)?.label ?? id
-        return { spec, current, locked, next, lines: changes(current, next, fieldLabel) }
+        const onPlatform = posts.filter((post) => post.platform === spec.id)
+        // Not on this platform yet: a first post, opt-in.
+        if (onPlatform.length === 0) {
+          const next = assemblePost({ song, platform: spec.id, settings, labels, currentOptions: null })
+          return [{ key: `new:${spec.id}`, spec, name: spec.label, current: null, locked: false, next, lines: changes(null, next, fieldLabel) }]
+        }
+        return onPlatform.map((current, index) => {
+          const next = assemblePost({ song, platform: spec.id, settings, labels, currentOptions: current.options })
+          const name = onPlatform.length > 1 ? `${spec.label} · ${postName(current, index)}` : spec.label
+          return { key: current.id, spec, name, current, locked: current.status !== 'draft', next, lines: changes(current, next, fieldLabel) }
+        })
       }),
     [song, posts, settings, labels],
   )
 
-  // Preselected: the drafts that change. New tabs are opt-in.
-  const selected = chosen ?? new Set(rows.filter((row) => row.current?.status === 'draft' && row.lines.length > 0).map((row) => row.spec.id))
+  // Preselected: the drafts that change. New posts are opt-in.
+  const selected = chosen ?? new Set(rows.filter((row) => row.current?.status === 'draft' && row.lines.length > 0).map((row) => row.key))
   const toggle = (key: string, on: boolean) => {
     const next = new Set(selected)
     if (on) next.add(key)
     else next.delete(key)
     setChosen(next)
   }
-  const applicable = rows.filter((row) => selected.has(row.spec.id) && !row.locked && row.lines.length > 0)
+  const applicable = rows.filter((row) => selected.has(row.key) && !row.locked && row.lines.length > 0)
 
   async function apply() {
     setApplying(true)
     setError(null)
     try {
       const saved: Post[] = []
-      for (const row of applicable) saved.push(await api.savePost(song.id, row.spec.id, row.next))
+      for (const row of applicable) {
+        saved.push(row.current ? await api.savePost(song.id, row.current.id, row.next) : await api.createPost(song.id, row.spec.id, row.next))
+      }
       onApplied(saved)
       close()
     } catch (cause) {
@@ -95,16 +117,16 @@ function RefreshDialog({ song, posts, settings, labels, dirty, songTab, onApplie
         are filled; nothing is published.
       </p>
       <ul className="import-list">
-        {rows.map(({ spec, current, locked, lines }) => (
-          <li key={spec.id} className="import-row">
-            <Checkbox isSelected={selected.has(spec.id) && !locked} isDisabled={locked || lines.length === 0} onChange={(on) => toggle(spec.id, on)}>
+        {rows.map(({ key, spec, name, current, locked, lines }) => (
+          <li key={key} className="import-row">
+            <Checkbox isSelected={selected.has(key) && !locked} isDisabled={locked || lines.length === 0} onChange={(on) => toggle(key, on)}>
               <span className="import-text">
                 <span className="row-title">
-                  <BrandIcon brand={spec.id} /> {spec.label}
+                  <BrandIcon brand={spec.id} /> {name}
                 </span>
                 <span className="editor-hint">
                   {locked ? `${current!.status === 'sent' ? 'Sent' : 'Published'}: not touched.` : lines.length > 0 ? lines.join(' · ') : 'Already as the song says.'}
-                  {!locked && dirty[spec.id] && ' · ⚠ its unsaved edits are replaced'}
+                  {!locked && current && dirty[current.id] && ' · ⚠ its unsaved edits are replaced'}
                 </span>
               </span>
             </Checkbox>

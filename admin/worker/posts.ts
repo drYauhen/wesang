@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import {
   checkOptions,
   distributionPlatform,
+  POST_LABEL_MAX,
   validatePostInput,
   youtubeVideoId,
   type ErrorResponse,
@@ -30,6 +31,8 @@ interface PostRow {
   id: string
   item_id: string
   platform: string
+  label: string
+  video_name: string | null
   title: string
   description: string
   tags: string
@@ -39,6 +42,7 @@ interface PostRow {
   remote_url: string | null
   published_at: string | null
   account_id: string | null
+  created_at: string
   updated_at: string
 }
 
@@ -46,6 +50,8 @@ const toPost = (row: PostRow): Post => ({
   id: row.id,
   itemId: row.item_id,
   platform: row.platform,
+  label: row.label,
+  videoName: row.video_name,
   title: row.title,
   description: row.description,
   tags: JSON.parse(row.tags) as string[],
@@ -55,20 +61,26 @@ const toPost = (row: PostRow): Post => ({
   remoteUrl: row.remote_url,
   publishedAt: row.published_at,
   accountId: row.account_id,
+  createdAt: row.created_at,
   updatedAt: row.updated_at,
 })
 
-async function loadPost(db: D1Database, itemId: string, platform: string) {
-  const row = await db.prepare('SELECT * FROM posts WHERE item_id = ? AND platform = ?').bind(itemId, platform).first<PostRow>()
+async function loadPost(db: D1Database, itemId: string, postId: string) {
+  const row = await db.prepare('SELECT * FROM posts WHERE item_id = ? AND id = ?').bind(itemId, postId).first<PostRow>()
   return row ? toPost(row) : null
 }
 
 /**
- * A release target finished: its song's post on that platform takes the
- * release's text and options, and becomes sent (TikTok inbox, a Facebook draft or
- * schedule) or published.
+ * A release target finished: its post (the one the upload was for; a new one for
+ * an older upload without) takes the release's options and result, and becomes
+ * sent (TikTok inbox, a Facebook draft or schedule) or published.
  */
 export async function recordPost(db: D1Database, releaseId: string, platform: string) {
+  const target = await db
+    .prepare('SELECT t.post_id, r.item_id FROM release_targets t JOIN releases r ON r.id = t.release_id WHERE t.release_id = ? AND t.platform = ?')
+    .bind(releaseId, platform)
+    .first<{ post_id: string | null; item_id: string | null }>()
+  if (!target?.item_id) return
   await db
     .prepare(
       `INSERT INTO posts (id, item_id, platform, title, description, tags, options, status, remote_id, remote_url, published_at, account_id)
@@ -77,12 +89,12 @@ export async function recordPost(db: D1Database, releaseId: string, platform: st
                 THEN 'sent' ELSE 'published' END, t.remote_id, t.remote_url, ${NOW},
               (SELECT account_id FROM connections WHERE platform = t.platform)
        FROM release_targets t JOIN releases r ON r.id = t.release_id
-       WHERE t.release_id = ? AND t.platform = ? AND r.item_id IS NOT NULL
-       ON CONFLICT (item_id, platform) DO UPDATE SET
+       WHERE t.release_id = ? AND t.platform = ?
+       ON CONFLICT (id) DO UPDATE SET
          status = excluded.status, remote_id = excluded.remote_id, remote_url = excluded.remote_url,
          options = excluded.options, published_at = excluded.published_at, account_id = excluded.account_id, updated_at = ${NOW}`,
     )
-    .bind(crypto.randomUUID(), releaseId, platform)
+    .bind(target.post_id ?? crypto.randomUUID(), releaseId, platform)
     .run()
 }
 
@@ -96,25 +108,46 @@ async function isSong(db: D1Database, id: string) {
 export const posts = new Hono<AdminEnv>()
 
 posts.get('/:id/posts', async (c) => {
-  const { results } = await c.env.DB.prepare('SELECT * FROM posts WHERE item_id = ?').bind(c.req.param('id')).all<PostRow>()
+  const { results } = await c.env.DB.prepare('SELECT * FROM posts WHERE item_id = ? ORDER BY created_at').bind(c.req.param('id')).all<PostRow>()
   return c.json<{ posts: Post[] }>({ posts: results.map(toPost) })
 })
 
-/**
- * Body: PostInput (saves a draft's text and options), or { remoteUrl } for a
- * sent post (a TikTok draft posted in the app: its public link).
- */
-posts.put('/:id/posts/:platform', async (c) => {
-  const { id, platform } = c.req.param()
+/** Body: { platform } + PostInput. A new draft of the song on that platform (one more, if it has posts there already). */
+posts.post('/:id/posts', async (c) => {
+  const id = c.req.param('id')
   const db = c.env.DB
+  const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>
+  const platform = typeof body.platform === 'string' ? body.platform : ''
   const spec = distributionPlatform(platform)
   if (!spec || spec.status !== 'available') return fail(422, 'Unknown platform.')
   if (!(await isSong(db, id))) return fail(404, 'No such song.')
+  const result = validatePostInput(platform, body)
+  if (!result.ok) return fail(422, 'Invalid input', result.errors as Record<string, string>)
+  const { title, description, tags, options, label = '', videoName = null } = result.value
+  const postId = crypto.randomUUID()
+  await db
+    .prepare('INSERT INTO posts (id, item_id, platform, label, title, description, tags, options, video_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(postId, id, platform, label, title, description, JSON.stringify(tags), JSON.stringify(options), videoName)
+    .run()
+  return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! }, 201)
+})
+
+/**
+ * Body: PostInput (saves a draft: text, options, label, video), { label } (any
+ * post), or { remoteUrl } for a sent post (a TikTok draft posted in the app: its public link).
+ */
+posts.put('/:id/posts/:postId', async (c) => {
+  const { id, postId } = c.req.param()
+  const db = c.env.DB
+  const existing = await loadPost(db, id, postId)
+  if (!existing) return fail(404, 'No such post.')
+  const { platform } = existing
+  const spec = distributionPlatform(platform)
+  if (!spec || spec.status !== 'available') return fail(422, 'Unknown platform.')
   const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>
-  const existing = await loadPost(db, id, platform)
 
   if (typeof body.remoteUrl === 'string') {
-    if (existing?.status !== 'sent') return fail(409, 'Only a post sent to the platform takes a link.')
+    if (existing.status !== 'sent') return fail(409, 'Only a post sent to the platform takes a link.')
     let url: URL
     try {
       url = new URL(body.remoteUrl.trim())
@@ -127,24 +160,48 @@ posts.put('/:id/posts/:platform', async (c) => {
         .bind(url.toString(), existing.id),
       db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), id, platform, url.toString()),
     ])
-    return c.json<{ post: Post }>({ post: (await loadPost(db, id, platform))! })
+    return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
   }
 
-  if (existing && existing.status !== 'draft') {
+  // Only the label: ours, any post may change it.
+  if (typeof body.label === 'string' && body.description === undefined) {
+    const label = body.label.trim()
+    if (label.length > POST_LABEL_MAX) return fail(422, 'Invalid input', { label: `At most ${POST_LABEL_MAX} characters.` })
+    await db.prepare(`UPDATE posts SET label = ?, updated_at = ${NOW} WHERE id = ?`).bind(label, existing.id).run()
+    return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
+  }
+
+  if (existing.status !== 'draft') {
     return fail(409, spec.editableAfterPublish ? `Published on ${spec.label}: use Update instead.` : `Published on ${spec.label}: it cannot be changed any more.`)
   }
   const result = validatePostInput(platform, body)
   if (!result.ok) return fail(422, 'Invalid input', result.errors as Record<string, string>)
-  const { title, description, tags, options } = result.value
+  const { title, description, tags, options, label, videoName } = result.value
   await db
     .prepare(
-      `INSERT INTO posts (id, item_id, platform, title, description, tags, options) VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (item_id, platform) DO UPDATE SET title = excluded.title, description = excluded.description,
-         tags = excluded.tags, options = excluded.options, updated_at = ${NOW}`,
+      `UPDATE posts SET title = ?, description = ?, tags = ?, options = ?, label = COALESCE(?, label),
+         video_name = CASE WHEN ? THEN ? ELSE video_name END, updated_at = ${NOW} WHERE id = ?`,
     )
-    .bind(crypto.randomUUID(), id, platform, title, description, JSON.stringify(tags), JSON.stringify(options))
+    .bind(title, description, JSON.stringify(tags), JSON.stringify(options), label ?? null, videoName !== undefined ? 1 : 0, videoName ?? null, existing.id)
     .run()
-  return c.json<{ post: Post }>({ post: (await loadPost(db, id, platform))! })
+  return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
+})
+
+/** The post's public link becomes the song's link on that platform (the site shows one per platform). */
+posts.post('/:id/posts/:postId/site-link', async (c) => {
+  const { id, postId } = c.req.param()
+  const db = c.env.DB
+  const post = await loadPost(db, id, postId)
+  if (!post?.remoteUrl || post.status !== 'published') return fail(409, 'Only a published post with a link can be shown on the site.')
+  const linkPlatform = post.platform === 'youtube' && post.remoteUrl.includes('/shorts/') ? 'youtube-shorts' : post.platform
+  await db
+    .prepare(
+      `INSERT INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)
+       ON CONFLICT (item_id, platform) DO UPDATE SET url = excluded.url`,
+    )
+    .bind(crypto.randomUUID(), id, linkPlatform, post.remoteUrl)
+    .run()
+  return c.body(null, 204)
 })
 
 /** The platform's id of a published post (older posts only kept the link). */
@@ -154,10 +211,11 @@ const upstreamFail = (error: unknown) =>
   fail(error instanceof NotConnectedError ? 412 : 502, error instanceof Error ? error.message : String(error))
 
 /** A published post as the platform has it now: { title, description, tags, options } (YouTube only so far). */
-posts.get('/:id/posts/:platform/remote', async (c) => {
-  const { id, platform } = c.req.param()
-  const post = await loadPost(c.env.DB, id, platform)
+posts.get('/:id/posts/:postId/remote', async (c) => {
+  const { id, postId } = c.req.param()
+  const post = await loadPost(c.env.DB, id, postId)
   if (!post || post.status !== 'published') return fail(404, 'No published post here.')
+  const { platform } = post
   if (platform !== 'youtube') return fail(501, 'Reading back is only built for YouTube.')
   const videoId = remoteVideoId(post)
   if (!videoId) return fail(422, 'This post has no YouTube video id.')
@@ -176,12 +234,14 @@ posts.get('/:id/posts/:platform/remote', async (c) => {
 })
 
 /** Body: PostInput. Changes the published post on the platform, then keeps the new text here. */
-posts.post('/:id/posts/:platform/update', async (c) => {
-  const { id, platform } = c.req.param()
+posts.post('/:id/posts/:postId/update', async (c) => {
+  const { id, postId } = c.req.param()
   const db = c.env.DB
+  const post = await loadPost(db, id, postId)
+  if (!post || post.status !== 'published') return fail(404, 'No published post here.')
+  const { platform } = post
   const spec = distributionPlatform(platform)
-  const post = await loadPost(db, id, platform)
-  if (!spec || !post || post.status !== 'published') return fail(404, 'No published post here.')
+  if (!spec) return fail(404, 'No published post here.')
   if (!spec.editableAfterPublish) return fail(409, `Published on ${spec.label}: it cannot be changed any more.`)
   if (platform !== 'youtube') return fail(501, `Updating on ${spec.label} is not built yet.`)
   const videoId = remoteVideoId(post)
@@ -211,7 +271,7 @@ posts.post('/:id/posts/:platform/update', async (c) => {
     .bind(title, description, JSON.stringify(tags), JSON.stringify(options), videoId, post.id)
     .run()
   console.log(JSON.stringify({ message: 'Post updated', item: id, platform, videoId, by: c.get('email') }))
-  return c.json<{ post: Post }>({ post: (await loadPost(db, id, platform))! })
+  return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
 })
 
 const sameTags = (a: string[], b: string[]) =>
@@ -341,7 +401,7 @@ async function checkTiktokDraft(env: Env, post: Post, result: (state: PostCheck[
     db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), post.itemId, 'tiktok', url.toString()),
   ])
   const extra = draft.postIds.length > 1 ? [`The draft became ${draft.postIds.length} posts; linked the first.`] : []
-  return { ...result('ok', 'Posted in the TikTok app: now published, and the song links to it.', extra), post: (await loadPost(db, post.itemId, 'tiktok'))! }
+  return { ...result('ok', 'Posted in the TikTok app: now published, and the song links to it.', extra), post: (await loadPost(db, post.itemId, post.id))! }
 }
 
 /**
@@ -366,13 +426,13 @@ async function checkFacebookSent(env: Env, post: Post, result: (state: PostCheck
     db.prepare(`UPDATE posts SET status = 'published', remote_url = ?, published_at = ${NOW}, updated_at = ${NOW} WHERE id = ?`).bind(url, post.id),
     db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), post.itemId, 'facebook', url),
   ])
-  return { ...result('ok', 'Public on the Facebook Page now: published, and the song links to it.'), post: (await loadPost(db, post.itemId, 'facebook'))! }
+  return { ...result('ok', 'Public on the Facebook Page now: published, and the song links to it.'), post: (await loadPost(db, post.itemId, post.id))! }
 }
 
 /** Compares the post with the platform (see PostCheck). */
-posts.get('/:id/posts/:platform/check', async (c) => {
-  const { id, platform } = c.req.param()
-  const post = await loadPost(c.env.DB, id, platform)
+posts.get('/:id/posts/:postId/check', async (c) => {
+  const { id, postId } = c.req.param()
+  const post = await loadPost(c.env.DB, id, postId)
   if (!post) return fail(404, 'No such post.')
   try {
     return c.json<{ check: PostCheck }>({ check: await checkPost(c.env, post) })
@@ -382,12 +442,12 @@ posts.get('/:id/posts/:platform/check', async (c) => {
 })
 
 /** YouTube: take the video as it is now into the post — title, description, tags, settings. */
-posts.post('/:id/posts/:platform/adopt', async (c) => {
-  const { id, platform } = c.req.param()
+posts.post('/:id/posts/:postId/adopt', async (c) => {
+  const { id, postId } = c.req.param()
   const db = c.env.DB
-  const post = await loadPost(db, id, platform)
+  const post = await loadPost(db, id, postId)
   if (!post || post.status !== 'published') return fail(404, 'No published post here.')
-  if (platform !== 'youtube') return fail(501, 'Only YouTube can be read back.')
+  if (post.platform !== 'youtube') return fail(501, 'Only YouTube can be read back.')
   const videoId = remoteVideoId(post)
   if (!videoId) return fail(422, 'This post has no YouTube video id.')
   try {
@@ -397,18 +457,22 @@ posts.post('/:id/posts/:platform/adopt', async (c) => {
       .prepare(`UPDATE posts SET title = ?, description = ?, tags = ?, options = ?, remote_id = ?, updated_at = ${NOW} WHERE id = ?`)
       .bind(video.snippet.title, video.snippet.description, JSON.stringify(video.snippet.tags ?? []), JSON.stringify(youtubeOptions(video)), videoId, post.id)
       .run()
-    return c.json<{ post: Post }>({ post: (await loadPost(db, id, platform))! })
+    return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
   } catch (error) {
     return upstreamFail(error)
   }
 })
 
-/** Removes a draft (a post that never left). */
-posts.delete('/:id/posts/:platform', async (c) => {
-  const { id, platform } = c.req.param()
-  const post = await loadPost(c.env.DB, id, platform)
+/**
+ * Removes a post here: a draft, or with ?forget=1 a post that went out (it stays
+ * on the platform; its statistics here go with it). The song's link stays.
+ */
+posts.delete('/:id/posts/:postId', async (c) => {
+  const { id, postId } = c.req.param()
+  const post = await loadPost(c.env.DB, id, postId)
   if (!post) return fail(404, 'No such post.')
-  if (post.status !== 'draft') return fail(409, 'Only a draft can be removed.')
+  if (post.status !== 'draft' && c.req.query('forget') !== '1') return fail(409, 'Only a draft can be removed (or forget a published one).')
   await c.env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(post.id).run()
+  console.log(JSON.stringify({ message: 'Post removed', item: id, platform: post.platform, status: post.status, by: c.get('email') }))
   return c.body(null, 204)
 })
