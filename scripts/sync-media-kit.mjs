@@ -1,6 +1,7 @@
 // Copies the media kit (media-kit/ + the package schema) into the Drive root folder (WeSang_Media)
 // through Google Drive for desktop. Writes only files that changed, in place (they keep their
-// Drive file ids); never deletes — files in _WeSang/ that the kit no longer has are listed.
+// Drive file ids); never deletes — files in _WeSang/ that the kit no longer has are listed
+// (except _WeSang/images/: Eugene's own identity images, not part of the kit).
 //   npm run media-kit:sync [-- --dry-run]
 // The root: $WESANG_MEDIA, else the one ~/Library/CloudStorage/GoogleDrive-*/My Drive/WeSang_Media.
 import { existsSync, readdirSync } from 'node:fs'
@@ -46,6 +47,6 @@ for (const [path, source] of Object.entries(sources)) {
   await copyFile(source, target)
 }
 
-const stray = existsSync(join(root, '_WeSang')) ? (await files(join(root, '_WeSang'))).map((path) => relative(root, path)).filter((path) => !(path in sources)) : []
+const stray = existsSync(join(root, '_WeSang')) ? (await files(join(root, '_WeSang'))).map((path) => relative(root, path)).filter((path) => !(path in sources) && !path.startsWith('_WeSang/images/')) : []
 for (const path of stray) console.log(`not in the kit (left as is): ${path}`)
 console.log(`${dryRun ? 'Dry run: ' : ''}${root}`)

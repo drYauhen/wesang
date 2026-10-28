@@ -20,6 +20,7 @@ Everything an agent (or a person) needs to work with the song folders of **We Sa
 | [schema/song-package.schema.json](schema/song-package.schema.json) | JSON Schema of the package (check a package against it) |
 | [templates/](templates/) | Blank files for a new song (rename `Song` to the song's name) |
 | [tools/](tools/) | Helper scripts (e.g. upscaling a cover) |
+| [images/](images/) | **The project's identity**: avatars, banners, backgrounds for pages and platforms — the three women, placed to suit each design (centred, to one side…). Not a song's pictures (those live in the song's `Image/`). New identity images go here |
 
 ## Common tasks
 
@@ -34,4 +35,4 @@ Everything an agent (or a person) needs to work with the song folders of **We Sa
 - **Overwrite a file in place** when updating it (keeps its Drive file id: the system binds files by id). Creating a new file and trashing the old one breaks the binding.
 - Propose texts (descriptions, tags) to Eugene first; write them into a file only after Eugene agrees.
 
-This folder is generated from the We Sang repository (`media-kit/`); edits made here are overwritten on the next sync — suggest changes to Eugene instead.
+This folder is generated from the We Sang repository (`media-kit/`), **except `images/`**, which is Eugene's own: edits elsewhere in `_WeSang/` are overwritten on the next sync — suggest changes to Eugene instead.
