@@ -20,7 +20,7 @@ Everything an agent (or a person) needs to work with the song folders of **We Sa
 | [schema/song-package.schema.json](schema/song-package.schema.json) | JSON Schema of the package (check a package against it) |
 | [templates/](templates/) | Blank files for a new song (rename `Song` to the song's name) |
 | [tools/](tools/) | Helper scripts (e.g. upscaling a cover) |
-| [images/](images/) | **The project's identity**: avatars, banners, backgrounds for pages and platforms — the three women, placed to suit each design (centred, to one side…). Not a song's pictures (those live in the song's `Image/`). New identity images go here |
+| [images/](images/) | **The project's identity**: avatars, banners, backgrounds for pages and platforms — the three women, placed to suit each design (centred, to one side…). Not a song's pictures (those live in the song's `Image/`). New identity images go here, named `WeSang_<Role> [<version>, <aspect>].jpg`: `WeSang_Avatar [v2].jpg`, `WeSang_Banner [v9, 16x9].jpg` (role `Avatar` / `Banner`; version: any string that tells files apart, `v1`, `v2`… by date; aspect: width x height, roughly, no dots — 1870 × 841 → `20x9`; none for a square avatar). At least 2048 px on the long side (upscale a smaller one: `tools/upscale-cover.sh` does it for covers) |
 
 ## Common tasks
 
