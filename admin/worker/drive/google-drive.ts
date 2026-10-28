@@ -75,6 +75,13 @@ export interface DriveFolder {
 
 const FOLDER = 'application/vnd.google-apps.folder'
 
+/**
+ * Names starting with `_` or `.` are not ours to read: a service folder
+ * (`_WeSang`), something parked or temporary, the system's own files. Skipped
+ * everywhere — song folders, their subfolders, their files.
+ */
+const isIgnored = (name: string) => name.startsWith('_') || name.startsWith('.')
+
 /** The root folder and its direct subfolders (the songs' folders). */
 export async function rootFolders(env: Env, rootId: string): Promise<{ root: { id: string; name: string }; folders: DriveFolder[] }> {
   const token = await accessToken(env)
@@ -91,7 +98,7 @@ export async function rootFolders(env: Env, rootId: string): Promise<{ root: { i
       includeItemsFromAllDrives: 'true',
       ...(pageToken ? { pageToken } : {}),
     })
-    folders.push(...(page.files ?? []))
+    folders.push(...(page.files ?? []).filter((folder) => !isIgnored(folder.name)))
     pageToken = page.nextPageToken
   } while (pageToken)
   return { root, folders }
@@ -140,6 +147,7 @@ export async function folderVideos(env: Env, folderId: string, limits = { depth:
         ...(pageToken ? { pageToken } : {}),
       })
       for (const file of page.files ?? []) {
+        if (isIgnored(file.name)) continue
         if (file.mimeType === FOLDER) {
           if (depth < limits.depth) queue.push({ id: file.id, path: path ? `${path}/${file.name}` : file.name, depth: depth + 1 })
           continue
@@ -211,7 +219,7 @@ export async function folderTextFiles(env: Env, folderId: string): Promise<Array
     includeItemsFromAllDrives: 'true',
   })
   return (data.files ?? [])
-    .filter((file) => !file.mimeType.startsWith('video/') && !file.mimeType.startsWith('audio/') && !file.mimeType.startsWith('application/vnd.google-apps'))
+    .filter((file) => !isIgnored(file.name) && !file.mimeType.startsWith('video/') && !file.mimeType.startsWith('audio/') && !file.mimeType.startsWith('application/vnd.google-apps'))
     .map((file) => ({ id: file.id, name: file.name, size: Number(file.size ?? 0), modifiedTime: file.modifiedTime }))
 }
 

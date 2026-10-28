@@ -18,7 +18,8 @@
     "db:migrate:local": "wrangler d1 migrations apply wesang --local",
     "db:migrate:remote": "wrangler d1 migrations apply wesang --remote",
     "db:seed:local": "wrangler d1 execute wesang --local --file db/seed.sql",
-    "registry:check": "node packages/shared/scripts/check-registry.ts"
+    "registry:check": "node packages/shared/scripts/check-registry.ts",
+    "media-kit:sync": "node scripts/sync-media-kit.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

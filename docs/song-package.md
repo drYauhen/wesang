@@ -1,6 +1,6 @@
-# Song package (`<song>.json`)
+# Song package in the app
 
-The authored content of one song, in its Drive folder (layout: [song-folder.md](song-folder.md)). Written by an agent (the Claude app, Claude Code) together with Eugene; read by the admin, one way, into **the song** (its We Sang tab) — never into the platforms directly. Schema: `packages/shared/src/package/song-package.schema.json`; check: `validateSongPackage` (`@wesang/shared`).
+How the app uses a song's package `<song>.json`. **The format, the fields and how to write it** live in the media kit, shipped to Drive as `_WeSang/`: [media-kit/_WeSang/docs/song-package.md](../media-kit/_WeSang/docs/song-package.md) (and the folder layout, the content guide, images next to it; see [development.md](development.md) → Media kit). Schema: `packages/shared/src/package/song-package.schema.json`; check: `validateSongPackage` (`@wesang/shared`).
 
 ## The chain
 
@@ -16,43 +16,7 @@ The authored content of one song, in its Drive folder (layout: [song-folder.md](
   - the song's languages → YouTube's language / audio language;
   - other options (AI label, visibility…) as they are in the tab, or the platform's defaults (⚙ → New tabs start with) for a new tab;
   - limits (title / caption length, hashtags: Instagram 5, YouTube 60…) from the [registry](registry.md).
-- Anything platform-specific beyond that is a template (⚙) or a hand edit in the tab. If the song ever needs a per-platform field (e.g. its own YouTube title), the song grows first, then the package.
-
-## Fields (version 1)
-
-```json
-{
-  "version": 1,
-  "song": {
-    "title": "Faster Than Light",
-    "description": "1970s Grand Prix. He is still deciding how to begin, but she already knows the ending. A playful song about a woman who reads every move before it's made. Retro pop with piano and analog synths.",
-    "tags": ["retro pop", "vintage racing", "70s fashion", "girl band"],
-    "language": "en"
-  },
-  "updatedAt": "2026-10-26T12:00:00Z",
-  "updatedBy": "claude-app"
-}
-```
-
-| Field | | What |
-| --- | --- | --- |
-| `version` | required | `1` |
-| `song.title` | required | the real title, punctuation included ("Mr. Handyman"; the folder is `Mr Handyman`) |
-| `song.description` | | the text about the song — the `{body}` of every description. Plain text, no links, no hashtags (the admin adds them) |
-| `song.summary` | | a one- or two-sentence version; reserved, not used yet |
-| `song.tags` | | **at most 5**, by importance; words or phrases without `#` ("retro pop") |
-| `song.language` | | BCP-47 of the title and text (`en`) → the song's Language |
-| `song.audioLanguage` | | BCP-47 of what is sung, if it differs → the song's Audio language |
-| `updatedAt`, `updatedBy` | | when and who (`claude-app`, `claude-code`, `eugene`) |
-
-## Writing it (for the agent)
-
-**What to write and how: [content-guide.md](content-guide.md)** (the goal, tags — at most 5, one per facet —, the description's parts, what stays out, worked examples). In short:
-
-1. Read `<song> [Lyrics].txt`, `<song> [Style].txt`, `<song> [Notes].md` and look at the videos (frames; the agent cannot hear audio).
-2. Propose the title (as in the lyrics / Suno), the description and the tags to Eugene, with a reason per tag; write the file only after he agrees.
-3. The description stays platform-neutral: no links, no hashtags, no "link in bio" — the templates add what each platform needs.
-4. Write the file valid against the schema: in place through the Mac's Google Drive folder when the agent has it (same file id), else with the Drive connector (create new, trash old) — see [song-folder.md](song-folder.md).
+- Anything platform-specific beyond that is a template (⚙) or a hand edit in the tab. If the song ever needs a per-platform field (e.g. its own YouTube title), the song grows first, then the package (and the kit's doc).
 
 ## In the admin
 

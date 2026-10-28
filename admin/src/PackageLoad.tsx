@@ -63,7 +63,7 @@ function LoadDialog({ songId, current, onFill, close }: { songId: string; curren
       {loaded && !loaded.folder && <p className="editor-hint">No Google Drive folder is bound to this song yet: Videos → Bind a Drive folder.</p>}
       {loaded?.folder && !loaded.file && (
         <p className="editor-hint">
-          No package in <strong>{loaded.folder.name}</strong>: expected <code className="package-code">{loaded.folder.name}.json</code> (docs/song-package.md).
+          No package in <strong>{loaded.folder.name}</strong>: expected <code className="package-code">{loaded.folder.name}.json</code> (_WeSang/docs/song-package.md).
         </p>
       )}
       {loaded?.errors && (

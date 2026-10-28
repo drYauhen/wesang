@@ -24,9 +24,8 @@ This file = the core: what the project is, the working rules, the stack. The det
 | [docs/statistics.md](docs/statistics.md) | Collection (Cron, snapshots, YouTube days) and the song's Statistics |
 | [docs/registry.md](docs/registry.md) | The compatibility registry of platform limits and its audit |
 | [docs/google-drive.md](docs/google-drive.md) | The songs' videos on Google Drive: service account, binding, player, publishing from Drive |
-| [docs/song-folder.md](docs/song-folder.md) | A song's folder on Drive: layout, file names (`Song [Role, marks…].ext`, `Song.json`), scaffolding a new song |
-| [docs/song-package.md](docs/song-package.md) | The chain package → song (We Sang tab, the master record) → platform drafts: `<song>.json`, Load from the package, Refresh drafts |
-| [docs/content-guide.md](docs/content-guide.md) | How we write a song's description and tags (discovery first, at most 5 tags, worked examples) |
+| [media-kit/](media-kit/README.md) | **The media kit**, synced to Drive as `WeSang_Media/_WeSang/` (`npm run media-kit:sync`): the song folders without the app, for any agent — [song-folder.md](media-kit/_WeSang/docs/song-folder.md) (layout, file names `Song [Role, marks…].ext`, scaffolding), [song-package.md](media-kit/_WeSang/docs/song-package.md) (`<song>.json` fields), [content-guide.md](media-kit/_WeSang/docs/content-guide.md) (description and tags, at most 5), [images.md](media-kit/_WeSang/docs/images.md) (cover 2048 square), templates, tools. Drive names starting with `_` or `.` are ignored by the admin |
+| [docs/song-package.md](docs/song-package.md) | The chain package → song (We Sang tab, the master record) → platform drafts: Load from the package, Refresh drafts |
 | [docs/data-model.md](docs/data-model.md) | Tables, link order, settings, migrations history |
 | [docs/development.md](docs/development.md) | Upkeep, duplicates to keep in sync, local dev quirks, backups |
 | [docs/open-questions.md](docs/open-questions.md) | Product decisions postponed on purpose |

@@ -1,6 +1,6 @@
 # Content guide: how we write a song's text and tags
 
-How the agent (Claude app, Claude Code) and Eugene write the authored part of a song: the **description** and the **tags** in `<song>.json` (fields: [song-package.md](song-package.md)). These are principles, not a template — they must work for any song and any clip (racing, space, a diner…). Worked out on real songs, Oct 2026; examples at the end. Change this doc when a new song teaches us something.
+How an agent and Eugene write the authored part of a song: the **description** and the **tags** in `<song>.json` (fields: [song-package.md](song-package.md)). These are principles, not a template — they must work for any song and any clip (racing, space, a diner…). Worked out on real songs, Oct 2026; examples at the end. Change this doc when a new song teaches us something.
 
 ## Goal
 
@@ -18,11 +18,11 @@ How the agent (Claude app, Claude Code) and Eugene write the authored part of a 
   - AI (`ai music`, `ai music video`): the platforms' AI-content switches are set on every publish; an AI tag only reaches the AI-music crowd and can put others off;
   - generic tags: `music`, `fyp`, `viral`, `reels`, `explore`, `new song`…;
   - anything that becomes nonsense as a hashtag (non-letters are removed: `7/8` → `#78`).
-- **Write tags as plain words** (`progressive rock`); the admin makes the hashtags: words joined, each capitalised — `#ProgressiveRock` (hashtags match case-insensitively, so it is the same tag as `#progressiverock`, only readable, and screen readers say the words). Not `progressive_rock`: an underscore makes a different tag.
+- **Write tags as plain words** (`progressive rock`); the system makes the hashtags: words joined, each capitalised — `#ProgressiveRock` (hashtags match case-insensitively, so it is the same tag as `#progressiverock`, only readable, and screen readers say the words). Not `progressive_rock`: an underscore makes a different tag.
 
 ## Description
 
-Not long, not short: two to four sentences. Plain text, no hashtags, no links (the platform templates add them).
+Not long, not short: two to four sentences. Plain text, no hashtags, no links (each platform's template adds them).
 
 What goes in, in this order:
 
@@ -36,16 +36,16 @@ What stays out:
 - **What is obvious from the clip** (`a girl band plays on stage`) or already in the tags.
 - **Details with no meaning and no search value** (car numbers, colours, props).
 - **Filler and hype** (`an amazing new song`, `don't forget to subscribe`).
-- **"Links in bio" / "all links in the profile"**: that line belongs to the platform's template (Settings → Platforms → ⚙), not to every song.
+- **"Links in bio" / "all links in the profile"**: that line belongs to the platform's template (the system adds it), not to every song.
 
 ### Links to the song
 
 - **Full clip** (the whole song is in the video): no link to the song — the viewer already hears it.
-- **Fragment / teaser**: end with `Full version on my Suno.` — *my*: it is the creator's own Suno page, not "go and search Suno" (or wherever the full song is: `Full version on my Spotify.`). The URL itself lives in the song's links in the admin; the YouTube template adds it where links are clickable; on TikTok / Instagram the profile link does the job. Keep the URL in `<song> [Notes].md` too.
+- **Fragment / teaser**: end with `Full version on my Suno.` — *my*: it is the creator's own Suno page, not "go and search Suno" (or wherever the full song is: `Full version on my Spotify.`). The URL itself lives in the song's links in the system; the YouTube template adds it where links are clickable; on TikTok / Instagram the profile link does the job. Keep the URL in `<song> [Notes].md` too.
 
 ## Title
 
-Write the title as it is (no added full stop): where a template puts it at the top of a caption (TikTok / Instagram), the admin ends it like a sentence (`Starlight` → `Starlight.`; `Why?`, `And then…` stay) so a folded caption does not run it into the text.
+Write the title as it is (no added full stop): where a template puts it at the top of a caption (TikTok / Instagram), the system ends it like a sentence (`Starlight` → `Starlight.`; `Why?`, `And then…` stay) so a folded caption does not run it into the text.
 
 ## Voice
 
@@ -59,7 +59,7 @@ Simple, natural English. Short sentences. No polished marketing tone.
 
 1. The agent reads `[Lyrics]`, `[Style]`, `[Notes]`, looks at the video(s) (frames; it cannot hear audio — Eugene says whether the clip has vocals, is a fragment, etc.).
 2. The agent proposes the description (one or two variants) and tags, with a short reason for each tag's facet.
-3. Eugene corrects; the agent writes `<song>.json` only after he agrees.
+3. Eugene corrects; the agent writes `<song>.json` only after Eugene agrees.
 
 ## Examples
 

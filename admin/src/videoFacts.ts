@@ -77,7 +77,7 @@ export function readLocalFacts(file: File): Promise<LocalFacts | null> {
 
 /**
  * A post's default label from its video's name: the free marks after the role,
- * without the aspect ("Starlight [Video, Teaser, 9x16].mp4" → "Teaser"); see docs/song-folder.md.
+ * without the aspect ("Starlight [Video, Teaser, 9x16].mp4" → "Teaser"); see media-kit/_WeSang/docs/song-folder.md.
  */
 export function labelFromVideo(name: string): string {
   const inside = /\[([^\]]*)\]/.exec(name)?.[1]

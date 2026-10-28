@@ -96,13 +96,13 @@ The package holds only the writing — title, description, tags, language (+ opt
 
 ### Folder layout (agreed, 2026-10-26)
 
-Layout, file names and scaffolding: [docs/song-folder.md](../song-folder.md) — `<song>.json` (the package), `<song> [Lyrics].txt`, `<song> [Style].txt`, `<song> [Notes].md`, `Video/<song> [Video, Original, 9x16].mp4`, `Audio/<song> [Audio, Original].mp3` — inside the brackets the first element is the codified role, the rest free marks.
+Layout, file names and scaffolding: [docs/song-folder.md](../../media-kit/_WeSang/docs/song-folder.md) — `<song>.json` (the package), `<song> [Lyrics].txt`, `<song> [Style].txt`, `<song> [Notes].md`, `Video/<song> [Video, Original, 9x16].mp4`, `Audio/<song> [Audio, Original].mp3` — inside the brackets the first element is the codified role, the rest free marks.
 
 ### Proposals for the open questions (Claude Code, 2026-10-26)
 
 1. **Format:** JSON + a JSON Schema in the repo (like the registry): easy for the agent to write, easy for the admin to validate.
 2. **How the admin gets it:** read from the song's bound Drive folder (the service account already reads it; `drive.readonly` is enough for one-way). Manual upload as a fallback.
-3. **Name:** `<song>.json` at the folder's top level (see [song-folder.md](../song-folder.md)): the one JSON without a role.
+3. **Name:** `<song>.json` at the folder's top level (see [song-folder.md](../../media-kit/_WeSang/docs/song-folder.md)): the one JSON without a role.
 4. **Import target:** fills an existing song (bound folder) or creates a hidden one. Touches **only drafts**, never `sent` / `published` posts; shows what will change (a diff per tab) before applying; you choose the platforms.
 5. **Video reference:** the Drive file id (stable across renames) plus the file name for humans.
 6. **Several videos on one platform:** out of scope while `posts` is one per song and platform.

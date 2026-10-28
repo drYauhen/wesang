@@ -22,7 +22,7 @@ Off Duty's cover is a YouTube thumbnail (1280×720) imported through "Use link p
 - TikTok: a frame by time (`video_cover_timestamp_ms`), most likely no image upload.
 - Facebook Reels: unknown, check.
 
-The source of these images on Drive: the song folder's `Image/` (a role like `[Thumbnail]`, see [song-folder.md](../song-folder.md)).
+The source of these images on Drive: the song folder's `Image/` (a role like `[Thumbnail]`, see [song-folder.md](../../media-kit/_WeSang/docs/song-folder.md)).
 
 ## Open questions
 
