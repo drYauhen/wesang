@@ -105,7 +105,7 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
               >
                 New song
               </SplitButton>
-              <NewSongDialog isOpen={isNewSongOpen} onOpenChange={setNewSongOpen} onCreated={onSongCreated} />
+              <NewSongDialog songs={items} isOpen={isNewSongOpen} onOpenChange={setNewSongOpen} onCreated={onSongCreated} />
             </>
           ) : (
             <LinkButton href="/items/new?kind=profile">New profile</LinkButton>

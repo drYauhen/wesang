@@ -83,6 +83,26 @@ export interface SongVideosResponse {
   driveError: string | null
 }
 
+/** 'Starlight (Radio Edit)!' → 'starlight radio edit': for comparing titles. */
+const simpleTitle = (text: string) =>
+  text
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+
+/**
+ * The same song by its title: equal once punctuation, case and accents are gone, or
+ * the title with something after it — a version ('Starlight (Acoustic)' on a store),
+ * an old imported title ('Off Duty | We Sang'). 'Mr. Handyman' matches the folder 'Mr Handyman'.
+ */
+export function sameTitle(candidate: string, title: string): boolean {
+  const a = simpleTitle(candidate)
+  const b = simpleTitle(title)
+  return b !== '' && (a === b || a.startsWith(`${b} `))
+}
+
 /** A picture in a song's folder (its `Image/` or anywhere below), with its pixel size from Drive. */
 export interface DriveImage {
   fileId: string

@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
-import { Button, Modal } from '@wesang/ui'
-import type { AdminItem, DriveSongFolder } from '@wesang/shared'
-import { api } from './api'
+import { useEffect, useMemo, useState } from 'react'
+import { Button, LinkButton, Modal, TextField } from '@wesang/ui'
+import { sameTitle, type AdminItem, type DriveSongFolder } from '@wesang/shared'
+import { api, titleOf } from './api'
 import { songFromFolder } from './songFromFolder'
 import { INFO_TIMEOUT, toasts } from './toasts'
 
 interface NewSongDialogProps {
+  /** The songs in the app: folders already made into songs go to the bottom. */
+  songs: AdminItem[]
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
   /** The song created (from a folder, or empty): the list adds it and its page opens. */
@@ -16,19 +18,30 @@ interface NewSongDialogProps {
  * New song: from a folder of the Drive root (the usual way — the song folder is
  * prepared first: package, videos, cover), or empty (filled by hand on its page).
  */
-export function NewSongDialog({ isOpen, onOpenChange, onCreated }: NewSongDialogProps) {
+export function NewSongDialog({ songs, isOpen, onOpenChange, onCreated }: NewSongDialogProps) {
   return (
     <Modal title="New song" size="lg" isOpen={isOpen} onOpenChange={onOpenChange}>
-      {({ close }) => <NewSongChooser close={close} onCreated={onCreated} />}
+      {({ close }) => <NewSongChooser songs={songs} close={close} onCreated={onCreated} />}
     </Modal>
   )
 }
 
-function NewSongChooser({ close, onCreated }: { close: () => void; onCreated: NewSongDialogProps['onCreated'] }) {
+/** A folder of the root, and the song it already is in the app: bound to it, or an unbound song of the same title. */
+interface FolderRow {
+  folder: DriveSongFolder
+  /** Bound to this folder (exact: by the folder's id). */
+  bound: { id: string; title: string } | null
+  /** Unbound songs with the same title (a hint: songs made before binding). */
+  sameName: AdminItem[]
+}
+
+function NewSongChooser({ songs, close, onCreated }: { songs: AdminItem[]; close: () => void; onCreated: NewSongDialogProps['onCreated'] }) {
   const [folders, setFolders] = useState<DriveSongFolder[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** What is being done now (the buttons wait). */
   const [busy, setBusy] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [showExisting, setShowExisting] = useState(false)
 
   useEffect(() => {
     api
@@ -63,8 +76,21 @@ function NewSongChooser({ close, onCreated }: { close: () => void; onCreated: Ne
   const empty = () =>
     run('Creating…', () => api.createItem({ kind: 'song', isPublished: false, title: '', description: null, publishedAt: null, tags: [], links: [] }))
 
-  const free = folders?.filter((folder) => !folder.itemId) ?? []
-  const taken = folders?.filter((folder) => folder.itemId) ?? []
+  const rows = useMemo<FolderRow[]>(() => {
+    const boundIds = new Set((folders ?? []).map((folder) => folder.itemId).filter(Boolean))
+    const unbound = songs.filter((song) => song.kind === 'song' && !boundIds.has(song.id))
+    return (folders ?? []).map((folder) => ({
+      folder,
+      bound: folder.itemId ? { id: folder.itemId, title: folder.itemTitle ?? '' } : null,
+      sameName: folder.itemId ? [] : unbound.filter((song) => sameTitle(song.title, folder.name)),
+    }))
+  }, [folders, songs])
+  const matching = rows.filter((row) => !query.trim() || row.folder.name.toLowerCase().includes(query.trim().toLowerCase()))
+  // New first, the latest changed on top (the folder just prepared); the ones already in the app below, by name.
+  const fresh = matching.filter((row) => !row.bound && row.sameName.length === 0).sort((a, b) => b.folder.modifiedTime.localeCompare(a.folder.modifiedTime))
+  const existing = matching.filter((row) => row.bound || row.sameName.length > 0).sort((a, b) => a.folder.name.localeCompare(b.folder.name))
+  // A search shows the matches among the existing ones too.
+  const existingShown = showExisting || query.trim() !== ''
 
   return (
     <div className="new-song">
@@ -83,27 +109,59 @@ function NewSongChooser({ close, onCreated }: { close: () => void; onCreated: Ne
         </p>
       )}
       {folders === null && !error && <p className="editor-hint">Loading the folders…</p>}
+      {folders && folders.length > 0 && (
+        <TextField label="Find a folder" type="search" value={query} onChange={setQuery} placeholder="Song title" />
+      )}
       {folders && (
-        <ul className="import-list" aria-label="Song folders">
-          {free.map((folder) => (
-            <li key={folder.id} className="import-row">
-              <span className="import-text">
-                <span className="row-title">{folder.name}</span>
-              </span>
-              <Button variant="secondary" isDisabled={busy !== null} onPress={() => void fromFolder(folder)}>
-                Create from folder
+        <>
+          <ul className="import-list" aria-label="Not in the app yet">
+            {fresh.map(({ folder }) => (
+              <li key={folder.id} className="import-row">
+                <span className="import-text">
+                  <span className="row-title">{folder.name}</span>
+                  <span className="editor-hint">Changed {new Date(folder.modifiedTime).toLocaleDateString()}</span>
+                </span>
+                <Button variant="secondary" isDisabled={busy !== null} onPress={() => void fromFolder(folder)}>
+                  Create from folder
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {fresh.length === 0 && (
+            <p className="editor-hint">{query.trim() ? 'No new folder by this name.' : 'Every folder is already in the app.'}</p>
+          )}
+          {existing.length > 0 && (
+            <div className="new-song-existing">
+              <Button variant="secondary" className="new-song-toggle" onPress={() => setShowExisting((now) => !now)} isDisabled={query.trim() !== ''}>
+                {existingShown ? 'Hide' : 'Show'} {existing.length} already in the app
               </Button>
-            </li>
-          ))}
-          {taken.map((folder) => (
-            <li key={folder.id} className="import-row" data-added="">
-              <span className="import-text">
-                <span className="row-title">{folder.name}</span>
-                <span className="editor-hint">Song “{folder.itemTitle}”</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+              {existingShown && (
+                <ul className="import-list" aria-label="Already in the app">
+                  {existing.map(({ folder, bound, sameName }) => (
+                    <li key={folder.id} className="import-row" data-added="">
+                      <span className="import-text">
+                        <span className="row-title">{folder.name}</span>
+                        <span className="editor-hint">
+                          {bound
+                            ? `Bound to “${bound.title || 'Untitled song'}”`
+                            : `Same title as ${sameName.map((song) => `“${titleOf(song)}”`).join(', ')} (not bound to a folder)`}
+                        </span>
+                      </span>
+                      <LinkButton variant="secondary" href={`/items/${(bound ?? sameName[0]).id}`} onPress={close}>
+                        Open song
+                      </LinkButton>
+                      {!bound && (
+                        <Button variant="secondary" isDisabled={busy !== null} onPress={() => void fromFolder(folder)}>
+                          Create anyway
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </>
       )}
       {folders?.length === 0 && <p className="editor-hint">The root folder has no song folders yet.</p>}
       <div className="editor-actions">

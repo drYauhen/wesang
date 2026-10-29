@@ -344,6 +344,15 @@ body {
   gap: var(--ws-space-3);
 }
 
+.new-song-existing {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
+.new-song-toggle {
+  justify-self: start;
+}
+
 /* A song's video, watched in a modal. */
 .video-player {
   display: grid;
