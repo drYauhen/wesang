@@ -3,12 +3,12 @@
 // It fills the song (the We Sang tab) on request; the platforms are filled from
 // the song. Everything computable (templates, tags as a field or #hashtags,
 // links where they are clickable, limits) is the admin's job.
-// Schema: song-package.schema.json; rules for writing it: media-kit/_WeSang/docs/song-package.md.
+// Schema: song-package.schema.json; the contract: media-kit/app/contract.md.
 
 import type { Validation } from '../admin.ts'
 
 export const SONG_PACKAGE_VERSION = 1
-/** Tags per song (media-kit/_WeSang/docs/content-guide.md; Instagram takes 5 hashtags). */
+/** Tags per song (media-kit/app/contract.md; Instagram takes 5 hashtags). */
 export const SONG_PACKAGE_MAX_TAGS = 5
 
 export interface SongPackage {
@@ -50,7 +50,7 @@ export function validateSongPackage(raw: unknown): Validation<SongPackage> {
     if (typeof song.title !== 'string' || !song.title.trim()) errors['song.title'] = 'The title is required.'
     for (const key of ['description', 'summary', 'language', 'audioLanguage']) text(song, key, 'song')
     if (song.tags !== undefined && !isTextList(song.tags)) errors['song.tags'] = 'A list of non-empty texts expected.'
-    else if (Array.isArray(song.tags) && song.tags.length > SONG_PACKAGE_MAX_TAGS) errors['song.tags'] = `At most ${SONG_PACKAGE_MAX_TAGS} tags (_WeSang/docs/content-guide.md).`
+    else if (Array.isArray(song.tags) && song.tags.length > SONG_PACKAGE_MAX_TAGS) errors['song.tags'] = `At most ${SONG_PACKAGE_MAX_TAGS} tags (_WeSang/app/contract.md).`
   }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }

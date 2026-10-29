@@ -3,7 +3,7 @@
 - **Status:** done (2026-10-26, Claude Code) — the template line (to do 5) is Eugene's call, see below
 - **Date:** 2026-10-26
 - **Origin:** discussion in the Claude app while writing the packages of *Starlight* and *Faster Than Light*
-- **New doc (already written):** [docs/content-guide.md](../../media-kit/_WeSang/docs/content-guide.md) — how we write a song's description and tags. Principles + the two songs as examples.
+- **New doc (already written):** Drive `_WeSang/docs/content-guide.md` — how we write a song's description and tags. Principles + the two songs as examples.
 
 ## Decisions
 

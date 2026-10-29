@@ -30,7 +30,7 @@ Sources: [FUGA: Official Sounds and Manual Matching](https://support.fuga.com/hc
 
 1. **Release order** as a rule of the workflow: song live on DistroKid platforms → then the clips. How long after the release does matching work? (Matching may only show after the track is live.)
 2. **Artist accounts:** TikTok Artist Account ("TikTok for Artists" via DistroKid), Spotify for Artists, YouTube Official Artist Channel — none active yet. Which first?
-3. **Content guide** ([content-guide.md](../../media-kit/_WeSang/docs/content-guide.md)) → "Links to the song": for a fragment of a released song, is `Full version on Suno.` still right? Options: point to the main streaming platforms instead of Suno, "tap the sound" on TikTok, or nothing.
+3. **Content guide** (Drive `_WeSang/docs/content-guide.md`) → "Links to the song": for a fragment of a released song, is `Full version on Suno.` still right? Options: point to the main streaming platforms instead of Suno, "tap the sound" on TikTok, or nothing.
 4. **The admin:** a song could know its release (DistroKid / HyperFollow link, ISRC, release date) — already on the roadmap ("DistroKid stats", "audio releases"). Could the publish flow warn "this song is not released yet"? Could stats include the official sound's uses?
 5. Does matching affect anything we built (e.g. TikTok post checks, the post's sound / link, statistics)?
 6. **Instagram does not match by itself** (checked 2026-10-26): the *Starlight* Reel (audio mixed into the video, uploaded from the computer) stays "Original audio", although the song is in Instagram's music library (Reel → Add Music → "We Sang" finds it). TikTok matched the same kind of upload automatically. Ways to get the link on Instagram:
@@ -50,10 +50,4 @@ Artist name everywhere: **We Sang** (exactly; display names on YouTube / TikTok 
 - [ ] Apple Music for Artists, Amazon Music for Artists — optional, on their sites
 - [ ] Spotify profile: photo + bio. Check Spotify's "AI Persona" rule first (reportedly from Sept 2026: profiles whose public identity is a photorealistic AI person are left out of recommendations by default) — prefer a non-photorealistic image (logo / drawn)
 
-Rules for the next releases:
-- Upload to DistroKid **at least 4 weeks before** the release date (pre-save, early profile claim; Spotify playlist pitching needs ≥ 3 weeks and the Musician Plus / Ultimate plan).
-- Always pick the existing artist "We Sang" in the upload form, never type it anew.
-- The upload form's "Artist already on Instagram?" / "…on Facebook?" (Meta's music library, shared by both): answer **Yes — group with my other We Sang releases**. "No" may create a second "We Sang" artist there and split the songs (DistroKid preselects No; seen 2026-10-27).
-- Suno audio only from a paid-plan download (commercial rights); fill DistroKid's AI credits.
-- YouTube Content ID: not now (needs exclusive rights in the recording; risky with Suno music).
-- Publish the clips **after** the song is live.
+Rules for the next releases: moved (2026-10-29) to the media library's own doc, Drive `_WeSang/docs/publishing/DistroKid.md` (with Eugene's release defaults and the checks before an upload). This brief keeps only the questions for the app.

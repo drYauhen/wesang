@@ -1,6 +1,6 @@
 # Song package in the app
 
-How the app uses a song's package `<song>.json`. **The format, the fields and how to write it** live in the media kit, shipped to Drive as `_WeSang/`: [media-kit/_WeSang/docs/song-package.md](../media-kit/_WeSang/docs/song-package.md) (and the folder layout, the content guide, images next to it; see [development.md](development.md) → Media kit). Schema: `packages/shared/src/package/song-package.schema.json`; check: `validateSongPackage` (`@wesang/shared`).
+How the app uses a song's package `<song>.json`. **Where the package lives and its fields** (the contract with the media library): [media-kit/app/contract.md](../media-kit/app/contract.md). **How to write it** (the process, the content guide) is the library's own, on Drive: `_WeSang/docs/song-package.md`, `_WeSang/docs/content-guide.md` (see [development.md](development.md) → Media library). Schema: `packages/shared/src/package/song-package.schema.json`; check: `validateSongPackage` (`@wesang/shared`).
 
 ## The chain
 
@@ -16,7 +16,7 @@ How the app uses a song's package `<song>.json`. **The format, the fields and ho
   - the song's languages → YouTube's language / audio language;
   - other options (AI label, visibility…) as they are in the tab, or the platform's defaults (⚙ → New tabs start with) for a new tab;
   - limits (title / caption length, hashtags: Instagram 5, YouTube 60…) from the [registry](registry.md).
-- Anything platform-specific beyond that is a template (⚙) or a hand edit in the tab. If the song ever needs a per-platform field (e.g. its own YouTube title), the song grows first, then the package (and the kit's doc).
+- Anything platform-specific beyond that is a template (⚙) or a hand edit in the tab. If the song ever needs a per-platform field (e.g. its own YouTube title), the song grows first, then the package (and `contract.md`).
 
 ## In the admin
 
