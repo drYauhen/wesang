@@ -21,7 +21,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
   "version": 1,
   "song": {
     "title": "Faster Than Light",
-    "description": "1970s Grand Prix. He is still deciding how to begin, but she already knows the ending. A playful song about a woman who reads every move before it's made. Retro pop with piano and analog synths.",
+    "description": "1970s Grand Prix. He is still deciding how to begin, but she already knows the ending. A playful song about a woman who reads every move before it's made. Retro pop.",
     "tags": ["retro pop", "vintage racing", "70s fashion", "girl band"],
     "language": "en"
   },
