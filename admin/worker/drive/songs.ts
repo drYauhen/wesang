@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import { isPackageFileName, settingsFromRows, validateSongPackage, type SongPackageResponse, type DriveSongFolder, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
+import { fileRole, isPackageFileName, settingsFromRows, validateSongPackage, type DriveFolderContents, type SongPackageResponse, type DriveSongFolder, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
-import { DriveError, DriveNotConfiguredError, driveStream, fileText, folderInfo, folderTextFiles, folderVideos, rootFolders } from './google-drive.ts'
+import { DriveError, DriveNotConfiguredError, driveStream, fileText, folderImages, folderInfo, folderTextFiles, folderVideos, rootFolders } from './google-drive.ts'
 
 // A song's videos on Drive: the folder it is bound to and the files confirmed
 // from it. Binding is always explicit (PUT with the checked file ids).
@@ -232,6 +232,27 @@ driveSongs.delete('/items/:id/videos', async (c) => {
   return c.body(null, 204)
 })
 
+/** The song package (`<song>.json`) at the top of a song folder, parsed and checked. */
+async function readPackage(env: Env, folder: { id: string; name: string }): Promise<SongPackageResponse> {
+  const candidates = (await folderTextFiles(env, folder.id)).filter((file) => isPackageFileName(file.name))
+  // More than one: the one named after the folder, else the newest.
+  const file = candidates.find((candidate) => candidate.name === `${folder.name}.json`) ?? candidates.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime))[0]
+  if (!file) return { folder, file: null, package: null, errors: null }
+  const meta = { id: file.id, name: file.name, modifiedTime: file.modifiedTime }
+  let raw: unknown
+  try {
+    raw = JSON.parse(await fileText(env, file.id))
+  } catch (error) {
+    if (error instanceof DriveError) throw error
+    return { folder, file: meta, package: null, errors: { '': `Not valid JSON: ${error instanceof Error ? error.message : String(error)}` } }
+  }
+  const result = validateSongPackage(raw)
+  return result.ok ? { folder, file: meta, package: result.value, errors: null } : { folder, file: meta, package: null, errors: result.errors as Record<string, string> }
+}
+
+/** The pictures of a song folder whose role is `Cover` ("Off Duty [Cover].jpg"), by name. */
+const folderCovers = async (env: Env, folderId: string) => (await folderImages(env, folderId)).filter((image) => fileRole(image.name)?.toLowerCase() === 'cover')
+
 /** The song package (`<song>.json`) in the song's bound folder, parsed and checked. */
 driveSongs.get('/items/:id/package', async (c) => {
   const item = await c.env.DB.prepare(`SELECT drive_folder_id, drive_folder_name FROM items WHERE id = ? AND kind = 'song'`)
@@ -239,24 +260,41 @@ driveSongs.get('/items/:id/package', async (c) => {
     .first<{ drive_folder_id: string | null; drive_folder_name: string | null }>()
   if (!item) return fail(404, 'No such song.')
   if (!item.drive_folder_id) return c.json<SongPackageResponse>({ folder: null, file: null, package: null, errors: null })
-  const folder = { id: item.drive_folder_id, name: item.drive_folder_name ?? '' }
   try {
-    const candidates = (await folderTextFiles(c.env, folder.id)).filter((file) => isPackageFileName(file.name))
-    // More than one: the one named after the folder, else the newest.
-    const file = candidates.find((candidate) => candidate.name === `${folder.name}.json`) ?? candidates.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime))[0]
-    if (!file) return c.json<SongPackageResponse>({ folder, file: null, package: null, errors: null })
-    const meta = { id: file.id, name: file.name, modifiedTime: file.modifiedTime }
-    let raw: unknown
-    try {
-      raw = JSON.parse(await fileText(c.env, file.id))
-    } catch (error) {
-      if (error instanceof DriveError) throw error
-      return c.json<SongPackageResponse>({ folder, file: meta, package: null, errors: { '': `Not valid JSON: ${error instanceof Error ? error.message : String(error)}` } })
-    }
-    const result = validateSongPackage(raw)
-    return c.json<SongPackageResponse>(
-      result.ok ? { folder, file: meta, package: result.value, errors: null } : { folder, file: meta, package: null, errors: result.errors as Record<string, string> },
-    )
+    return c.json<SongPackageResponse>(await readPackage(c.env, { id: item.drive_folder_id, name: item.drive_folder_name ?? '' }))
+  } catch (error) {
+    return driveFail(error)
+  }
+})
+
+/** All a new song can take from a folder of the root: its package, videos and covers (New song → From a Drive folder). */
+driveSongs.get('/drive/folders/:folderId/contents', async (c) => {
+  const root = await rootId(c.env.DB)
+  if (!root) return fail(412, 'Set the Google Drive root folder in Settings first.')
+  try {
+    const info = await folderInfo(c.env, c.req.param('folderId'))
+    if (!info.parents.includes(root)) return fail(422, 'Choose a folder directly inside the root folder.')
+    const folder = { id: info.id, name: info.name }
+    const [bound, pkg, videos, covers] = await Promise.all([
+      c.env.DB.prepare('SELECT id, title FROM items WHERE drive_folder_id = ?').bind(folder.id).first<{ id: string; title: string }>(),
+      readPackage(c.env, folder),
+      folderVideos(c.env, folder.id),
+      folderCovers(c.env, folder.id),
+    ])
+    return c.json<DriveFolderContents>({ folder, itemId: bound?.id ?? null, itemTitle: bound?.title ?? null, package: pkg, videos, covers })
+  } catch (error) {
+    return driveFail(error)
+  }
+})
+
+/** A cover picture of the song's bound folder, for the browser to bring to the stored size and upload. */
+driveSongs.get('/items/:id/drive-cover/:fileId', async (c) => {
+  const { id, fileId } = c.req.param()
+  const item = await c.env.DB.prepare(`SELECT drive_folder_id FROM items WHERE id = ? AND kind = 'song'`).bind(id).first<{ drive_folder_id: string | null }>()
+  if (!item?.drive_folder_id) return fail(404, 'The song has no Drive folder.')
+  try {
+    if (!(await folderCovers(c.env, item.drive_folder_id)).some((cover) => cover.fileId === fileId)) return fail(404, 'Not a cover of this song’s folder.')
+    return await driveStream(c.env, fileId, null, 'GET')
   } catch (error) {
     return driveFail(error)
   }

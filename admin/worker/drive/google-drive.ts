@@ -1,4 +1,4 @@
-import type { DriveVideo } from '@wesang/shared'
+import type { DriveImage, DriveVideo } from '@wesang/shared'
 
 // Google Drive as the songs' video source, read through a service account that
 // Eugene shares only the root folder with (Viewer): the admin sees that folder
@@ -170,6 +170,42 @@ export async function folderVideos(env: Env, folderId: string, limits = { depth:
     } while (pageToken && listings < limits.listings)
   }
   return videos
+}
+
+/** The pictures of a folder and its subfolders (breadth first, like `folderVideos`), with their pixel size. */
+export async function folderImages(env: Env, folderId: string, limits = { depth: 2, listings: 10 }): Promise<DriveImage[]> {
+  const token = await accessToken(env)
+  const images: DriveImage[] = []
+  const queue: Array<{ id: string; path: string; depth: number }> = [{ id: folderId, path: '', depth: 0 }]
+  let listings = 0
+  while (queue.length > 0 && listings < limits.listings) {
+    const { id, path, depth } = queue.shift()!
+    listings++
+    const page = await driveGet<{ files?: Array<DriveFileRow & { imageMediaMetadata?: { width?: number; height?: number } }> }>(token, 'files', {
+      q: `'${id}' in parents and trashed = false and (mimeType = '${FOLDER}' or mimeType contains 'image/')`,
+      fields: 'files(id,name,mimeType,size,imageMediaMetadata(width,height))',
+      orderBy: 'name',
+      pageSize: '1000',
+      includeItemsFromAllDrives: 'true',
+    })
+    for (const file of page.files ?? []) {
+      if (isIgnored(file.name)) continue
+      if (file.mimeType === FOLDER) {
+        if (depth < limits.depth) queue.push({ id: file.id, path: path ? `${path}/${file.name}` : file.name, depth: depth + 1 })
+        continue
+      }
+      images.push({
+        fileId: file.id,
+        name: file.name,
+        path,
+        mimeType: file.mimeType,
+        sizeBytes: file.size ? Number(file.size) : null,
+        width: file.imageMediaMetadata?.width ?? null,
+        height: file.imageMediaMetadata?.height ?? null,
+      })
+    }
+  }
+  return images
 }
 
 /** Bytes start…end-1 of a Drive file, as a stream of known length (for passing on to an upload). */

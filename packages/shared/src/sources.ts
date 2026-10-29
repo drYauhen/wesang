@@ -1,5 +1,7 @@
 // Sources: a platform's own videos, to start a song from one ("New song from…").
 
+import type { SongPackageResponse } from './package/song-package.ts'
+
 /** One video on a platform, and whether a song already has it. */
 export interface SourceVideo {
   /** The platform's id (YouTube video id, Instagram media id). */
@@ -79,6 +81,40 @@ export interface SongVideosResponse {
   videos: SongVideo[]
   /** Drive could not be read right now: the videos are as stored. */
   driveError: string | null
+}
+
+/** A picture in a song's folder (its `Image/` or anywhere below), with its pixel size from Drive. */
+export interface DriveImage {
+  fileId: string
+  name: string
+  /** Subfolders below the song's folder ('' at its top), e.g. 'Image'. */
+  path: string
+  mimeType: string
+  sizeBytes: number | null
+  width: number | null
+  height: number | null
+}
+
+/**
+ * The role of a file in a song folder: the first element inside its brackets
+ * ("Off Duty [Cover, Square].jpg" → "Cover"); null without brackets. See the media
+ * library's contract (media-kit/app/contract.md).
+ */
+export function fileRole(name: string): string | null {
+  const inside = /\[([^\]]*)\]/.exec(name)?.[1]
+  return inside?.split(',')[0]?.trim() || null
+}
+
+/** Everything a song can take from its folder at once: the package, the videos, the covers. */
+export interface DriveFolderContents {
+  folder: { id: string; name: string }
+  /** The song already bound to this folder (one folder per song). */
+  itemId: string | null
+  itemTitle: string | null
+  package: SongPackageResponse
+  videos: DriveVideo[]
+  /** Pictures whose role is `Cover`, by name. */
+  covers: DriveImage[]
 }
 
 /** A folder of the root, and the song bound to it if any. */

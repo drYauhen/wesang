@@ -339,6 +339,11 @@ body {
   gap: var(--ws-space-3);
 }
 
+.new-song {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
 /* A song's video, watched in a modal. */
 .video-player {
   display: grid;

@@ -4,6 +4,7 @@ import { BrandIcon, Button, DialogTrigger, LinkButton, MenuItem, Popover, Sortab
 import type { ItemKind } from '@wesang/shared'
 import { SONG_SOURCES, youtubeVideoId } from '@wesang/shared'
 import { api, mediaUrl, titleOf, type AdminItem } from './api'
+import { NewSongDialog } from './NewSongDialog'
 
 interface ItemsPageProps {
   items: AdminItem[]
@@ -22,16 +23,11 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
     (item) => item.frameKeys.length === 0 && item.links.some((link) => youtubeVideoId(link.url)),
   ).length
 
-  /** A new song is created at once, empty and hidden; its page fills it (by hand, or from its song package). */
-  async function newSong() {
-    setError(null)
-    try {
-      const song = await api.createItem({ kind: 'song', isPublished: false, title: '', description: null, publishedAt: null, tags: [], links: [] })
-      onItemsChange([...items, song])
-      navigate(`/items/${song.id}`)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not create the song.')
-    }
+  /** New song asks: from a Drive song folder (filled from it) or empty; then its page opens. */
+  const [isNewSongOpen, setNewSongOpen] = useState(false)
+  function onSongCreated(song: AdminItem) {
+    onItemsChange([...items, song])
+    navigate(`/items/${song.id}`)
   }
 
   async function backfillFrames() {
@@ -96,18 +92,21 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
             </Button>
           )}
           {kind === 'song' ? (
-            // An empty song, or one started from a video already on a platform.
-            <SplitButton
-              onPress={() => void newSong()}
-              menuLabel="New song from a platform"
-              menu={SONG_SOURCES.filter((source) => !source.disabled).map((source) => (
-                <MenuItem key={source.id} id={source.id} href={`/items/import/${source.id}`} textValue={`From ${source.label}`}>
-                  <BrandIcon brand={source.id} /> From {source.label}
-                </MenuItem>
-              ))}
-            >
-              New song
-            </SplitButton>
+            // From a Drive song folder or empty (the dialog asks), or started from a video already on a platform.
+            <>
+              <SplitButton
+                onPress={() => setNewSongOpen(true)}
+                menuLabel="New song from a platform"
+                menu={SONG_SOURCES.filter((source) => !source.disabled).map((source) => (
+                  <MenuItem key={source.id} id={source.id} href={`/items/import/${source.id}`} textValue={`From ${source.label}`}>
+                    <BrandIcon brand={source.id} /> From {source.label}
+                  </MenuItem>
+                ))}
+              >
+                New song
+              </SplitButton>
+              <NewSongDialog isOpen={isNewSongOpen} onOpenChange={setNewSongOpen} onCreated={onSongCreated} />
+            </>
           ) : (
             <LinkButton href="/items/new?kind=profile">New profile</LinkButton>
           )}

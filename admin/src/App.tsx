@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Outlet, useHref, useLocation, useNavigate, type NavigateOptions } from 'react-router'
-import { Button, RouterProvider, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
+import { Button, RouterProvider, ToastRegion, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import type { AdminData } from './adminData'
 import { api, type AdminItem, type Platform } from './api'
+import { toasts } from './toasts'
 
 // Admin shell: loads the items and platforms once, renders the section switch
 // and the current route below it. Routes get the data through useAdmin() (adminData.ts).
@@ -101,6 +102,7 @@ export function App() {
           </div>
         )}
         {data && <Outlet context={data} />}
+        <ToastRegion queue={toasts} />
       </main>
     </RouterProvider>
   )

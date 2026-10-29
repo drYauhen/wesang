@@ -15,6 +15,7 @@ import type {
   SourceListResponse,
   DriveStatus,
   DriveSongFolder,
+  DriveFolderContents,
   DriveVideo,
   SongVideosResponse,
   Connection,
@@ -171,6 +172,13 @@ export const api = {
   bindSongVideos: (itemId: string, folderId: string, fileIds: string[]) =>
     request<{ ok: true }>(`/items/${itemId}/videos`, { method: 'PUT', body: json({ folderId, fileIds }) }),
   songPackage: (itemId: string) => request<SongPackageResponse>(`/items/${itemId}/package`),
+  driveFolderContents: (folderId: string) => request<DriveFolderContents>(`/drive/folders/${encodeURIComponent(folderId)}/contents`),
+  /** A cover picture of the song's bound folder, as a file (to shrink and upload). */
+  driveCoverFile: async (itemId: string, cover: { fileId: string; name: string; mimeType: string }) => {
+    const res = await fetch(`/api/items/${itemId}/drive-cover/${encodeURIComponent(cover.fileId)}`)
+    if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null))
+    return new File([await res.blob()], cover.name, { type: cover.mimeType })
+  },
   unbindSongVideos: (itemId: string) => request<void>(`/items/${itemId}/videos`, { method: 'DELETE' }),
   driveStatus: async () => (await request<{ status: DriveStatus }>('/drive/status')).status,
   connections: async () => (await request<{ connections: Connection[] }>('/connections')).connections,

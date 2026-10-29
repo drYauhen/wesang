@@ -53,9 +53,11 @@ The package fills the song's record in the app; every platform's post is built f
 
 ## Videos
 
+- When a song is created from its folder, **all** its videos are bound (a master or an outtake is unchecked later in the app).
 - Video files are found **anywhere inside the song folder** (subfolders up to 4 levels deep) and bound one by one **by file id**: renames and moves inside the song folder keep the binding.
 - **Name:** `<song> [<Role>, <mark>, <mark>…].<ext>` — inside the brackets the **role comes first**, then free marks, separated by commas. A post's default label is the marks without the aspect: `Starlight [Video, Teaser, 9x16].mp4` → `Teaser` (a mark like `9x16` is dropped).
 
 ## Covers
 
-The app does not read covers from Drive yet. A cover uploaded to the app is stored square, at most 1024 px.
+- **A picture whose role is `Cover`** (`<song> [Cover].jpg`, `<song> [Cover, Square].png`…), anywhere in the song folder up to 2 levels deep (usually `Image/`), is the song's cover: when a song is created from its folder, the app takes it (the first by name if there are several — and says so), brings it to at most 1024 px and stores it. It warns when the picture is not a square of at least 1024 px (2048 × 2048 is the library's standard).
+- Names starting with `_` or `.` are ignored here too: park an old cover as `_old cover.png`, not as a second `[Cover]`.
