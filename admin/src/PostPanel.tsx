@@ -99,6 +99,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const [historyVersion, setHistoryVersion] = useState(0)
   const [remoteUrl, setRemoteUrl] = useState('')
   const [isForgetting, setForgetting] = useState(false)
+  const [isReverting, setReverting] = useState(false)
   /** A published post being changed (platforms with editableAfterPublish). */
   const [isEditing, setEditing] = useState(false)
   const [isWorking, setWorking] = useState(false)
@@ -284,6 +285,16 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     }
   }
 
+  /** A sent post that never showed up on the platform: a draft again, published again from here. */
+  async function backToDraft() {
+    try {
+      onPostChange(await api.savePost(song.id, post.id, { status: 'draft' }))
+      setMessage(`A draft again: choose the video and publish on ${spec.label} once more.`)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not make it a draft.')
+    }
+  }
+
   /** Start editing a published post from what the platform has now (its options above all). */
   async function startEditing() {
     setWorking(true)
@@ -454,6 +465,11 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
           {post.status === 'published' && post.remoteUrl && !song.links.some((link) => link.url === post.remoteUrl) && (
             <Button variant="secondary" onPress={() => void showOnSite()} isDisabled={isBusy}>
               Show this one on the site
+            </Button>
+          )}
+          {post.status === 'sent' && (
+            <Button variant="secondary" onPress={() => setReverting(true)} isDisabled={isBusy}>
+              Back to draft…
             </Button>
           )}
           <Button variant="secondary" onPress={() => setForgetting(true)} isDisabled={isBusy}>
@@ -665,6 +681,30 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
                 }}
               >
                 Remove from the song
+              </Button>
+              <Button variant="secondary" autoFocus onPress={close}>
+                Cancel
+              </Button>
+            </div>
+          </>
+        )}
+      </Modal>
+
+      <Modal title={`Make this ${spec.label} post a draft again?`} isOpen={isReverting} onOpenChange={setReverting}>
+        {({ close }) => (
+          <>
+            <p className="confirm-text">
+              For a post that never showed up on {spec.label}: the tab becomes a draft with the same text, to publish again. What was sent stays on {spec.label} if
+              it got there (delete it there if it shows up later); the tab no longer follows it.
+            </p>
+            <div className="editor-actions">
+              <Button
+                onPress={() => {
+                  close()
+                  void backToDraft()
+                }}
+              >
+                Back to draft
               </Button>
               <Button variant="secondary" autoFocus onPress={close}>
                 Cancel

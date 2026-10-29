@@ -134,7 +134,8 @@ posts.post('/:id/posts', async (c) => {
 
 /**
  * Body: PostInput (saves a draft: text, options, label, video), { label } (any
- * post), or { remoteUrl } for a sent post (a TikTok draft posted in the app: its public link).
+ * post), { remoteUrl } for a sent post (a TikTok draft posted in the app: its public link),
+ * or { status: 'draft' } for a sent post (back to a draft, to publish it again).
  */
 posts.put('/:id/posts/:postId', async (c) => {
   const { id, postId } = c.req.param()
@@ -160,6 +161,18 @@ posts.put('/:id/posts/:postId', async (c) => {
         .bind(url.toString(), existing.id),
       db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), id, platform, url.toString()),
     ])
+    return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
+  }
+
+  // A sent post back to a draft (a TikTok inbox draft that never showed up): publish it again from the tab.
+  // What was sent stays on the platform, if it got there; the post forgets it.
+  if (body.status === 'draft') {
+    if (existing.status !== 'sent') return fail(409, 'Only a post sent to the platform (not published) goes back to a draft.')
+    await db
+      .prepare(`UPDATE posts SET status = 'draft', remote_id = NULL, remote_url = NULL, published_at = NULL, updated_at = ${NOW} WHERE id = ?`)
+      .bind(existing.id)
+      .run()
+    console.log(JSON.stringify({ message: 'Post back to draft', item: id, platform, by: c.get('email') }))
     return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
   }
 
