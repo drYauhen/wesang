@@ -59,13 +59,17 @@ export interface PublicSettingsResponse {
   settings: PublicSettings
 }
 
+/** Where links cannot be clicked, the text sends people to the profile instead (its link in bio). */
+export const PROFILE_LINE_DEFAULT = 'More songs and videos on my profile.'
+
 /**
  * The default template from what the platform's text is: no title field → the title opens the text;
- * links clickable → the song's links; tags as hashtags → they close it.
+ * links clickable → the song's links, else a line pointing to the profile; tags as hashtags → they close it.
+ * The song's own text ({body}) never carries links or calls to action: they belong here.
  */
 export function defaultTemplate(platform: string): DescriptionTemplate {
   const text = distributionPlatform(platform)?.text
-  const parts = [text && !text.title ? '{title}' : null, '{body}', text?.linksClickable === false ? null : '{links}', text?.tags === 'hashtags' ? '{hashtags}' : null]
+  const parts = [text && !text.title ? '{title}' : null, '{body}', text?.linksClickable === false ? PROFILE_LINE_DEFAULT : '{links}', text?.tags === 'hashtags' ? '{hashtags}' : null]
   return { template: parts.filter(Boolean).join('\n\n'), linkLine: DESCRIPTION_LINK_LINE_DEFAULT }
 }
 
@@ -152,9 +156,14 @@ function postDefaultsFrom(raw: unknown, errors: Record<string, string>): Record<
   return result
 }
 
-/** The default template before titles and link clickability shaped it (Oct 2026). */
-const previousDefault = (platform: string) =>
-  distributionPlatform(platform)?.text.tags === 'hashtags' ? '{body}\n\n{links}\n\n{hashtags}' : '{body}\n\n{links}'
+/**
+ * Earlier default templates (Oct 2026): before titles and link clickability shaped them, and before
+ * the profile line. A stored template equal to one of them was never chosen.
+ */
+const previousDefaults = (platform: string) =>
+  distributionPlatform(platform)?.text.tags === 'hashtags'
+    ? ['{body}\n\n{links}\n\n{hashtags}', '{title}\n\n{body}\n\n{hashtags}']
+    : ['{body}\n\n{links}']
 
 /** Stored rows (key → JSON value) merged onto the defaults; unknown or invalid values are ignored. */
 export function settingsFromRows(rows: Array<{ key: string; value: string }>): SiteSettings {
@@ -180,8 +189,8 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
   for (const platform of TEMPLATE_PLATFORMS) {
     const own = stored[platform]
     settings.templates[platform] = {
-      // A stored template still equal to the platform's previous default was never chosen: the current default applies.
-      template: isText(own?.template) && own.template !== previousDefault(platform) ? own.template : (legacy ?? settings.templates[platform].template),
+      // A stored template still equal to one of the platform's previous defaults was never chosen: the current default applies.
+      template: isText(own?.template) && !previousDefaults(platform).includes(own.template) ? own.template : (legacy ?? settings.templates[platform].template),
       linkLine: isText(own?.linkLine) ? own.linkLine : (legacyLine ?? settings.templates[platform].linkLine),
     }
   }

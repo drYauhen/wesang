@@ -11,7 +11,7 @@ How the app uses a song's package `<song>.json`. **Where the package lives and i
 - **The package holds what has to be written**: the song's title, the text about it, its tags, its languages. Nothing that a rule can compute, nothing per platform.
 - **The song** can be typed by hand or filled from the package (We Sang tab → **Load from the package…**: fills the form, you check and Save).
 - **The platforms are filled from the saved song only**, by rules in the app (`assemblePost`):
-  - the description = the platform's template (Settings → Platforms → ⚙): `{title}` where the platform has no title field (TikTok, Instagram, Facebook), `{body}` = the song's description, `{links}` only where links are clickable (YouTube; not in Shorts, not on TikTok / Instagram / Facebook), `{hashtags}` where tags live in the text;
+  - the description = the platform's template (Settings → Platforms → ⚙): `{title}` where the platform has no title field (TikTok, Instagram, Facebook), `{body}` = the song's description, `{links}` only where links are clickable (YouTube; not in Shorts), else a line to the profile (`PROFILE_LINE_DEFAULT`: `More songs and videos on my profile.`, TikTok / Instagram / Facebook), `{hashtags}` where tags live in the text. **The song's description never carries links or calls to action** — they are the template's;
   - tags = YouTube's tags field, or `#Hashtags` on TikTok / Instagram / Facebook (words joined, each capitalised: `progressive rock` → `#ProgressiveRock`, the same tag as `#progressiverock`);
   - the song's languages → YouTube's language / audio language;
   - other options (AI label, visibility…) as they are in the tab, or the platform's defaults (⚙ → New tabs start with) for a new tab;

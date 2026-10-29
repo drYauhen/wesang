@@ -34,7 +34,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
 | --- | --- | --- |
 | `version` | required | `1` |
 | `song.title` | required | the real title, punctuation included ("Mr. Handyman") |
-| `song.description` | | the text about the song. Plain text, no links, no hashtags |
+| `song.description` | | the text about the song, and only that: plain text, **no links, no calls to action** ("link in bio", "full version on…"), no hashtags |
 | `song.summary` | | a one- or two-sentence version; reserved, not used yet |
 | `song.tags` | | **at most 5** (the app refuses more), by importance; words or phrases without `#` |
 | `song.language` | | BCP-47 of the title and text (`en`) |
@@ -45,7 +45,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
 
 The package fills the song's record in the app; every platform's post is built from that record:
 
-- the description goes inside each platform's template, which adds the title where the platform has no title field (TikTok, Instagram, Facebook), links only where they are clickable (YouTube), and the hashtags;
+- the description goes inside each platform's template (set in the app, per platform), which adds the title where the platform has no title field (TikTok, Instagram, Facebook), the song's links where they are clickable (YouTube) — elsewhere a line to the profile, by default `More songs and videos on my profile.` —, and the hashtags;
 - the title, where a template puts it at the top of a caption, is ended like a sentence (`Starlight` → `Starlight.`; `Why?`, `And then…` stay);
 - tags become YouTube's tags field, or `#Hashtags` elsewhere: words joined, each capitalised, anything but letters and digits removed (`progressive rock` → `#ProgressiveRock`; `7/8` → `#78`);
 - the languages become YouTube's language and audio language;

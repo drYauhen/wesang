@@ -39,4 +39,7 @@ Research behind it (Oct 2026): Instagram limits hashtags to **5** per post / Ree
 
 ## Known limitation
 
+**Superseded 2026-10-29 (Eugene):** the description carries no links and no calls to action at all — `Full version on my Suno.` is gone from the guide and from Starlight. Where links are not clickable the templates add `More songs and videos on my profile.` (`PROFILE_LINE_DEFAULT`, the default for TikTok / Instagram / Facebook); a teaser's "full version" line, if ever, comes from the template too (the idea below). Kept for the history:
+
+
 **"Full version on my Suno." (was "on Suno"; Eugene, 2026-10-26: one creator, first person singular — see the guide's Voice) lives in the song's description**, but fragment vs full clip is a property of the *video*, not the song. Fine while a song has one clip; once a song has both a full clip and a teaser, the line would show on every post. Later: mark it on the video or post (e.g. the `Teaser` mark in `[Video, Teaser, 9x16]`, or a switch in the tab) and let the template add the line.
