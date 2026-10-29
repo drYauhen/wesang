@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { BrandIcon, Button, Checkbox, DialogTrigger, Modal } from '@wesang/ui'
-import { assemblePost, DISTRIBUTION_PLATFORMS, type PlatformSpec, type Post, type PostInput, type SiteSettings } from '@wesang/shared'
+import { assemblePost, DISTRIBUTION_PLATFORMS, isYoutubeShort, type PlatformSpec, type Post, type PostInput, type SiteSettings, type SongVideo } from '@wesang/shared'
 import { api, type AdminItem } from './api'
 import { postName } from './postOptions'
+import { fullName } from './videoFacts'
 
 // "Refresh drafts from the song": the saved song (the We Sang tab, the master
 // record) into its drafts — every draft post, and a first post on platforms the
@@ -53,25 +54,35 @@ function RefreshDialog({ song, posts, settings, labels, dirty, songTab, onApplie
   const [chosen, setChosen] = useState<Set<string> | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isApplying, setApplying] = useState(false)
+  // The song's videos: a YouTube draft with a Short chosen is filled from the Shorts template.
+  const [videos, setVideos] = useState<SongVideo[]>([])
+  useEffect(() => {
+    api
+      .songVideos(song.id)
+      .then((response) => setVideos(response.videos))
+      .catch(() => undefined)
+  }, [song.id])
 
-  const rows = useMemo(
-    () =>
-      AVAILABLE.flatMap((spec): Row[] => {
-        const fieldLabel = (id: string) => spec.fields.find((field) => field.id === id)?.label ?? id
-        const onPlatform = posts.filter((post) => post.platform === spec.id)
-        // Not on this platform yet: a first post, opt-in.
-        if (onPlatform.length === 0) {
-          const next = assemblePost({ song, platform: spec.id, settings, labels, currentOptions: null })
-          return [{ key: `new:${spec.id}`, spec, name: spec.label, current: null, locked: false, next, lines: changes(null, next, fieldLabel) }]
-        }
-        return onPlatform.map((current, index) => {
-          const next = assemblePost({ song, platform: spec.id, settings, labels, currentOptions: current.options })
-          const name = onPlatform.length > 1 ? `${spec.label} · ${postName(current, index)}` : spec.label
-          return { key: current.id, spec, name, current, locked: current.status !== 'draft', next, lines: changes(current, next, fieldLabel) }
-        })
-      }),
-    [song, posts, settings, labels],
-  )
+  const rows = useMemo(() => {
+    const isShort = (post: Post) => {
+      const video = post.videoName ? videos.find((candidate) => fullName(candidate) === post.videoName) : undefined
+      return post.platform === 'youtube' && video !== undefined && isYoutubeShort(video) === true
+    }
+    return AVAILABLE.flatMap((spec): Row[] => {
+      const fieldLabel = (id: string) => spec.fields.find((field) => field.id === id)?.label ?? id
+      const onPlatform = posts.filter((post) => post.platform === spec.id)
+      // Not on this platform yet: a first post, opt-in.
+      if (onPlatform.length === 0) {
+        const next = assemblePost({ song, platform: spec.id, settings, labels, currentOptions: null })
+        return [{ key: `new:${spec.id}`, spec, name: spec.label, current: null, locked: false, next, lines: changes(null, next, fieldLabel) }]
+      }
+      return onPlatform.map((current, index) => {
+        const next = assemblePost({ song, platform: spec.id, settings, labels, currentOptions: current.options, short: isShort(current) })
+        const name = onPlatform.length > 1 ? `${spec.label} · ${postName(current, index)}` : spec.label
+        return { key: current.id, spec, name, current, locked: current.status !== 'draft', next, lines: changes(current, next, fieldLabel) }
+      })
+    })
+  }, [song, posts, settings, labels, videos])
 
   // Preselected: the drafts that change. New posts are opt-in.
   const selected = chosen ?? new Set(rows.filter((row) => row.current?.status === 'draft' && row.lines.length > 0).map((row) => row.key))

@@ -20,7 +20,7 @@ import { CopyButton, PlatformField } from './platformFields'
 import { optionDefaults, optionSummary } from './postOptions'
 import { ReleaseHistory } from './ReleaseHistory'
 import { VideoSourcePicker } from './VideoSourcePicker'
-import { labelFromVideo, sourceName, sourceProblems } from './videoFacts'
+import { labelFromVideo, sourceIsShort, sourceName, sourceProblems } from './videoFacts'
 
 /** Checks kept for a while: switching tabs back and forth does not ask the platform again. */
 const CHECK_TTL_MS = 10 * 60_000
@@ -92,6 +92,8 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const [errors, setErrors] = useState<FieldErrors>({})
   const [message, setMessage] = useState<string | null>(null)
   const [source, setSource] = useState<VideoSource | null>(null)
+  /** YouTube makes the chosen video a Short: its text follows the Shorts template. */
+  const isShort = post.platform === 'youtube' && source !== null && sourceIsShort(source)
   /** A publish waiting for a second yes: it goes public at once, or the video does not fit. */
   const [confirming, setConfirming] = useState<{ input: ReleaseInput; live: string | null; problems: string[] } | null>(null)
   const [progress, setProgress] = useState<Progress | null>(null)
@@ -196,7 +198,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   function fillFromSong() {
     if (!settings) return
     setBeforeFill({ title, description, tagsText, options })
-    const next = assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options })
+    const next = assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options, short: isShort })
     setTitle(next.title)
     setDescription(next.description)
     setTagsText(next.tags.join(', '))
@@ -204,11 +206,34 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     setMessage(`Filled from the saved song through the ${spec.label} template (Settings → Platforms → ⚙). Edit it freely: it goes out as it is.`)
   }
 
-  /** Saves the draft; `extra`: what a publish adds (the video, a label from it). */
+  /**
+   * Another video: on YouTube a Short and a regular video have their own templates. A text still as the
+   * other template made it follows the new one; a text edited by hand stays.
+   */
+  function chooseSource(next: VideoSource | null) {
+    setSource(next)
+    if (post.platform !== 'youtube' || !settings) return
+    const after = next !== null && sourceIsShort(next)
+    if (after === isShort) return
+    const filled = (short: boolean) => assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options, short }).description
+    if (description !== filled(isShort)) return
+    setDescription(filled(after))
+    setMessage(after ? 'A Short: the text follows the Shorts template (links are not clickable in Shorts).' : 'A regular video: the text follows the videos template, with the links.')
+  }
+
+  /** Saves the draft with its chosen video (Refresh drafts reads its shape); `extra`: what a publish adds (the label from the video). */
   async function save(extra: { label?: string; videoName?: string | null } = {}): Promise<Post | null> {
     setMessage(null)
     try {
-      const saved = await api.savePost(song.id, post.id, { title, description, tags, options, label: label.trim(), ...extra })
+      const saved = await api.savePost(song.id, post.id, {
+        title,
+        description,
+        tags,
+        options,
+        label: label.trim(),
+        ...(source ? { videoName: sourceName(source) } : {}),
+        ...extra,
+      })
       setErrors({})
       onPostChange(saved)
       return saved
@@ -505,7 +530,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
           )}
           <span className="editor-hint">
             Replaces {spec.text.title ? 'the title, ' : ''}the text{spec.text.tags === 'field' ? ', the tags' : ''} from the saved We Sang tab, as “+ Platform” and
-            “Refresh drafts” do.
+            “Refresh drafts” do{post.platform === 'youtube' ? (isShort ? ', with the Shorts template (the video is a Short)' : ', with the videos template') : ''}.
           </span>
         </div>
       )}
@@ -580,7 +605,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
 
       {isDraft && (
         <>
-          {visited && <VideoSourcePicker song={song} platform={post.platform} platformLabel={spec.label} value={source} onChange={setSource} isDisabled={isBusy} />}
+          {visited && <VideoSourcePicker song={song} platform={post.platform} platformLabel={spec.label} value={source} onChange={chooseSource} isDisabled={isBusy} />}
           {spec.note && <p className="editor-hint">{spec.note}</p>}
           {!isConnected && <p className="editor-error">Connect {spec.label} in Settings first.</p>}
         </>

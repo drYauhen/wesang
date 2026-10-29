@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Form, TextField } from '@wesang/ui'
-import { defaultTemplate, distributionPlatform, renderDescription, type OptionValues, type SiteSettings } from '@wesang/shared'
+import { defaultTemplate, distributionPlatform, renderDescription, SHORTS_TEMPLATE, type DescriptionTemplate, type OptionValues, type SiteSettings } from '@wesang/shared'
 import { api } from './api'
 import { PlatformField } from './platformFields'
 import { optionDefaults } from './postOptions'
@@ -63,8 +63,11 @@ export function PlatformSettingsDialog({ platform, settings, labels, onSaved, cl
   const spec = distributionPlatform(platform)
   const account = ACCOUNT_FIELDS[platform]
   const [accountValue, setAccountValue] = useState(account ? (settings[account.key] ?? '') : '')
-  const [template, setTemplate] = useState(settings.templates[platform]?.template ?? '')
-  const [linkLine, setLinkLine] = useState(settings.templates[platform]?.linkLine ?? '')
+  // YouTube has two: regular videos and Shorts (links are not clickable in Shorts).
+  const templateKeys = (platform === 'youtube' ? [platform, SHORTS_TEMPLATE] : [platform]).filter((key) => settings.templates[key])
+  const [templates, setTemplates] = useState<Record<string, DescriptionTemplate>>(() =>
+    Object.fromEntries(templateKeys.map((key) => [key, settings.templates[key]])),
+  )
   // A schedule is per post, never a default.
   const defaultFields = spec?.fields.filter((field) => field.type !== 'datetime') ?? []
   const [defaults, setDefaults] = useState<OptionValues>(() => (spec ? optionDefaults(spec, settings) : {}))
@@ -79,7 +82,7 @@ export function PlatformSettingsDialog({ platform, settings, labels, onSaved, cl
       const next: SiteSettings = {
         ...settings,
         ...(account ? { [account.key]: accountValue.trim() || null } : {}),
-        templates: { ...settings.templates, [platform]: { template, linkLine } },
+        templates: { ...settings.templates, ...templates },
         ...(defaultFields.length > 0 ? { postDefaults: { ...settings.postDefaults, [platform]: defaults } } : {}),
       }
       onSaved(await api.updateSettings(next))
@@ -87,10 +90,10 @@ export function PlatformSettingsDialog({ platform, settings, labels, onSaved, cl
     } catch (cause) {
       const fields = (cause as { fields?: Record<string, string> }).fields
       if (fields && Object.keys(fields).length > 0) {
-        // Field names here are short (template), the server's are full (templates.youtube.template).
+        // Field names here are `<template key>.template`, the server's `templates.<key>.template`.
         setErrors(
           Object.fromEntries(
-            Object.entries(fields).map(([key, value]) => [key.replace(`templates.${platform}.`, '').replace(`postDefaults.${platform}.`, `targets.${platform}.`), value]),
+            Object.entries(fields).map(([key, value]) => [key.replace(/^templates\./, '').replace(`postDefaults.${platform}.`, `targets.${platform}.`), value]),
           ),
         )
       } else setError(cause instanceof Error ? cause.message : 'Could not save.')
@@ -129,57 +132,18 @@ export function PlatformSettingsDialog({ platform, settings, labels, onSaved, cl
         </>
       )}
 
-      {settings.templates[platform] && (
-        <>
-          <h3 className="platform-settings-heading">Description template</h3>
-          <p className="editor-hint">
-            A writing aid: “Fill from the song”, “+ Platform” and “Refresh drafts” build a {spec?.label ?? platform} text from it. After that the
-            text is just text.
-          </p>
-          <TextField
-            name="template"
-            label="Template"
-            description="{body}: the song's text. {links}: one line per link of the song (never this platform's own). {hashtags}: the song's tags as #hashtags. {title}: the title."
-            multiline
-            value={template}
-            onChange={(value) => {
-              setTemplate(value)
-              clear('template')
-            }}
-          />
-          <TextField
-            name="linkLine"
-            label="Link line"
-            description="{label}: the platform name. {url}: the link."
-            value={linkLine}
-            onChange={(value) => {
-              setLinkLine(value)
-              clear('linkLine')
-            }}
-          />
-          {(template !== defaultTemplate(platform).template || linkLine !== defaultTemplate(platform).linkLine) && (
-            <div className="editor-actions">
-              <Button
-                variant="secondary"
-                onPress={() => {
-                  setTemplate(defaultTemplate(platform).template)
-                  setLinkLine(defaultTemplate(platform).linkLine)
-                }}
-              >
-                Use the default
-              </Button>
-              <span className="editor-hint">
-                {spec?.text.linksClickable === false ? 'Links are not clickable here: the default leaves them out.' : ''}
-                {spec && !spec.text.title ? ' No title field here: the default starts with the title.' : ''}
-              </span>
-            </div>
-          )}
-          <div>
-            <p className="editor-hint">Example (a song on YouTube, Suno, Instagram and TikTok, tags “synthwave, neon rain”):</p>
-            <pre className="description-preview">{renderDescription({ template, linkLine, ...EXAMPLE, labels, target: platform })}</pre>
-          </div>
-        </>
-      )}
+      {templateKeys.map((key) => (
+        <TemplateFields
+          key={key}
+          templateKey={key}
+          heading={key === SHORTS_TEMPLATE ? 'Description template: Shorts' : templateKeys.length > 1 ? 'Description template: videos' : 'Description template'}
+          platformLabel={spec?.label ?? platform}
+          value={templates[key]}
+          onChange={(value) => setTemplates((now) => ({ ...now, [key]: value }))}
+          labels={labels}
+          clear={clear}
+        />
+      ))}
 
       {defaultFields.length > 0 && (
         <>
@@ -216,5 +180,71 @@ export function PlatformSettingsDialog({ platform, settings, labels, onSaved, cl
         </Button>
       </div>
     </Form>
+  )
+}
+
+interface TemplateFieldsProps {
+  /** A platform, or SHORTS_TEMPLATE. */
+  templateKey: string
+  heading: string
+  platformLabel: string
+  value: DescriptionTemplate
+  onChange: (value: DescriptionTemplate) => void
+  labels: Record<string, string>
+  clear: (key: string) => void
+}
+
+/** One description template: its text, its link line, Use the default, an example. */
+function TemplateFields({ templateKey, heading, platformLabel, value, onChange, labels, clear }: TemplateFieldsProps) {
+  const isShorts = templateKey === SHORTS_TEMPLATE
+  // The Shorts template is YouTube's: it leaves out the same links.
+  const target = isShorts ? 'youtube' : templateKey
+  const spec = distributionPlatform(target)
+  const fallback = defaultTemplate(templateKey)
+  return (
+    <>
+      <h3 className="platform-settings-heading">{heading}</h3>
+      <p className="editor-hint">
+        {isShorts
+          ? 'For a video YouTube makes a Short (vertical or square, up to 3 minutes): links in its description are not clickable, so by default a line to the profile replaces them. Tags stay in their own field.'
+          : `A writing aid: “Fill from the song”, “+ Platform” and “Refresh drafts” build a ${platformLabel} text from it. After that the text is just text.`}
+      </p>
+      <TextField
+        name={`${templateKey}.template`}
+        label="Template"
+        description="{body}: the song's text. {links}: one line per link of the song (never this platform's own). {hashtags}: the song's tags as #hashtags. {title}: the title."
+        multiline
+        value={value.template}
+        onChange={(template) => {
+          onChange({ ...value, template })
+          clear(`${templateKey}.template`)
+        }}
+      />
+      <TextField
+        name={`${templateKey}.linkLine`}
+        label="Link line"
+        description="{label}: the platform name. {url}: the link."
+        value={value.linkLine}
+        onChange={(linkLine) => {
+          onChange({ ...value, linkLine })
+          clear(`${templateKey}.linkLine`)
+        }}
+      />
+      {(value.template !== fallback.template || value.linkLine !== fallback.linkLine) && (
+        <div className="editor-actions">
+          <Button variant="secondary" onPress={() => onChange(fallback)}>
+            Use the default
+          </Button>
+          <span className="editor-hint">
+            {isShorts || spec?.text.linksClickable === false ? 'Links are not clickable here: the default leaves them out.' : ''}
+            {spec && !spec.text.title ? ' No title field here: the default starts with the title.' : ''}
+          </span>
+        </div>
+      )}
+      <div>
+        <p className="editor-hint">Example (a song on YouTube, Suno, Instagram and TikTok, tags “synthwave, neon rain”):</p>
+        <pre className="description-preview">{renderDescription({ template: value.template, linkLine: value.linkLine, ...EXAMPLE, labels, target })}</pre>
+      </div>
+    </>
   )
 }

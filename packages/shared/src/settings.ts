@@ -68,6 +68,8 @@ export const PROFILE_LINE_DEFAULT = 'More songs and videos on my profile.'
  * The song's own text ({body}) never carries links or calls to action: they belong here.
  */
 export function defaultTemplate(platform: string): DescriptionTemplate {
+  // YouTube Shorts: a title field and a tags field like any YouTube video, but links in the text are not clickable.
+  if (platform === SHORTS_TEMPLATE) return { template: `{body}\n\n${PROFILE_LINE_DEFAULT}`, linkLine: DESCRIPTION_LINK_LINE_DEFAULT }
   const text = distributionPlatform(platform)?.text
   const parts = [text && !text.title ? '{title}' : null, '{body}', text?.linksClickable === false ? PROFILE_LINE_DEFAULT : '{links}', text?.tags === 'hashtags' ? '{hashtags}' : null]
   return { template: parts.filter(Boolean).join('\n\n'), linkLine: DESCRIPTION_LINK_LINE_DEFAULT }
@@ -75,6 +77,15 @@ export function defaultTemplate(platform: string): DescriptionTemplate {
 
 /** Platforms with a template: the ones we publish to. */
 export const TEMPLATE_PLATFORMS = DISTRIBUTION_PLATFORMS.filter((spec) => spec.status === 'available').map((spec) => spec.id)
+
+/** YouTube's second template, for a video YouTube makes a Short (`isYoutubeShort`). */
+export const SHORTS_TEMPLATE = 'youtube-shorts'
+
+/** Every template: one per platform, plus YouTube Shorts. */
+export const TEMPLATE_KEYS = [...TEMPLATE_PLATFORMS, SHORTS_TEMPLATE]
+
+/** The template a post is filled from: YouTube's Shorts one for a Short. */
+export const templateKey = (platform: string, short = false) => (platform === 'youtube' && short ? SHORTS_TEMPLATE : platform)
 
 /** Used for keys not stored yet, so an empty settings table means "all defaults". */
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -86,7 +97,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   deezerArtist: null,
   driveRootFolder: null,
   postDefaults: {},
-  templates: Object.fromEntries(TEMPLATE_PLATFORMS.map((platform) => [platform, defaultTemplate(platform)])),
+  templates: Object.fromEntries(TEMPLATE_KEYS.map((key) => [key, defaultTemplate(key)])),
 }
 
 export const DESCRIPTION_TEMPLATE_MAX = 2000
@@ -161,7 +172,9 @@ function postDefaultsFrom(raw: unknown, errors: Record<string, string>): Record<
  * the profile line. A stored template equal to one of them was never chosen.
  */
 const previousDefaults = (platform: string) =>
-  distributionPlatform(platform)?.text.tags === 'hashtags'
+  platform === SHORTS_TEMPLATE
+    ? []
+    : distributionPlatform(platform)?.text.tags === 'hashtags'
     ? ['{body}\n\n{links}\n\n{hashtags}', '{title}\n\n{body}\n\n{hashtags}']
     : ['{body}\n\n{links}']
 
@@ -186,11 +199,13 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
   const legacy = chosen(parsed.descriptionTemplate)
   const legacyLine = chosen(parsed.descriptionLinkLine)
   const stored = (typeof parsed.templates === 'object' && parsed.templates !== null ? parsed.templates : {}) as Record<string, Partial<DescriptionTemplate>>
-  for (const platform of TEMPLATE_PLATFORMS) {
+  for (const platform of TEMPLATE_KEYS) {
     const own = stored[platform]
+    // The Shorts template came after the single one: never its starting point.
+    const old = platform === SHORTS_TEMPLATE ? null : legacy
     settings.templates[platform] = {
       // A stored template still equal to one of the platform's previous defaults was never chosen: the current default applies.
-      template: isText(own?.template) && !previousDefaults(platform).includes(own.template) ? own.template : (legacy ?? settings.templates[platform].template),
+      template: isText(own?.template) && !previousDefaults(platform).includes(own.template) ? own.template : (old ?? settings.templates[platform].template),
       linkLine: isText(own?.linkLine) ? own.linkLine : (legacyLine ?? settings.templates[platform].linkLine),
     }
   }
@@ -223,7 +238,7 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
 
   const rawTemplates = (typeof data.templates === 'object' && data.templates !== null ? data.templates : {}) as Record<string, Partial<DescriptionTemplate>>
   const templates: Record<string, DescriptionTemplate> = {}
-  for (const platform of TEMPLATE_PLATFORMS) {
+  for (const platform of TEMPLATE_KEYS) {
     const given = rawTemplates[platform] ?? defaultTemplate(platform)
     const template = typeof given.template === 'string' ? given.template.trim() : ''
     const linkLine = typeof given.linkLine === 'string' ? given.linkLine.trim() : ''

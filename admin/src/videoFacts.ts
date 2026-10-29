@@ -3,6 +3,7 @@ import {
   fileExtension,
   formatBytes,
   formatSeconds,
+  isYoutubeShort,
   PLATFORM_REQUIREMENTS,
   requirementsFor,
   videoProblems,
@@ -92,6 +93,14 @@ export function labelFromVideo(name: string): string {
 
 /** The file name of what a publish sends. */
 export const sourceName = (source: VideoSource) => (source.kind === 'file' ? source.file.name : fullName(source.video))
+
+/** Whether YouTube makes this video a Short (see `isYoutubeShort`); a local file by the facts the browser read. */
+export const sourceIsShort = (source: VideoSource) =>
+  isYoutubeShort(
+    source.kind === 'drive'
+      ? source.video
+      : { name: source.file.name, width: source.facts?.width ?? null, height: source.facts?.height ?? null, durationSeconds: source.facts?.durationSeconds ?? null },
+  ) === true
 
 /** Per platform of the registry, what does not fit. */
 export function compatibility(video: DriveVideo): Array<{ platform: string; problems: string[] }> {

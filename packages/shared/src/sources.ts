@@ -67,6 +67,21 @@ export interface DriveVideo {
   modifiedTime: string | null
 }
 
+/** YouTube makes a Short of a vertical or square video up to 3 minutes. */
+export const SHORT_MAX_SECONDS = 180
+
+/**
+ * Whether YouTube makes this video a Short: by its frame and length, or — before Drive knows the
+ * frame — by the aspect mark in its name (`[Video, Teaser, 9x16]`). An unknown length counts as short
+ * enough; null when nothing tells the shape.
+ */
+export function isYoutubeShort(video: { name: string; width: number | null; height: number | null; durationSeconds: number | null }): boolean | null {
+  if (video.durationSeconds !== null && video.durationSeconds > SHORT_MAX_SECONDS) return false
+  if (video.width && video.height) return video.height >= video.width
+  const mark = /\[[^\]]*\b(\d+)x(\d+)\b[^\]]*\]/i.exec(video.name)
+  return mark ? Number(mark[2]) >= Number(mark[1]) : null
+}
+
 /** A video the song is bound to (confirmed), compared with Drive now. */
 export interface SongVideo extends DriveVideo {
   confirmedAt: string
