@@ -8,6 +8,7 @@ How the app uses a song's package `<song>.json`. **Where the package lives and i
 <song>.json (optional) ──► the song = We Sang tab (master record) ──► platform drafts
 ```
 
+- **The package is the source of truth for the song** (Eugene, 2026-10-29). A better text is written in the package, then loaded into the song and the drafts; changing the package is always safe: nothing reads it on its own, and posts already sent or published keep what went out. A hand edit in the app (the song, one platform's draft) is an exception, Eugene's own choice for that place; the next Load from the package replaces the song's fields with the package's (it shows the difference first).
 - **The package holds what has to be written**: the song's title, the text about it, its tags, its languages. Nothing that a rule can compute, nothing per platform.
 - **The song** can be typed by hand or filled from the package (We Sang tab → **Load from the package…**: fills the form, you check and Save).
 - **The platforms are filled from the saved song only**, by rules in the app (`assemblePost`):
