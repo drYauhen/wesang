@@ -155,7 +155,10 @@ export async function updateYoutubeVideo(env: Env, videoId: string, change: Yout
   return (await res.json()) as VideoResource
 }
 
-/** Our YouTube options from the video as it is now (to start editing from the truth). */
+/**
+ * Our YouTube options from the video as it is now (to start editing from the truth). `syntheticMedia` is null when
+ * YouTube does not say (it may leave `containsSyntheticMedia` out of what it returns): never read that as "off".
+ */
 export function youtubeOptions(video: VideoResource): Record<string, string | boolean | null> {
   const publishAt = video.status.publishAt && Date.parse(video.status.publishAt) > Date.now() ? video.status.publishAt : null
   return {
@@ -163,7 +166,7 @@ export function youtubeOptions(video: VideoResource): Record<string, string | bo
     madeForKids: video.status.selfDeclaredMadeForKids ?? video.status.madeForKids ?? false,
     categoryId: video.snippet.categoryId,
     publishAt,
-    syntheticMedia: video.status.containsSyntheticMedia ?? false,
+    syntheticMedia: typeof video.status.containsSyntheticMedia === 'boolean' ? video.status.containsSyntheticMedia : null,
     language: knownLanguage(video.snippet.defaultLanguage),
     audioLanguage: knownLanguage(video.snippet.defaultAudioLanguage),
   }

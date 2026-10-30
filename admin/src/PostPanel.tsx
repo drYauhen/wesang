@@ -471,7 +471,12 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
       if (!title) setTitle(remote.title)
       if (tags.length === 0) setTagsText(remote.tags.join(', '))
       setEditing(true)
-      setMessage(`Current settings loaded from ${spec.label}. The text below is yours; the links are added again by the template.`)
+      const unread = (remote.unknown ?? []).map((key) => spec.fields.find((field) => field.id === key)?.label ?? key)
+      setMessage(
+        `Current settings loaded from ${spec.label}. The text below is yours; the links are added again by the template.${
+          unread.length > 0 ? ` ${spec.label} does not report ${unread.join(', ')}: shown as it was sent from here — check it before Update.` : ''
+        }`,
+      )
     } catch (error) {
       setMessage(error instanceof Error ? error.message : `Could not read the video from ${spec.label}.`)
     } finally {

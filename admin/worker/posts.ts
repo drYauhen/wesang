@@ -302,12 +302,13 @@ posts.get('/:id/posts/:postId/remote', async (c) => {
   try {
     const video = await youtubeVideo(c.env, videoId)
     if (!video) return fail(404, 'YouTube does not know this video (any more).')
-    return c.json({
-      title: video.snippet.title,
-      description: video.snippet.description,
-      tags: video.snippet.tags ?? [],
-      options: youtubeOptions(video) as OptionValues,
-    })
+    const options = youtubeOptions(video) as OptionValues
+    // What YouTube does not tell: what we sent (the post's options), else the upload default — never a silent "off",
+    // which Update would then write back.
+    const unknown = Object.keys(options).filter((key) => options[key] === null && key === 'syntheticMedia')
+    for (const key of unknown) options[key] = post.options[key] ?? true
+    console.log(JSON.stringify({ message: 'YouTube read back', post: post.id, unknown }))
+    return c.json({ title: video.snippet.title, description: video.snippet.description, tags: video.snippet.tags ?? [], options, unknown })
   } catch (error) {
     return upstreamFail(error)
   }
@@ -401,7 +402,7 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
     const remote = youtubeOptions(video)
     if (post.options.privacy && remote.privacy !== post.options.privacy) differences.push(`Visibility on YouTube: ${String(remote.privacy)}`)
     if (typeof post.options.madeForKids === 'boolean' && remote.madeForKids !== post.options.madeForKids) differences.push(`Made for kids on YouTube: ${remote.madeForKids ? 'yes' : 'no'}`)
-    if (typeof post.options.syntheticMedia === 'boolean' && remote.syntheticMedia !== post.options.syntheticMedia) differences.push(`Altered or synthetic content on YouTube: ${remote.syntheticMedia ? 'yes' : 'no'}`)
+    if (typeof post.options.syntheticMedia === 'boolean' && typeof remote.syntheticMedia === 'boolean' && remote.syntheticMedia !== post.options.syntheticMedia) differences.push(`Altered or synthetic content on YouTube: ${remote.syntheticMedia ? 'yes' : 'no'}`)
     if (norm(video.snippet.description) !== norm(post.description)) differences.push('Description: YouTube has a different text.')
     return {
       ...(differences.length > 0 ? result('changed', 'On YouTube, on the connected channel, but different:', differences) : result('ok', 'On YouTube, on the connected channel, as here.')),

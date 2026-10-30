@@ -125,7 +125,7 @@ export const api = {
   /** The song among the artist's releases on Deezer: candidates with their codes (nothing is saved). */
   findRelease: async (itemId: string) => (await request<ReleaseCandidatesResponse>(`/items/${itemId}/release-find`, { method: 'POST' })).candidates,
   remotePost: (itemId: string, postId: string) =>
-    request<{ title: string; description: string; tags: string[]; options: Record<string, string | boolean | null> }>(
+    request<{ title: string; description: string; tags: string[]; options: Record<string, string | boolean | null>; unknown?: string[] }>(
       `/items/${itemId}/posts/${postId}/remote`,
     ),
   checkPost: async (itemId: string, postId: string) =>
