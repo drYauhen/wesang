@@ -1,0 +1,54 @@
+/*
+ * The text is a head (it shrinks, with "…" at its end) and a tail (never shrinks). Characters 7–12 from the end
+ * ("far") and the last 6 ("near") are in the markup twice, at the end of the head and in the tail; the nearest
+ * container's width shows each in one place only:
+ * - 480 px and wider: the tail keeps the last 12;
+ * - default, or no container: the tail keeps the last 6 (the far part ends the head);
+ * - under 280 px: no tail (a plain "…" at the end).
+ * So there is one ellipsis, no letter is ever cut in two, and nothing is measured.
+ */
+.ws-truncate {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: pre;
+  vertical-align: bottom;
+}
+
+.ws-truncate-head {
+  flex: 0 1 auto;
+  min-width: 1.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-truncate-tail {
+  flex: none;
+}
+
+/* Default (no container, or 280–479 px): far in the head, near in the tail. */
+.ws-truncate-near[data-in='head'],
+.ws-truncate-far[data-in='tail'] {
+  display: none;
+}
+
+@container (min-width: 480px) {
+  .ws-truncate-far[data-in='head'] {
+    display: none;
+  }
+
+  .ws-truncate-far[data-in='tail'] {
+    display: inline;
+  }
+}
+
+@container (max-width: 279px) {
+  .ws-truncate-near[data-in='head'] {
+    display: inline;
+  }
+
+  .ws-truncate-tail {
+    display: none;
+  }
+}

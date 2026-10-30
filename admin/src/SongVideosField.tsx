@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Checkbox, DialogTrigger, IconButton, MenuItem, Modal, MoreMenu, Tooltip, TooltipTrigger } from '@wesang/ui'
+import { Button, Checkbox, DialogTrigger, IconButton, MenuItem, Modal, MoreMenu, Tooltip, TooltipTrigger, TruncatedText } from '@wesang/ui'
 import type { DriveSongFolder, DriveVideo, SongVideosResponse } from '@wesang/shared'
 import { api, type AdminItem } from './api'
 import { ConfirmModal } from './ConfirmModal'
@@ -119,7 +119,7 @@ function BindDialog({ title, current, onConfirm, close }: BindDialogProps) {
             {folders?.map((candidate) => (
               <li key={candidate.id} className="import-row" data-added={candidate.itemId ? '' : undefined}>
                 <span className="import-text">
-                  <span className="row-title">{candidate.name}</span>
+                  <TruncatedText>{candidate.name}</TruncatedText>
                   {candidate.itemId && <span className="editor-hint">Bound to “{candidate.itemTitle}”</span>}
                 </span>
                 <Button variant="secondary" isDisabled={Boolean(candidate.itemId)} onPress={() => setFolder({ id: candidate.id, name: candidate.name })}>
@@ -149,7 +149,7 @@ function BindDialog({ title, current, onConfirm, close }: BindDialogProps) {
               <li key={video.fileId} className="import-row">
                 <Checkbox isSelected={checked.has(video.fileId)} onChange={(on) => toggle(video.fileId, on)} aria-label={`Bind ${fullName(video)}`} />
                 <span className="import-text">
-                  <span className="row-title">{fullName(video)}</span>
+                  <TruncatedText>{fullName(video)}</TruncatedText>
                   <span className="editor-hint">{facts(video) || 'Drive has no details yet (still processing?)'}</span>
                 </span>
                 <CompatibilityMark video={video} />
@@ -217,7 +217,7 @@ function VideosBlock({
               {data.videos.map((video) => (
                 <li key={video.fileId} className="import-row" data-added={video.missing ? '' : undefined}>
                   <span className="import-text">
-                    <span className="row-title">{fullName(video)}</span>
+                    <TruncatedText>{fullName(video)}</TruncatedText>
                     <span className="editor-hint">
                       {video.missing ? 'Missing on Drive: deleted or moved out of the folder' : facts(video)}
                       {video.changed && ' · replaced on Drive since it was confirmed'}

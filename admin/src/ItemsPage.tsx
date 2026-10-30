@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BrandIcon, Button, Icon, Link, LinkButton, MenuItem, MenuSection, MenuSeparator, MoreMenu, SortableList, SplitButton, Thumbnail, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
+import { BrandIcon, Button, Icon, Link, LinkButton, MenuItem, MenuSection, MenuSeparator, MoreMenu, SortableList, SplitButton, Thumbnail, ToggleButton, ToggleButtonGroup, TruncatedText } from '@wesang/ui'
 import type { ItemKind } from '@wesang/shared'
 import { SONG_SOURCES, youtubeVideoId } from '@wesang/shared'
 import { api, smallCoverUrl, titleOf, type AdminItem } from './api'
@@ -153,11 +153,9 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
         {(item) => (
           <>
             {/* The picture and the title open the item. */}
-            <Link className="row-open" href={`/items/${item.id}`}>
+            <Link className="row-open" href={`/items/${item.id}`} data-hidden={item.isPublished ? undefined : ''}>
               <Thumbnail src={smallCoverUrl(item)} />
-              <span className="row-title" data-hidden={item.isPublished ? undefined : ''}>
-                {titleOf(item)}
-              </span>
+              <TruncatedText>{titleOf(item)}</TruncatedText>
             </Link>
             {item.isPublished && <Icon name="eye" label="On the site" className="row-visible" />}
             <span className="row-links">

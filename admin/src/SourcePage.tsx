@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BrandIcon, Button, LinkButton, MenuButton, MenuItem, Switch } from '@wesang/ui'
+import { BrandIcon, Button, LinkButton, MenuButton, MenuItem, Switch, TruncatedText } from '@wesang/ui'
 import { SONG_SOURCES, type SourceListResponse, type SourceVideo } from '@wesang/shared'
 import { api, type AdminItem } from './api'
 
@@ -122,7 +122,7 @@ export function SourcePage({ platform, onCreated, onClose }: SourcePageProps) {
               <li key={video.remoteId} className="import-row" data-new={video.itemId ? undefined : ''} data-added={video.itemId ? '' : undefined}>
                 {video.thumbnailUrl ? <img className="import-thumb" src={video.thumbnailUrl} alt="" loading="lazy" /> : <span className="import-thumb" />}
                 <span className="import-text">
-                  <span className="row-title">{video.title}</span>
+                  <TruncatedText>{video.title}</TruncatedText>
                   <span className="editor-hint">
                     {[video.publishedAt, duration(video.durationSeconds), video.privacy && video.privacy !== 'public' ? video.privacy : null]
                       .filter(Boolean)

@@ -42,6 +42,8 @@
 }
 
 .ws-sortable-content {
+  /* A row's content: its text adapts to the row (container queries), not to the screen. */
+  container-type: inline-size;
   display: flex;
   flex: 1;
   align-items: center;

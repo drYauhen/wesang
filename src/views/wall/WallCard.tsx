@@ -1,4 +1,4 @@
-import { BrandIcon } from '@wesang/ui'
+import { BrandIcon, TruncatedText } from '@wesang/ui'
 import type { Item } from '@wesang/shared'
 import { useRef, useState } from 'react'
 import { ItemLinksButton } from '../../components/ItemLinksButton'
@@ -75,7 +75,7 @@ export function WallCard({ item, isActive, onActivate, onMeasure, frameIntervalM
           />
         )}
         <div className="wall-card-overlay">
-          <span className="wall-card-title">{item.title}</span>
+          <TruncatedText className="wall-card-title">{item.title}</TruncatedText>
           <span className="wall-card-platforms">
             {item.links.map((link) => (
               <BrandIcon key={link.platform} brand={link.platform} label={link.label} />

@@ -621,7 +621,7 @@ body {
   grid-column: 1 / -1;
 }
 
-.row-title[data-hidden] {
+.row-open[data-hidden] {
   color: var(--ws-text-muted);
 }
 
@@ -672,6 +672,7 @@ body {
 }
 
 .import-text {
+  container-type: inline-size;
   display: grid;
   flex: 1;
   min-width: 0;
@@ -683,6 +684,7 @@ body {
 
 /* Song page: one tab per platform + the We Sang tab. */
 .song-heading {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -691,11 +693,19 @@ body {
 }
 
 .song-title {
+  min-width: 0;
+  max-width: 100%;
   margin: 0;
+}
+
+/* A post's own label in its sub-tab: long ones truncate. */
+.post-tab-name {
+  max-width: 14em;
 }
 
 /* The song's title is the song switcher: heading-sized, quiet until hovered (beats the button's own variant styles). */
 .song-heading .song-title .song-switch {
+  max-width: 100%;
   border-color: transparent;
   background: transparent;
   font-size: var(--ws-font-size-lg);

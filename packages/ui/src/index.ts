@@ -25,6 +25,7 @@ export { ToggleButton, type ToggleButtonProps } from './components/ToggleButton'
 export { ToggleButtonGroup, type ToggleButtonGroupProps } from './components/ToggleButtonGroup'
 export { Thumbnail, type ThumbnailProps } from './components/Thumbnail'
 export { Tooltip, TooltipTrigger, type TooltipProps, type TooltipTriggerProps } from './components/Tooltip'
+export { TruncatedText, type TruncatedTextProps } from './components/TruncatedText'
 export { VisuallyHidden, type VisuallyHiddenProps } from './components/VisuallyHidden'
 // Lets every component with `href` (LinkButton, Menu items…) navigate through the app's own router.
 export { RouterProvider } from 'react-aria-components'

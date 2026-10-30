@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button, LinkButton, Modal, TextField } from '@wesang/ui'
+import { Button, LinkButton, Modal, TextField, TruncatedText } from '@wesang/ui'
 import { sameTitle, type AdminItem, type DriveSongFolder } from '@wesang/shared'
 import { api, titleOf } from './api'
 import { songFromFolder } from './songFromFolder'
@@ -118,7 +118,7 @@ function NewSongChooser({ songs, close, onCreated }: { songs: AdminItem[]; close
             {fresh.map(({ folder }) => (
               <li key={folder.id} className="import-row">
                 <span className="import-text">
-                  <span className="row-title">{folder.name}</span>
+                  <TruncatedText>{folder.name}</TruncatedText>
                   <span className="editor-hint">Changed {new Date(folder.modifiedTime).toLocaleDateString()}</span>
                 </span>
                 <Button variant="secondary" isDisabled={busy !== null} onPress={() => void fromFolder(folder)}>
@@ -140,7 +140,7 @@ function NewSongChooser({ songs, close, onCreated }: { songs: AdminItem[]; close
                   {existing.map(({ folder, bound, sameName }) => (
                     <li key={folder.id} className="import-row" data-added="">
                       <span className="import-text">
-                        <span className="row-title">{folder.name}</span>
+                        <TruncatedText>{folder.name}</TruncatedText>
                         <span className="editor-hint">
                           {bound
                             ? `Bound to “${bound.title || 'Untitled song'}”`

@@ -1,5 +1,7 @@
 .ws-menu-popover {
   min-width: 160px;
+  /* Long items truncate (TruncatedText) instead of widening the menu. */
+  max-width: min(360px, calc(100vw - 2 * var(--ws-space-4)));
   max-height: min(60vh, 480px);
   overflow-y: auto;
   padding: var(--ws-space-1);

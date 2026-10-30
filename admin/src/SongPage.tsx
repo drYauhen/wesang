@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BrandIcon, Button, MenuButton, MenuItem, Tab, TabList, TabPanel, Tabs, Thumbnail, VisuallyHidden } from '@wesang/ui'
+import { BrandIcon, Button, MenuButton, MenuItem, Tab, TabList, TabPanel, Tabs, Thumbnail, TruncatedText, VisuallyHidden } from '@wesang/ui'
 import { assemblePost, DISTRIBUTION_PLATFORMS, type Connection, type Post, type SiteSettings } from '@wesang/shared'
 import { api, smallCoverUrl, titleOf, type AdminItem, type Platform } from './api'
 import { ItemEditor } from './ItemEditor'
@@ -127,7 +127,7 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
             label={
               <>
                 <Thumbnail src={smallCoverUrl(song)} />
-                {titleOf(song)}
+                <TruncatedText>{titleOf(song)}</TruncatedText>
               </>
             }
             aria-label={`${titleOf(song)}: switch to another song`}
@@ -138,7 +138,7 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
             {songs.map((other) => (
               <MenuItem key={other.id} id={other.id} textValue={titleOf(other)}>
                 <Thumbnail src={smallCoverUrl(other)} size="sm" />
-                {titleOf(other)}
+                <TruncatedText>{titleOf(other)}</TruncatedText>
                 {!other.isPublished && <span className="song-switch-hidden"> · hidden</span>}
               </MenuItem>
             ))}
@@ -225,7 +225,7 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
                     <TabList aria-label={`${platformLabel(platform)} posts`} className="post-tabs">
                       {list.map((post, index) => (
                         <Tab key={post.id} id={post.id} href={path(platform, post.id)}>
-                          {postName(post, index)}
+                          <TruncatedText className="post-tab-name">{postName(post, index)}</TruncatedText>
                           {statusMark(post)}
                           {dirtyMark(dirty[post.id])}
                         </Tab>

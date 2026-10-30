@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, TextField } from '@wesang/ui'
+import { Button, TextField, TruncatedText } from '@wesang/ui'
 import type { ReleaseCandidate, ReleaseStore } from '@wesang/shared'
 import { api, type AdminItem } from './api'
 import { storeCoverAtSize } from './coverImage'
@@ -104,7 +104,7 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
                 <li key={`${candidate.upc}-${candidate.isrc}`} className="release-store" data-found="">
                   {candidate.coverUrl ? <img className="release-cover" src={candidate.coverUrl} alt="" /> : <span className="release-cover" />}
                   <span className="release-store-text">
-                    <span className="row-title">{[candidate.album, candidate.recordType, candidate.releaseDate].filter(Boolean).join(' · ')}</span>
+                    <TruncatedText>{[candidate.album, candidate.recordType, candidate.releaseDate].filter(Boolean).join(' · ')}</TruncatedText>
                     <span className="editor-hint">
                       {candidate.title !== candidate.album && `${candidate.title} · `}ISRC {candidate.isrc ?? '—'} · UPC {candidate.upc ?? '—'}
                     </span>

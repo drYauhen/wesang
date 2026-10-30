@@ -61,6 +61,7 @@
 }
 
 .wall-card-overlay {
+  container-type: inline-size;
   position: absolute;
   inset-inline: 0;
   inset-block-end: 0;
@@ -76,9 +77,6 @@
 
 .wall-card-title {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-weight: var(--ws-font-weight-medium);
 }
 
