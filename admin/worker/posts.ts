@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import {
   checkOptions,
   distributionPlatform,
+  isClipKind,
   POST_LABEL_MAX,
   validatePostInput,
   youtubeVideoId,
@@ -35,6 +36,7 @@ interface PostRow {
   video_name: string | null
   video_file_id: string | null
   remote_video: string | null
+  clip_kind: string | null
   title: string
   description: string
   tags: string
@@ -56,6 +58,7 @@ const toPost = (row: PostRow): Post => ({
   videoName: row.video_name,
   videoFileId: row.video_file_id,
   remoteVideo: row.remote_video ? (JSON.parse(row.remote_video) as Post['remoteVideo']) : null,
+  clipKind: isClipKind(row.clip_kind) ? row.clip_kind : null,
   title: row.title,
   description: row.description,
   tags: JSON.parse(row.tags) as string[],
@@ -143,18 +146,20 @@ posts.post('/:id/posts', async (c) => {
   if (!(await isSong(db, id))) return fail(404, 'No such song.')
   const result = validatePostInput(platform, body)
   if (!result.ok) return fail(422, 'Invalid input', result.errors as Record<string, string>)
-  const { title, description, tags, options, label = '', videoName = null, videoFileId = null } = result.value
+  const { title, description, tags, options, label = '', videoName = null, videoFileId = null, clipKind = null } = result.value
   const postId = crypto.randomUUID()
   await db
-    .prepare('INSERT INTO posts (id, item_id, platform, label, title, description, tags, options, video_name, video_file_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(postId, id, platform, label, title, description, JSON.stringify(tags), JSON.stringify(options), videoName, videoFileId)
+    .prepare(
+      'INSERT INTO posts (id, item_id, platform, label, title, description, tags, options, video_name, video_file_id, clip_kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    )
+    .bind(postId, id, platform, label, title, description, JSON.stringify(tags), JSON.stringify(options), videoName, videoFileId, clipKind)
     .run()
   return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! }, 201)
 })
 
 /**
- * Body: PostInput (saves a draft: text, options, label, video), { label } (any
- * post), { remoteUrl } for a sent post (a TikTok draft posted in the app: its public link),
+ * Body: PostInput (saves a draft: text, options, label, video, kind of clip), { label } or
+ * { clipKind } (any post: ours), { remoteUrl } for a sent post (a TikTok draft posted in the app: its public link),
  * or { status: 'draft' } for a sent post, or a published one gone from the platform (back to a draft, to publish it again).
  */
 posts.put('/:id/posts/:postId', async (c) => {
@@ -204,6 +209,14 @@ posts.put('/:id/posts/:postId', async (c) => {
     return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
   }
 
+  // Only what the clip is: ours, any post may change it (it only steers the template).
+  if ('clipKind' in body && body.description === undefined) {
+    const clipKind = body.clipKind === null ? null : isClipKind(body.clipKind) ? body.clipKind : undefined
+    if (clipKind === undefined) return fail(422, 'Invalid input', { clipKind: 'Unknown kind of clip.' })
+    await db.prepare(`UPDATE posts SET clip_kind = ?, updated_at = ${NOW} WHERE id = ?`).bind(clipKind, existing.id).run()
+    return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
+  }
+
   // Only the label: ours, any post may change it.
   if (typeof body.label === 'string' && body.description === undefined) {
     const label = body.label.trim()
@@ -217,12 +230,13 @@ posts.put('/:id/posts/:postId', async (c) => {
   }
   const result = validatePostInput(platform, body)
   if (!result.ok) return fail(422, 'Invalid input', result.errors as Record<string, string>)
-  const { title, description, tags, options, label, videoName, videoFileId } = result.value
+  const { title, description, tags, options, label, videoName, videoFileId, clipKind } = result.value
   await db
     .prepare(
       `UPDATE posts SET title = ?, description = ?, tags = ?, options = ?, label = COALESCE(?, label),
          video_name = CASE WHEN ? THEN ? ELSE video_name END,
-         video_file_id = CASE WHEN ? THEN ? ELSE video_file_id END, updated_at = ${NOW} WHERE id = ?`,
+         video_file_id = CASE WHEN ? THEN ? ELSE video_file_id END,
+         clip_kind = CASE WHEN ? THEN ? ELSE clip_kind END, updated_at = ${NOW} WHERE id = ?`,
     )
     .bind(
       title,
@@ -234,6 +248,8 @@ posts.put('/:id/posts/:postId', async (c) => {
       videoName ?? null,
       videoFileId !== undefined ? 1 : 0,
       videoFileId ?? null,
+      clipKind !== undefined ? 1 : 0,
+      clipKind ?? null,
       existing.id,
     )
     .run()

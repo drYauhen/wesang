@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { BrandIcon, Button, Checkbox, Form, MenuItem, Modal, MoreMenu, ProgressBar, TextField } from '@wesang/ui'
+import { BrandIcon, Button, Checkbox, Form, MenuItem, Modal, MoreMenu, ProgressBar, Select, TextField } from '@wesang/ui'
 import {
   assemblePost,
+  CLIP_KINDS,
+  DEFAULT_CLIP_KIND,
   distributionPlatform,
   isYoutubeShort,
   parseTags,
   publicAtOnce,
   validateRelease,
+  type ClipKind,
   type FieldErrors,
   type OptionValues,
   type Post,
@@ -95,6 +98,10 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const [errors, setErrors] = useState<FieldErrors>({})
   const [message, setMessage] = useState<string | null>(null)
   const [source, setSource] = useState<VideoSource | null>(null)
+  /** What the clip is: the template's closing line follows it. */
+  const [clipKind, setClipKind] = useState<ClipKind>(post.clipKind ?? DEFAULT_CLIP_KIND)
+  /** Chosen here: a video's name no longer guesses it. */
+  const kindChosen = useRef(post.clipKind !== null)
   /** The song's videos on Drive (We Sang tab → Videos), still there; null while loading. */
   const [videos, setVideos] = useState<SongVideo[] | null>(null)
   /** The post's own video among them (saved with the draft, kept when it went out). */
@@ -208,6 +215,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   // Unsaved = an editable tab whose fields differ from the post as saved.
   const isDirty =
     label.trim() !== post.label ||
+    (isDraft && clipKind !== (post.clipKind ?? DEFAULT_CLIP_KIND)) ||
     (isEditable &&
     (title !== post.title ||
       description !== post.description ||
@@ -229,7 +237,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   function fillFromSong() {
     if (!settings) return
     setBeforeFill({ title, description, tagsText, options })
-    const next = assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options, short: isShort })
+    const next = assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options, short: isShort, clipKind })
     setTitle(next.title)
     setDescription(next.description)
     setTagsText(next.tags.join(', '))
@@ -243,7 +251,23 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
    */
   function chooseSource(next: VideoSource | null) {
     setSource(next)
-    followShape(next !== null && sourceIsShort(next))
+    // A video marked Teaser ("[Video, Teaser, 9x16]") is a teaser of the song, until the tab says otherwise.
+    const kind = !kindChosen.current && next ? (/\bteaser\b/i.test(sourceName(next)) ? 'song-teaser' : DEFAULT_CLIP_KIND) : clipKind
+    if (kind !== clipKind) setClipKind(kind)
+    follow({ short: next !== null && sourceIsShort(next), kind })
+  }
+
+  /** What the clip is: a draft saves it with Save draft, a post that went out at once (ours, nothing is sent). */
+  async function chooseKind(kind: ClipKind) {
+    kindChosen.current = true
+    setClipKind(kind)
+    follow({ kind })
+    if (isDraft) return
+    try {
+      onPostChange(await api.savePost(song.id, post.id, { clipKind: kind }))
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not save what the clip is.')
+    }
   }
   useEffect(() => {
     videosLoaded.current = (usable) => {
@@ -254,12 +278,28 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     }
   })
 
-  function followShape(after: boolean) {
-    if (post.platform !== 'youtube' || !settings || after === isShort) return
-    const filled = (short: boolean) => assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options, short }).description
-    if (description !== filled(isShort)) return
-    setDescription(filled(after))
-    setMessage(after ? 'A Short: the text follows the Shorts template (links are not clickable in Shorts).' : 'A regular video: the text follows the videos template, with the links.')
+  /**
+   * Another video or kind of clip: on YouTube a Short and a regular video have their own templates, and the closing line
+   * follows what the clip is. A text still as the template made it follows; a text edited by hand stays.
+   */
+  function follow(next: { short?: boolean; kind?: ClipKind }) {
+    if (!settings || !isEditable) return
+    const short = post.platform === 'youtube' && (next.short ?? isShort)
+    const kind = next.kind ?? clipKind
+    if (short === isShort && kind === clipKind) return
+    const filled = (asShort: boolean, asKind: ClipKind) =>
+      assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options, short: asShort, clipKind: asKind }).description
+    if (description !== filled(isShort, clipKind)) return
+    const after = filled(short, kind)
+    if (after === description) return
+    setDescription(after)
+    setMessage(
+      short !== isShort
+        ? short
+          ? 'A Short: the text follows the Shorts template (links are not clickable in Shorts).'
+          : 'A regular video: the text follows the videos template, with the links.'
+        : `${CLIP_KINDS.find((entry) => entry.id === kind)?.label}: the closing line follows (Settings → Calls to action).`,
+    )
   }
 
   /** Saves the draft with its chosen video (Refresh drafts reads its shape); `extra`: what a publish adds (the label from the video). */
@@ -273,6 +313,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
         options,
         label: label.trim(),
         ...(source ? { videoName: sourceName(source), videoFileId: source.kind === 'drive' ? source.video.fileId : null } : {}),
+        clipKind,
         ...extra,
       })
       setErrors({})
@@ -540,6 +581,18 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
           </Button>
         )}
       </div>
+
+      <Select
+        name="clipKind"
+        label="What this clip is"
+        description={`Ours: the template’s closing line follows it where links are not clickable (Settings → Calls to action). The song’s text never says it.${
+          isDraft ? '' : ' Saved at once; the text changes only with Edit.'
+        }`}
+        options={CLIP_KINDS.map((kind) => ({ id: kind.id, label: kind.label }))}
+        value={clipKind}
+        isDisabled={isBusy}
+        onChange={(id) => void chooseKind(id as ClipKind)}
+      />
 
       {!isDraft && (
         <div className="post-check" data-state={check && 'state' in check ? check.state : 'checking'} role="status">

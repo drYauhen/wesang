@@ -6,6 +6,7 @@
 import { renderDescription } from '../description.ts'
 import { distributionPlatform, VIDEO_LANGUAGES, type OptionValues, type PostInput } from '../distribute.ts'
 import { requirementsFor } from '../requirements.ts'
+import { DEFAULT_CLIP_KIND, type ClipKind } from '../clip.ts'
 import { templateKey, type SiteSettings } from '../settings.ts'
 
 /** What a post is made of: the song as saved. */
@@ -29,12 +30,14 @@ export interface AssembleInput {
   currentOptions: OptionValues | null
   /** The post's video is a YouTube Short (`isYoutubeShort`): YouTube's Shorts template. */
   short?: boolean
+  /** What the clip is: the closing line ({more}); none = the whole song. */
+  clipKind?: ClipKind | null
 }
 
 const known = (value: string | null | undefined) => (value && VIDEO_LANGUAGES.some((entry) => entry.id === value) ? value : null)
 
 /** The post the song makes on one platform: title where it has one, the template's text, tags where they are a field, options. */
-export function assemblePost({ song, platform, settings, labels, currentOptions, short }: AssembleInput): PostInput {
+export function assemblePost({ song, platform, settings, labels, currentOptions, short, clipKind }: AssembleInput): PostInput {
   const spec = distributionPlatform(platform)
   if (!spec) throw new Error(`Unknown platform ${platform}.`)
   const template = settings.templates[templateKey(platform, short)]
@@ -48,6 +51,7 @@ export function assemblePost({ song, platform, settings, labels, currentOptions,
     links: song.links,
     labels,
     tags: hashtagLimit === undefined ? song.tags : song.tags.slice(0, hashtagLimit),
+    more: settings.closingLines[clipKind ?? DEFAULT_CLIP_KIND],
     target: platform,
   })
 

@@ -1,5 +1,6 @@
 import type {
   AdminItem,
+  ClipKind,
   AdminItemListResponse,
   AdminItemResponse,
   ErrorResponse,
@@ -104,7 +105,7 @@ export const api = {
   /** A new draft of the song on a platform (one more, if there are posts there already). */
   createPost: async (itemId: string, platform: string, input: PostInput) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts`, { method: 'POST', body: json({ ...input, platform }) })).post,
-  savePost: async (itemId: string, postId: string, input: PostInput | { remoteUrl: string } | { label: string } | { status: 'draft' }) =>
+  savePost: async (itemId: string, postId: string, input: PostInput | { remoteUrl: string } | { label: string } | { status: 'draft' } | { clipKind: ClipKind | null }) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}`, { method: 'PUT', body: json(input) })).post,
   /** Deletes the published post's video on the platform (YouTube) for good; the post comes back a draft. */
   deleteRemotePost: async (itemId: string, postId: string) =>

@@ -13,7 +13,7 @@ import { optionDefaults } from './postOptions'
 /** The template example: a song with these links and tags. */
 const EXAMPLE = {
   title: 'Neon Rain',
-  body: 'A song about a city that never sleeps.',
+  body: 'A city that never sleeps, and two people who never call.',
   tags: ['synthwave', 'neon rain'],
   links: [
     { platform: 'youtube', url: 'https://www.youtube.com/watch?v=…' },
@@ -141,6 +141,7 @@ export function PlatformSettingsDialog({ platform, settings, labels, onSaved, cl
           value={templates[key]}
           onChange={(value) => setTemplates((now) => ({ ...now, [key]: value }))}
           labels={labels}
+          more={settings.closingLines.full}
           clear={clear}
         />
       ))}
@@ -191,11 +192,13 @@ interface TemplateFieldsProps {
   value: DescriptionTemplate
   onChange: (value: DescriptionTemplate) => void
   labels: Record<string, string>
+  /** The example's {more}: the whole song's closing line. */
+  more: string
   clear: (key: string) => void
 }
 
 /** One description template: its text, its link line, Use the default, an example. */
-function TemplateFields({ templateKey, heading, platformLabel, value, onChange, labels, clear }: TemplateFieldsProps) {
+function TemplateFields({ templateKey, heading, platformLabel, value, onChange, labels, more, clear }: TemplateFieldsProps) {
   const isShorts = templateKey === SHORTS_TEMPLATE
   // The Shorts template is YouTube's: it leaves out the same links.
   const target = isShorts ? 'youtube' : templateKey
@@ -206,13 +209,13 @@ function TemplateFields({ templateKey, heading, platformLabel, value, onChange, 
       <h3 className="platform-settings-heading">{heading}</h3>
       <p className="editor-hint">
         {isShorts
-          ? 'For a video YouTube makes a Short (vertical or square, up to 3 minutes): links in its description are not clickable, so by default a line to the profile replaces them. Tags stay in their own field.'
+          ? 'For a video YouTube makes a Short (vertical or square, up to 3 minutes): links in its description are not clickable, so by default the closing line for what the clip is ({more}) replaces them. Tags stay in their own field.'
           : `A writing aid: “Fill from the song”, “+ Platform” and “Refresh drafts” build a ${platformLabel} text from it. After that the text is just text.`}
       </p>
       <TextField
         name={`${templateKey}.template`}
         label="Template"
-        description="{body}: the song's text. {links}: one line per link of the song (never this platform's own). {hashtags}: the song's tags as #hashtags. {title}: the title."
+        description="{body}: the song's text. {links}: one line per link of the song (never this platform's own). {more}: the closing line for what the clip is (Settings → Calls to action). {hashtags}: the song's tags as #hashtags. {title}: the title."
         multiline
         value={value.template}
         onChange={(template) => {
@@ -243,7 +246,7 @@ function TemplateFields({ templateKey, heading, platformLabel, value, onChange, 
       )}
       <div>
         <p className="editor-hint">Example (a song on YouTube, Suno, Instagram and TikTok, tags “synthwave, neon rain”):</p>
-        <pre className="description-preview">{renderDescription({ template: value.template, linkLine: value.linkLine, ...EXAMPLE, labels, target })}</pre>
+        <pre className="description-preview">{renderDescription({ template: value.template, linkLine: value.linkLine, ...EXAMPLE, labels, more, target })}</pre>
       </div>
     </>
   )

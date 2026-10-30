@@ -77,7 +77,7 @@ function RefreshDialog({ song, posts, settings, labels, dirty, songTab, onApplie
         return [{ key: `new:${spec.id}`, spec, name: spec.label, current: null, locked: false, next, lines: changes(null, next, fieldLabel) }]
       }
       return onPlatform.map((current, index) => {
-        const next = assemblePost({ song, platform: spec.id, settings, labels, currentOptions: current.options, short: isShort(current) })
+        const next = assemblePost({ song, platform: spec.id, settings, labels, currentOptions: current.options, short: isShort(current), clipKind: current.clipKind })
         const name = onPlatform.length > 1 ? `${spec.label} · ${postName(current, index)}` : spec.label
         return { key: current.id, spec, name, current, locked: current.status !== 'draft', next, lines: changes(current, next, fieldLabel) }
       })

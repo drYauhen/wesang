@@ -14,7 +14,7 @@ export const samePlace = (target: string): string[] => SAME_PLACE[target] ?? [ta
 export const DESCRIPTION_LINK_LINE_DEFAULT = '{label}: {url}'
 
 export interface DescriptionInput {
-  /** Placeholders: {title}, {body}, {links}, {hashtags}. */
+  /** Placeholders: {title}, {body}, {links}, {hashtags}, {more}. */
   template: string
   /** One line per link. Placeholders: {label}, {url}. */
   linkLine: string
@@ -26,6 +26,8 @@ export interface DescriptionInput {
   labels: Record<string, string>
   /** For {hashtags}. */
   tags?: string[]
+  /** For {more}: the closing line for what the clip is (Settings → Calls to action). */
+  more?: string
   /** Platform the description is for (its own links are left out); null = all links. */
   target: string | null
 }
@@ -57,7 +59,7 @@ export const titleLine = (title: string) => {
   return !text || /[.!?…]["'”’»)\]]*$/u.test(text) ? text : `${text}.`
 }
 
-export function renderDescription({ template, linkLine, title, body, links, labels, tags = [], target }: DescriptionInput): string {
+export function renderDescription({ template, linkLine, title, body, links, labels, tags = [], more = '', target }: DescriptionInput): string {
   const own = target ? samePlace(target) : []
   const lines = links
     .filter((link) => !own.includes(link.platform))
@@ -67,6 +69,7 @@ export function renderDescription({ template, linkLine, title, body, links, labe
     .replaceAll('{body}', body.trim())
     .replaceAll('{links}', lines.join('\n'))
     .replaceAll('{hashtags}', hashtags(tags))
+    .replaceAll('{more}', more.trim())
     // Empty parts leave blank lines behind.
     .replace(/[ \t]+$/gm, '')
     .replace(/\n{3,}/g, '\n\n')

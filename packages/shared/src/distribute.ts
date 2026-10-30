@@ -2,6 +2,7 @@
 // Platforms are described as data, so the admin form renders their fields and
 // limits by itself; adding a platform = a spec here + an adapter in the admin Worker.
 
+import { isClipKind, type ClipKind } from './clip.ts'
 import type { Validation } from './admin.ts'
 import { requirementsFor } from './requirements.ts'
 
@@ -453,6 +454,8 @@ export interface Post {
   videoFileId: string | null
   /** The video as the platform reports it once out (YouTube: frame and length; never changes there); null = not read yet. */
   remoteVideo: RemoteVideo | null
+  /** What the clip is (ours): the template's closing line follows it; null = not said (the whole song). */
+  clipKind: ClipKind | null
   title: string
   description: string
   tags: string[]
@@ -494,6 +497,7 @@ export interface PostInput {
   label?: string
   videoName?: string | null
   videoFileId?: string | null
+  clipKind?: ClipKind | null
 }
 
 export const POST_LABEL_MAX = 40
@@ -516,8 +520,10 @@ export function validatePostInput(platform: string, raw: unknown): Validation<Po
   if (label && label.length > POST_LABEL_MAX) errors.label = `At most ${POST_LABEL_MAX} characters.`
   const videoName = typeof data.videoName === 'string' ? data.videoName.slice(0, 300) : data.videoName === null ? null : undefined
   const videoFileId = typeof data.videoFileId === 'string' ? data.videoFileId.slice(0, 200) : data.videoFileId === null ? null : undefined
+  const clipKind = isClipKind(data.clipKind) ? data.clipKind : data.clipKind === null ? null : undefined
+  if (data.clipKind !== undefined && clipKind === undefined) errors.clipKind = 'Unknown kind of clip.'
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { title, description, tags, options, label, videoName, videoFileId } }
+  return { ok: true, value: { title, description, tags, options, label, videoName, videoFileId, clipKind } }
 }
 
 /**

@@ -1,6 +1,7 @@
 // Site settings: edited in the admin, read by the public site without a redeploy.
 
 import type { Validation } from './admin.ts'
+import { CLIP_KINDS, CLOSING_LINE_MAX, DEFAULT_CLOSING_LINES, type ClipKind } from './clip.ts'
 import { DESCRIPTION_LINK_LINE_DEFAULT } from './description.ts'
 import { checkOptions, DISTRIBUTION_PLATFORMS, distributionPlatform, type OptionValues } from './distribute.ts'
 
@@ -22,7 +23,7 @@ export function frameSpeed(id: string): FrameSpeed {
 
 /** A platform's description template (used by assemblePost: Fill from the song, + Platform, Refresh drafts). */
 export interface DescriptionTemplate {
-  /** {title}, {body}, {links}, {hashtags}. */
+  /** {title}, {body}, {links}, {hashtags}, {more}. */
   template: string
   /** One line of {links}: {label}, {url}. */
   linkLine: string
@@ -40,6 +41,8 @@ export interface SiteSettings {
   facebookPage: string | null
   /** Description template per platform we publish to. */
   templates: Record<string, DescriptionTemplate>
+  /** {more}: the closing line by what the clip is, where links are not clickable. */
+  closingLines: Record<ClipKind, string>
   /** The project's artist on Deezer (numeric id): Find codes looks for the song among its releases. */
   deezerArtist: string | null
   /** Google Drive folder id of the songs' root folder (shared with the service account). */
@@ -59,19 +62,19 @@ export interface PublicSettingsResponse {
   settings: PublicSettings
 }
 
-/** Where links cannot be clicked, the text sends people to the profile instead (its link in bio). */
-export const PROFILE_LINE_DEFAULT = 'More songs and videos on my profile.'
+/** Where links cannot be clicked, the text sends people to the profile instead (its link in bio): the whole song's closing line. */
+export const PROFILE_LINE_DEFAULT = DEFAULT_CLOSING_LINES.full
 
 /**
  * The default template from what the platform's text is: no title field → the title opens the text;
- * links clickable → the song's links, else a line pointing to the profile; tags as hashtags → they close it.
+ * links clickable → the song's links, else the closing line for what the clip is ({more}); tags as hashtags → they close it.
  * The song's own text ({body}) never carries links or calls to action: they belong here.
  */
 export function defaultTemplate(platform: string): DescriptionTemplate {
   // YouTube Shorts: a title field and a tags field like any YouTube video, but links in the text are not clickable.
-  if (platform === SHORTS_TEMPLATE) return { template: `{body}\n\n${PROFILE_LINE_DEFAULT}`, linkLine: DESCRIPTION_LINK_LINE_DEFAULT }
+  if (platform === SHORTS_TEMPLATE) return { template: '{body}\n\n{more}', linkLine: DESCRIPTION_LINK_LINE_DEFAULT }
   const text = distributionPlatform(platform)?.text
-  const parts = [text && !text.title ? '{title}' : null, '{body}', text?.linksClickable === false ? PROFILE_LINE_DEFAULT : '{links}', text?.tags === 'hashtags' ? '{hashtags}' : null]
+  const parts = [text && !text.title ? '{title}' : null, '{body}', text?.linksClickable === false ? '{more}' : '{links}', text?.tags === 'hashtags' ? '{hashtags}' : null]
   return { template: parts.filter(Boolean).join('\n\n'), linkLine: DESCRIPTION_LINK_LINE_DEFAULT }
 }
 
@@ -98,6 +101,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   driveRootFolder: null,
   postDefaults: {},
   templates: Object.fromEntries(TEMPLATE_KEYS.map((key) => [key, defaultTemplate(key)])),
+  closingLines: { ...DEFAULT_CLOSING_LINES },
 }
 
 export const DESCRIPTION_TEMPLATE_MAX = 2000
@@ -180,7 +184,7 @@ const previousDefaults = (platform: string) =>
 
 /** Stored rows (key → JSON value) merged onto the defaults; unknown or invalid values are ignored. */
 export function settingsFromRows(rows: Array<{ key: string; value: string }>): SiteSettings {
-  const settings: SiteSettings = { ...DEFAULT_SETTINGS, templates: { ...DEFAULT_SETTINGS.templates } }
+  const settings: SiteSettings = { ...DEFAULT_SETTINGS, templates: { ...DEFAULT_SETTINGS.templates }, closingLines: { ...DEFAULT_SETTINGS.closingLines } }
   const parsed = Object.fromEntries(rows.map(({ key, value }) => [key, JSON.parse(value) as unknown]))
   if (typeof parsed.wallFrameSpeed === 'string' && FRAME_SPEEDS.some((speed) => speed.id === parsed.wallFrameSpeed)) {
     settings.wallFrameSpeed = parsed.wallFrameSpeed as FrameSpeedId
@@ -203,11 +207,18 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
     const own = stored[platform]
     // The Shorts template came after the single one: never its starting point.
     const old = platform === SHORTS_TEMPLATE ? null : legacy
+    // Before {more} (2026-10-29) the profile line was written out: it is {more} now, whatever the clip.
+    const text = isText(own?.template) ? own.template.replaceAll(PROFILE_LINE_DEFAULT, '{more}') : null
     settings.templates[platform] = {
       // A stored template still equal to one of the platform's previous defaults was never chosen: the current default applies.
-      template: isText(own?.template) && !previousDefaults(platform).includes(own.template) ? own.template : (old ?? settings.templates[platform].template),
+      template: text && !previousDefaults(platform).includes(text) ? text : (old ?? settings.templates[platform].template),
       linkLine: isText(own?.linkLine) ? own.linkLine : (legacyLine ?? settings.templates[platform].linkLine),
     }
+  }
+  const lines = (typeof parsed.closingLines === 'object' && parsed.closingLines !== null ? parsed.closingLines : {}) as Record<string, unknown>
+  for (const kind of CLIP_KINDS) {
+    const line = lines[kind.id]
+    if (isText(line)) settings.closingLines[kind.id] = line.trim()
   }
   return settings
 }
@@ -249,7 +260,20 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
     else if (linkLine.length > DESCRIPTION_LINK_LINE_MAX) errors[`${key}.linkLine`] = `At most ${DESCRIPTION_LINK_LINE_MAX} characters.`
     templates[platform] = { template, linkLine }
   }
+  const rawLines = (typeof data.closingLines === 'object' && data.closingLines !== null ? data.closingLines : {}) as Record<string, unknown>
+  const closingLines = { ...DEFAULT_CLOSING_LINES }
+  for (const kind of CLIP_KINDS) {
+    const given = rawLines[kind.id]
+    if (given === undefined) continue
+    const line = typeof given === 'string' ? given.trim() : ''
+    if (!line) errors[`closingLines.${kind.id}`] = 'Write the line (Use the defaults brings it back).'
+    else if (line.length > CLOSING_LINE_MAX) errors[`closingLines.${kind.id}`] = `At most ${CLOSING_LINE_MAX} characters.`
+    else closingLines[kind.id] = line
+  }
   const postDefaults = postDefaultsFrom(data.postDefaults, errors)
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, facebookPage, deezerArtist, templates, driveRootFolder, postDefaults } }
+  return {
+    ok: true,
+    value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, facebookPage, deezerArtist, templates, closingLines, driveRootFolder, postDefaults },
+  }
 }

@@ -759,6 +759,13 @@ body {
   font-weight: var(--ws-font-weight-medium);
 }
 
+/* Settings → Calls to action: the three lines, one per kind of clip. */
+.closing-lines {
+  display: grid;
+  gap: var(--ws-space-3);
+  max-width: 720px;
+}
+
 /* The post's ⋯ menu, at the end of its status row. */
 .post-more {
   margin-inline-start: auto;

@@ -21,7 +21,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
   "version": 1,
   "song": {
     "title": "Faster Than Light",
-    "description": "1970s Grand Prix. He is still deciding how to begin, but she already knows the ending. A playful song about a woman who reads every move before it's made. Retro pop.",
+    "description": "1970s Grand Prix. He is still deciding how to begin, but she already knows the ending. She reads every move before it's made. Retro pop.",
     "tags": ["retro pop", "vintage racing", "70s fashion", "girl band"],
     "language": "en"
   },
@@ -45,7 +45,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
 
 The package fills the song's record in the app; every platform's post is built from that record:
 
-- the description goes inside each platform's template (set in the app, per platform), which adds the title where the platform has no title field (TikTok, Instagram, Facebook), the song's links where they are clickable (YouTube) — elsewhere a line to the profile, by default `More songs and videos on my profile.` —, and the hashtags;
+- the description goes inside each platform's template (set in the app, per platform), which adds the title where the platform has no title field (TikTok, Instagram, Facebook), the song's links where they are clickable (YouTube) — elsewhere a closing line for what the post's clip is (the whole song: `More songs and videos on my profile.`; a teaser of the song: the full song is on the profile; a teaser of the full video: it is on the YouTube channel), chosen per post in the app —, and the hashtags; so the description never says what the clip is (a song, a teaser, a video);
 - the title, where a template puts it at the top of a caption, is ended like a sentence (`Starlight` → `Starlight.`; `Why?`, `And then…` stay);
 - tags become YouTube's tags field, or `#Hashtags` elsewhere: words joined, each capitalised, anything but letters and digits removed (`progressive rock` → `#ProgressiveRock`; `7/8` → `#78`);
 - the languages become YouTube's language and audio language;
