@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button, DropZone, FileTrigger, Modal } from '@wesang/ui'
+import { Button, DropZone, FileTrigger, MenuItem, Modal, MoreMenu } from '@wesang/ui'
 import { COVER_MAX_BYTES } from '@wesang/shared'
 import { api, ApiError, mediaUrl, type AdminItem } from './api'
+import { ConfirmModal } from './ConfirmModal'
 import { COVER_SIZE, shrinkCover } from './coverImage'
 import type { PendingMedia } from './pendingMedia'
 
@@ -72,6 +73,7 @@ export function CoverField({ item, previewImageUrl, onChange, pending, onPending
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isViewing, setViewing] = useState(false)
+  const [isRemoving, setRemoving] = useState(false)
   const pendingUrl = useObjectUrl(item ? null : (pending?.cover ?? null))
 
   async function run(label: string, action: () => Promise<AdminItem>) {
@@ -134,15 +136,12 @@ export function CoverField({ item, previewImageUrl, onChange, pending, onPending
             Use link preview
           </Button>
         )}
-        {item?.thumbnailKey && (
-          <Button variant="secondary" isDisabled={busy !== null} onPress={() => run('Removing…', () => api.deleteCover(item.id))}>
-            Remove
-          </Button>
-        )}
-        {!item && pending?.cover && (
-          <Button variant="secondary" onPress={() => onPendingChange?.({ ...pending, cover: null })}>
-            Remove
-          </Button>
+        {(item?.thumbnailKey || (!item && pending?.cover)) && (
+          <MoreMenu aria-label="Cover actions" disabledKeys={busy !== null ? ['remove'] : []} onAction={(key) => key === 'remove' && setRemoving(true)}>
+            <MenuItem id="remove" textValue="Remove the cover">
+              Remove the cover…
+            </MenuItem>
+          </MoreMenu>
         )}
       </div>
 
@@ -155,6 +154,18 @@ export function CoverField({ item, previewImageUrl, onChange, pending, onPending
           {error}
         </p>
       )}
+      <ConfirmModal
+        title="Remove the cover?"
+        isOpen={isRemoving}
+        onOpenChange={setRemoving}
+        action="Remove"
+        onConfirm={() => {
+          if (item) void run('Removing…', () => api.deleteCover(item.id))
+          else if (pending) onPendingChange?.({ ...pending, cover: null })
+        }}
+      >
+        {item ? 'The image is deleted; the site shows the song without a cover until a new one is uploaded.' : 'The chosen image is dropped; nothing was uploaded yet.'}
+      </ConfirmModal>
       {isViewing && item && shown && <CoverView url={shown} item={item} onClose={() => setViewing(false)} />}
     </fieldset>
   )

@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BrandIcon, Button, DialogTrigger, LinkButton, MenuItem, Popover, SortableList, SplitButton, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
+import { BrandIcon, Button, LinkButton, MenuItem, MoreMenu, SortableList, SplitButton, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import type { ItemKind } from '@wesang/shared'
 import { SONG_SOURCES, youtubeVideoId } from '@wesang/shared'
 import { api, mediaUrl, titleOf, type AdminItem } from './api'
+import { ConfirmModal } from './ConfirmModal'
 import { NewSongDialog } from './NewSongDialog'
 
 interface ItemsPageProps {
@@ -17,6 +18,9 @@ interface ItemsPageProps {
 export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPageProps) {
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
+  // The item asked about stays while the modal closes (its title must not blink).
+  const [deleting, setDeleting] = useState<AdminItem | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
   const navigate = useNavigate()
   const visible = items.filter((item) => item.kind === kind)
   const missingFrames = items.filter(
@@ -154,34 +158,32 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
             <LinkButton variant="secondary" href={`/items/${item.id}`} aria-label={`Edit ${titleOf(item)}`}>
               Edit
             </LinkButton>
-            <DialogTrigger>
-              <Button variant="secondary" aria-label={`Delete ${titleOf(item)}`}>
-                Delete
-              </Button>
-              <Popover placement="bottom end" aria-label={`Delete ${titleOf(item)}?`}>
-                {({ close }) => (
-                  <div className="confirm">
-                    <p className="confirm-text">Delete “{titleOf(item)}” and its links?</p>
-                    <div className="editor-actions">
-                      <Button
-                        onPress={() => {
-                          close()
-                          void remove(item)
-                        }}
-                      >
-                        Delete
-                      </Button>
-                      <Button variant="secondary" onPress={close}>
-                        Cancel
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </Popover>
-            </DialogTrigger>
+            <MoreMenu
+              aria-label={`${titleOf(item)} actions`}
+              onAction={(key) => {
+                if (key !== 'delete') return
+                setDeleting(item)
+                setIsDeleting(true)
+              }}
+            >
+              <MenuItem id="delete" textValue="Delete">
+                Delete…
+              </MenuItem>
+            </MoreMenu>
           </>
         )}
       </SortableList>
+
+      <ConfirmModal
+        title={`Delete “${deleting ? titleOf(deleting) : ''}”?`}
+        isOpen={isDeleting}
+        onOpenChange={setIsDeleting}
+        action="Delete"
+        onConfirm={() => deleting && void remove(deleting)}
+      >
+        It goes from the admin and the site for good: its links, posts and their statistics, its videos’ binding and its images. Nothing is deleted on
+        the platforms or on Google Drive.
+      </ConfirmModal>
     </section>
   )
 }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { BrandIcon, Button, DialogTrigger, IconButton, LinkButton, Modal, SortableList } from '@wesang/ui'
+import { BrandIcon, Button, DialogTrigger, IconButton, LinkButton, MenuItem, Modal, MoreMenu, SortableList } from '@wesang/ui'
 import { distributionPlatform, type Connection, type SiteSettings } from '@wesang/shared'
 import { api, type Platform } from './api'
+import { ConfirmModal } from './ConfirmModal'
 import { PlatformSettingsDialog } from './PlatformSettingsDialog'
 import { RequirementsTable } from './RequirementsTable'
 import { PLATFORMS_WITH_SETTINGS } from './platformSettings'
@@ -69,6 +70,9 @@ interface PlatformsBlockProps {
 export function PlatformsBlock({ platforms, onPlatformsChange, connectResult, settings, onSettingsChange }: PlatformsBlockProps) {
   const [connections, setConnections] = useState<Connection[] | null>(null)
   const [message, setMessage] = useState<string | null>(connectResult ? resultText(connectResult) : null)
+  // The platform asked about stays while the modal closes.
+  const [disconnecting, setDisconnecting] = useState<Platform | null>(null)
+  const [isDisconnecting, setIsDisconnecting] = useState(false)
 
   useEffect(() => {
     api
@@ -159,9 +163,18 @@ export function PlatformsBlock({ platforms, onPlatformsChange, connectResult, se
                   {spec.status === 'available' &&
                     connections &&
                     (connection ? (
-                      <Button variant="secondary" onPress={() => disconnect(platform.id)} aria-label={`Disconnect ${platform.label}`}>
-                        Disconnect
-                      </Button>
+                      <MoreMenu
+                        aria-label={`${platform.label} connection actions`}
+                        onAction={(key) => {
+                          if (key !== 'disconnect') return
+                          setDisconnecting(platform)
+                          setIsDisconnecting(true)
+                        }}
+                      >
+                        <MenuItem id="disconnect" textValue="Disconnect">
+                          Disconnect…
+                        </MenuItem>
+                      </MoreMenu>
                     ) : (
                       // Full page navigation: the OAuth flow leaves the app and comes back.
                       <LinkButton variant="secondary" href={`/api/oauth/${spec.oauth}/start`} aria-label={`Connect ${platform.label}`}>
@@ -194,6 +207,17 @@ export function PlatformsBlock({ platforms, onPlatformsChange, connectResult, se
           )
         }}
       </SortableList>
+
+      <ConfirmModal
+        title={`Disconnect ${disconnecting?.label ?? ''}?`}
+        isOpen={isDisconnecting}
+        onOpenChange={setIsDisconnecting}
+        action="Disconnect"
+        onConfirm={() => disconnecting && void disconnect(disconnecting.id)}
+      >
+        The admin’s access is revoked: no publishing there, and no checks or statistics that need the account, until you connect again. What is already on{' '}
+        {disconnecting?.label} stays.
+      </ConfirmModal>
     </>
   )
 }

@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Button, FileTrigger } from '@wesang/ui'
+import { Button, FileTrigger, MenuItem, MoreMenu } from '@wesang/ui'
 import { PREVIEW_VIDEO_MAX_BYTES } from '@wesang/shared'
 import { api, mediaUrl, type AdminItem } from './api'
+import { ConfirmModal } from './ConfirmModal'
 import { useObjectUrl } from './CoverField'
 import type { PendingMedia } from './pendingMedia'
 
@@ -21,7 +22,14 @@ interface HoverPreviewFieldProps {
 export function HoverPreviewField({ item, youtubeUrl, onChange, pending, onPendingChange }: HoverPreviewFieldProps) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<'frames' | 'video' | null>(null)
+  const [isRemoving, setIsRemoving] = useState(false)
   const pendingUrl = useObjectUrl(item ? null : (pending?.previewVideo ?? null))
+
+  function ask(what: 'frames' | 'video') {
+    setRemoving(what)
+    setIsRemoving(true)
+  }
 
   async function run(label: string, action: () => Promise<AdminItem>) {
     setBusy(label)
@@ -76,9 +84,11 @@ export function HoverPreviewField({ item, youtubeUrl, onChange, pending, onPendi
               {frameKeys.length > 0 ? 'Fetch again from YouTube' : 'Fetch frames from YouTube'}
             </Button>
             {frameKeys.length > 0 && (
-              <Button variant="secondary" isDisabled={busy !== null} onPress={() => run('Removing…', () => api.deleteFrames(item.id))}>
-                Remove frames
-              </Button>
+              <MoreMenu aria-label="Frames actions" disabledKeys={busy !== null ? ['remove'] : []} onAction={(key) => key === 'remove' && ask('frames')}>
+                <MenuItem id="remove" textValue="Remove frames">
+                  Remove frames…
+                </MenuItem>
+              </MoreMenu>
             )}
           </div>
         )}
@@ -95,15 +105,11 @@ export function HoverPreviewField({ item, youtubeUrl, onChange, pending, onPendi
             </Button>
           </FileTrigger>
           {hasVideo && (
-            <Button
-              variant="secondary"
-              isDisabled={busy !== null}
-              onPress={() =>
-                item ? run('Removing…', () => api.deletePreviewVideo(item.id)) : pending && onPendingChange?.({ ...pending, previewVideo: null })
-              }
-            >
-              Remove video
-            </Button>
+            <MoreMenu aria-label="Own video actions" disabledKeys={busy !== null ? ['remove'] : []} onAction={(key) => key === 'remove' && ask('video')}>
+              <MenuItem id="remove" textValue="Remove video">
+                Remove video…
+              </MenuItem>
+            </MoreMenu>
           )}
         </div>
         <p className="editor-hint">
@@ -119,6 +125,25 @@ export function HoverPreviewField({ item, youtubeUrl, onChange, pending, onPendi
           {error}
         </p>
       )}
+
+      <ConfirmModal
+        title={removing === 'frames' ? 'Remove the frames?' : 'Remove the own video?'}
+        isOpen={isRemoving}
+        onOpenChange={setIsRemoving}
+        action="Remove"
+        onConfirm={() => {
+          if (removing === 'frames') {
+            if (item) void run('Removing…', () => api.deleteFrames(item.id))
+          } else if (item) void run('Removing…', () => api.deletePreviewVideo(item.id))
+          else if (pending) onPendingChange?.({ ...pending, previewVideo: null })
+        }}
+      >
+        {removing === 'frames'
+          ? 'The thumbnail and stills are deleted; the wall shows the cover on hover until they are fetched again from YouTube.'
+          : item
+            ? 'The video is deleted; the wall plays the frames instead.'
+            : 'The chosen video is dropped; nothing was uploaded yet.'}
+      </ConfirmModal>
     </fieldset>
   )
 }

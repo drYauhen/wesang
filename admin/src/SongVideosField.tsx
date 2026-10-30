@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Button, Checkbox, DialogTrigger, IconButton, Modal, Tooltip, TooltipTrigger } from '@wesang/ui'
+import { Button, Checkbox, DialogTrigger, IconButton, MenuItem, Modal, MoreMenu, Tooltip, TooltipTrigger } from '@wesang/ui'
 import type { DriveSongFolder, DriveVideo, SongVideosResponse } from '@wesang/shared'
 import { api, type AdminItem } from './api'
+import { ConfirmModal } from './ConfirmModal'
 import type { PendingMedia } from './pendingMedia'
 import { compatibility, facts, fullName } from './videoFacts'
 import { PlayVideoButton } from './VideoPlayer'
@@ -188,6 +189,7 @@ function VideosBlock({
   onConfirm: BindDialogProps['onConfirm']
   onUnbind: () => void
 }) {
+  const [isUnbinding, setUnbinding] = useState(false)
   return (
     <fieldset className="editor-links">
       <legend className="field-group-legend">Videos</legend>
@@ -235,11 +237,18 @@ function VideosBlock({
               </Modal>
             </DialogTrigger>
             {data.folder && (
-              <Button variant="secondary" onPress={onUnbind}>
-                Unbind folder
-              </Button>
+              <MoreMenu aria-label="Videos actions" onAction={(key) => key === 'unbind' && setUnbinding(true)}>
+                <MenuItem id="unbind" textValue="Unbind folder">
+                  Unbind folder…
+                </MenuItem>
+              </MoreMenu>
             )}
           </div>
+          <ConfirmModal title="Unbind the Drive folder?" isOpen={isUnbinding} onOpenChange={setUnbinding} action="Unbind" onConfirm={onUnbind}>
+            {song
+              ? 'The song forgets the folder and its videos: drafts can no longer publish from them until a folder is bound again. Nothing is deleted on Google Drive or on the platforms.'
+              : 'The chosen folder is dropped; nothing was bound yet.'}
+          </ConfirmModal>
         </>
       )}
     </fieldset>
