@@ -3,6 +3,7 @@ import { Outlet, useHref, useLocation, useNavigate, type NavigateOptions } from 
 import { Button, RouterProvider, ToastRegion, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import type { AdminData } from './adminData'
 import { api, type AdminItem, type Platform } from './api'
+import { SessionEndedDialog } from './SessionEndedDialog'
 import { toasts } from './toasts'
 
 // Admin shell: loads the items and platforms once, renders the section switch
@@ -103,6 +104,7 @@ export function App() {
         )}
         {data && <Outlet context={data} />}
         <ToastRegion queue={toasts} />
+        <SessionEndedDialog />
       </main>
     </RouterProvider>
   )

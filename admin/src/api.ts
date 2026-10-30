@@ -28,6 +28,7 @@ import type {
   SongStatsResponse,
   SongPackageResponse,
 } from '@wesang/shared'
+import { API_HEADERS, isSessionEnd, sessionEnded } from './session'
 
 export class ApiError extends Error {
   readonly status: number
@@ -43,8 +44,14 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
     ...init,
-    headers: typeof init?.body === 'string' ? { 'content-type': 'application/json' } : init?.headers,
+    headers: { ...API_HEADERS, ...(typeof init?.body === 'string' ? { 'content-type': 'application/json' } : init?.headers) },
+    // Our API never redirects: a redirect is Access sending us to its login page.
+    redirect: 'manual',
   })
+  if (isSessionEnd(res.status, res.type)) {
+    sessionEnded()
+    throw new ApiError(401, { error: 'Your session has ended: sign in again.' })
+  }
   if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null))
   return (res.status === 204 ? undefined : await res.json()) as T
 }
@@ -180,7 +187,11 @@ export const api = {
   driveFolderContents: (folderId: string) => request<DriveFolderContents>(`/drive/folders/${encodeURIComponent(folderId)}/contents`),
   /** A cover picture of the song's bound folder, as a file (to shrink and upload). */
   driveCoverFile: async (itemId: string, cover: { fileId: string; name: string; mimeType: string }) => {
-    const res = await fetch(`/api/items/${itemId}/drive-cover/${encodeURIComponent(cover.fileId)}`)
+    const res = await fetch(`/api/items/${itemId}/drive-cover/${encodeURIComponent(cover.fileId)}`, { headers: API_HEADERS, redirect: 'manual' })
+    if (isSessionEnd(res.status, res.type)) {
+      sessionEnded()
+      throw new ApiError(401, { error: 'Your session has ended: sign in again.' })
+    }
     if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null))
     return new File([await res.blob()], cover.name, { type: cover.mimeType })
   },

@@ -1,3 +1,5 @@
+import { API_HEADERS, isSessionEnd, sessionEnded } from './session'
+
 // Sends a file in chunks to the admin Worker (TikTok relay, R2 multipart for
 // Instagram), with progress and a few retries per chunk.
 
@@ -14,7 +16,9 @@ function put(url: string, blob: Blob, headers: Record<string, string>, onProgres
   return new Promise<{ status: number; text: string }>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('PUT', url)
-    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value)
+    // Our API: Access answers 401 when the session is over (see session.ts).
+    const all = url.startsWith('/api/') ? { ...API_HEADERS, ...headers } : headers
+    for (const [name, value] of Object.entries(all)) xhr.setRequestHeader(name, value)
     xhr.upload.onprogress = (event) => onProgress(event.loaded)
     xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText })
     xhr.onerror = () => reject(new Error('Network error'))
@@ -45,6 +49,10 @@ export async function chunkedUpload(plan: ChunkPlan, file: File, onProgress: (fr
         if (res.status >= 200 && res.status < 300) {
           answers.push(res.text)
           break
+        }
+        if (url.startsWith('/api/') && isSessionEnd(res.status)) {
+          sessionEnded()
+          throw Object.assign(new Error('Your session has ended: sign in again.'), { fatal: true })
         }
         if (res.status < 500 || attempt >= MAX_RETRIES) {
           const message = errorText(res.text)
