@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BrandIcon, Button, LinkButton, MenuItem, MoreMenu, SortableList, SplitButton, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
+import { BrandIcon, Button, LinkButton, MenuItem, MoreMenu, SortableList, SplitButton, Thumbnail, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import type { ItemKind } from '@wesang/shared'
 import { SONG_SOURCES, youtubeVideoId } from '@wesang/shared'
-import { api, mediaUrl, titleOf, type AdminItem } from './api'
+import { api, smallCoverUrl, titleOf, type AdminItem } from './api'
 import { ConfirmModal } from './ConfirmModal'
 import { NewSongDialog } from './NewSongDialog'
 
@@ -26,6 +26,7 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
   const missingFrames = items.filter(
     (item) => item.frameKeys.length === 0 && item.links.some((link) => youtubeVideoId(link.url)),
   ).length
+  const missingSmallCovers = items.filter((item) => item.thumbnailKey && !item.coverSmallKey).length
 
   /** New song asks: from a Drive song folder (filled from it) or empty; then its page opens. */
   const [isNewSongOpen, setNewSongOpen] = useState(false)
@@ -43,6 +44,18 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
     } catch (cause) {
       setStatus(null)
       setError(cause instanceof Error ? cause.message : 'Could not fetch frames.')
+    }
+  }
+
+  async function backfillSmallCovers() {
+    setStatus('Making small covers…')
+    try {
+      const { filled, candidates } = await api.backfillSmallCovers()
+      onItemsChange(await api.items())
+      setStatus(`Small covers made for ${filled} of ${candidates} item${candidates === 1 ? '' : 's'}.`)
+    } catch (cause) {
+      setStatus(null)
+      setError(cause instanceof Error ? cause.message : 'Could not make small covers.')
     }
   }
 
@@ -95,6 +108,11 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
               Fetch missing frames ({missingFrames})
             </Button>
           )}
+          {missingSmallCovers > 0 && (
+            <Button variant="secondary" isDisabled={status?.endsWith('…')} onPress={backfillSmallCovers}>
+              Make small covers ({missingSmallCovers})
+            </Button>
+          )}
           {kind === 'song' ? (
             // From a Drive song folder or empty (the dialog asks), or started from a video already on a platform.
             <>
@@ -134,11 +152,7 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
       >
         {(item) => (
           <>
-            {item.thumbnailKey ? (
-              <img className="row-cover" src={mediaUrl(item.thumbnailKey)} alt="" />
-            ) : (
-              <span className="row-cover" />
-            )}
+            <Thumbnail src={smallCoverUrl(item)} />
             <span className="row-title" data-hidden={item.isPublished ? undefined : ''}>
               {titleOf(item)}
             </span>

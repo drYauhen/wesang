@@ -43,6 +43,10 @@
 			"bucket_name": "wesang-media"
 		}
 	],
+	// Image transformations: the cover's small copy for lists (covers.ts).
+	"images": {
+		"binding": "IMAGES"
+	},
 	"d1_databases": [
 		{
 			"binding": "DB",

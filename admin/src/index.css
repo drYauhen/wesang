@@ -141,15 +141,6 @@ body {
   gap: var(--ws-space-3);
 }
 
-.row-cover {
-  flex: none;
-  width: 30px;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: var(--ws-radius-sm);
-  background: var(--ws-bg-raised);
-}
-
 .cover-field {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);

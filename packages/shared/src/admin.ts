@@ -42,6 +42,8 @@ export interface ItemInput {
 export interface AdminItem extends ItemInput {
   id: string
   thumbnailKey: string | null
+  /** The cover's 128 px copy for lists (null: none yet — show the cover itself). */
+  coverSmallKey: string | null
   thumbnailWidth: number | null
   thumbnailHeight: number | null
   frameKeys: string[]

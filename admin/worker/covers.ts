@@ -14,22 +14,53 @@ const fail = (c: Context<AdminEnv>, status: 400 | 404 | 413 | 415 | 422 | 502, e
 
 type CoverResult = { ok: true; key: string } | { ok: false; status: 404 | 413 | 415; error: string }
 
+/** The small copy's side: an avatar beside a title (up to ~40 px on a 3x screen). */
+export const SMALL_COVER_SIZE = 128
+
+/**
+ * The cover's small copy for lists: square (centred, cropped to fill), WebP. null when the Images binding
+ * fails — lists then show the cover itself, and "Make small covers" can try again.
+ */
+export async function makeSmallCover(env: Env, id: string, bytes: Uint8Array): Promise<string | null> {
+  try {
+    const result = await env.IMAGES.input(new Blob([bytes]).stream())
+      .transform({ width: SMALL_COVER_SIZE, height: SMALL_COVER_SIZE, fit: 'cover' })
+      .output({ format: 'image/webp', quality: 80 })
+    // R2 wants a known length: the copy is a few KB.
+    const small = await new Response(result.image()).arrayBuffer()
+    const key = `items/${id}/${crypto.randomUUID()}-small.webp`
+    await env.MEDIA.put(key, small, { httpMetadata: { contentType: 'image/webp' } })
+    return key
+  } catch (error) {
+    console.log(JSON.stringify({ message: 'Small cover failed', id, error: error instanceof Error ? error.message : String(error) }))
+    return null
+  }
+}
+
+type CoverKeys = { thumbnail_key: string | null; cover_small_key: string | null }
+
+const deleteCoverFiles = async (env: Env, keys: CoverKeys) => {
+  const old = [keys.thumbnail_key, keys.cover_small_key].filter((key): key is string => key !== null)
+  if (old.length > 0) await env.MEDIA.delete(old)
+}
+
 /** Stores bytes as the item's cover (with its pixel size) and removes the previous one. */
 export async function storeCover(env: Env, id: string, bytes: Uint8Array): Promise<CoverResult> {
   if (bytes.byteLength > COVER_MAX_BYTES) return { ok: false, status: 413, error: 'Image is larger than 5 MB.' }
   const image = detectImage(bytes)
   if (!image) return { ok: false, status: 415, error: 'Use a JPEG, PNG, WebP, GIF or AVIF image.' }
 
-  const current = await env.DB.prepare('SELECT thumbnail_key FROM items WHERE id = ?').bind(id).first<{ thumbnail_key: string | null }>()
+  const current = await env.DB.prepare('SELECT thumbnail_key, cover_small_key FROM items WHERE id = ?').bind(id).first<CoverKeys>()
   if (!current) return { ok: false, status: 404, error: 'Item not found' }
 
   const key = `items/${id}/${crypto.randomUUID()}.${image.ext}`
   const size = imageSize(bytes, image.type)
   await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: image.type } })
-  await env.DB.prepare(`UPDATE items SET thumbnail_key = ?, cover_width = ?, cover_height = ?, updated_at = ${NOW} WHERE id = ?`)
-    .bind(key, size?.width ?? null, size?.height ?? null, id)
+  const smallKey = await makeSmallCover(env, id, bytes)
+  await env.DB.prepare(`UPDATE items SET thumbnail_key = ?, cover_small_key = ?, cover_width = ?, cover_height = ?, updated_at = ${NOW} WHERE id = ?`)
+    .bind(key, smallKey, size?.width ?? null, size?.height ?? null, id)
     .run()
-  if (current.thumbnail_key) await env.MEDIA.delete(current.thumbnail_key)
+  await deleteCoverFiles(env, current)
   return { ok: true, key }
 }
 
@@ -68,15 +99,40 @@ covers.post('/:id/cover/import', async (c) => {
 covers.delete('/:id/cover', async (c) => {
   const id = c.req.param('id')
   const db = c.env.DB
-  const current = await db.prepare('SELECT thumbnail_key FROM items WHERE id = ?').bind(id).first<{ thumbnail_key: string | null }>()
+  const current = await db.prepare('SELECT thumbnail_key, cover_small_key FROM items WHERE id = ?').bind(id).first<CoverKeys>()
   if (!current) return fail(c, 404, 'Item not found')
 
   await db
-    .prepare(`UPDATE items SET thumbnail_key = NULL, cover_width = NULL, cover_height = NULL, updated_at = ${NOW} WHERE id = ?`)
+    .prepare(`UPDATE items SET thumbnail_key = NULL, cover_small_key = NULL, cover_width = NULL, cover_height = NULL, updated_at = ${NOW} WHERE id = ?`)
     .bind(id)
     .run()
-  if (current.thumbnail_key) await c.env.MEDIA.delete(current.thumbnail_key)
+  await deleteCoverFiles(c.env, current)
   return c.json<AdminItemResponse>({ item: (await loadItem(db, id))! })
+})
+
+/** Makes the small copy for every cover without one (covers stored before small copies existed). Body: none. */
+export const smallCovers = new Hono<AdminEnv>()
+
+smallCovers.post('/backfill', async (c) => {
+  const { results } = await c.env.DB.prepare('SELECT id, thumbnail_key FROM items WHERE thumbnail_key IS NOT NULL AND cover_small_key IS NULL').all<{
+    id: string
+    thumbnail_key: string
+  }>()
+  let filled = 0
+  for (const { id, thumbnail_key } of results) {
+    const object = await c.env.MEDIA.get(thumbnail_key)
+    if (!object) continue
+    const smallKey = await makeSmallCover(c.env, id, new Uint8Array(await object.arrayBuffer()))
+    if (!smallKey) continue
+    // Only if the cover is still the same one (a new upload makes its own copy).
+    const { meta } = await c.env.DB.prepare('UPDATE items SET cover_small_key = ? WHERE id = ? AND thumbnail_key = ? AND cover_small_key IS NULL')
+      .bind(smallKey, id, thumbnail_key)
+      .run()
+    if (meta.changes > 0) filled++
+    else await c.env.MEDIA.delete(smallKey)
+  }
+  console.log(JSON.stringify({ message: 'Small covers backfilled', candidates: results.length, filled, by: c.get('email') }))
+  return c.json({ candidates: results.length, filled })
 })
 
 /** oEmbed preview of a link: title and remote thumbnail. Body: { url }. */

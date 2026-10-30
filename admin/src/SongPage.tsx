@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BrandIcon, Button, MenuButton, MenuItem, Tab, TabList, TabPanel, Tabs, VisuallyHidden } from '@wesang/ui'
+import { BrandIcon, Button, MenuButton, MenuItem, Tab, TabList, TabPanel, Tabs, Thumbnail, VisuallyHidden } from '@wesang/ui'
 import { assemblePost, DISTRIBUTION_PLATFORMS, type Connection, type Post, type SiteSettings } from '@wesang/shared'
-import { api, titleOf, type AdminItem, type Platform } from './api'
+import { api, smallCoverUrl, titleOf, type AdminItem, type Platform } from './api'
 import { ItemEditor } from './ItemEditor'
 import { PostPanel } from './PostPanel'
 import { postName } from './postOptions'
@@ -132,6 +132,7 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
           >
             {songs.map((other) => (
               <MenuItem key={other.id} id={other.id} textValue={titleOf(other)}>
+                <Thumbnail src={smallCoverUrl(other)} size="sm" />
                 {titleOf(other)}
                 {!other.isPublished && <span className="song-switch-hidden"> · hidden</span>}
               </MenuItem>

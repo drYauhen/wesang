@@ -1,0 +1,19 @@
+.ws-thumbnail {
+  display: inline-block;
+  flex: none;
+  width: var(--ws-space-8);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-bg-raised);
+  vertical-align: middle;
+
+  &[data-size='sm'] {
+    width: var(--ws-space-6);
+  }
+
+  &[data-size='lg'] {
+    width: var(--ws-space-12);
+    border-radius: var(--ws-radius-md);
+  }
+}

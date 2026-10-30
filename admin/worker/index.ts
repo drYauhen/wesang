@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import type { ErrorResponse } from '@wesang/shared'
 import { requireAdmin, type AccessVariables } from './access.ts'
-import { covers, previews } from './covers.ts'
+import { covers, previews, smallCovers } from './covers.ts'
 import { connections } from './distribute/connections.ts'
 import { facebook } from './distribute/facebook.ts'
 import { google } from './distribute/google.ts'
@@ -35,6 +35,7 @@ app.route('/api/items', hover)
 app.route('/api/items', posts)
 app.route('/api/items', release)
 app.route('/api/frames', frames)
+app.route('/api/small-covers', smallCovers)
 app.route('/api/link-preview', previews)
 app.route('/api/platforms', platforms)
 app.route('/api/settings', settings)

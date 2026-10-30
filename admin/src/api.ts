@@ -95,6 +95,7 @@ export const api = {
   deletePreviewVideo: async (id: string) =>
     (await request<AdminItemResponse>(`/items/${id}/preview-video`, { method: 'DELETE' })).item,
   backfillFrames: () => request<{ candidates: number; filled: number }>('/frames/backfill', { method: 'POST' }),
+  backfillSmallCovers: () => request<{ candidates: number; filled: number }>('/small-covers/backfill', { method: 'POST' }),
   linkPreview: async (url: string) =>
     (await request<LinkPreviewResponse>('/link-preview', { method: 'POST', body: json({ url }) })).preview,
 
@@ -199,6 +200,12 @@ export const api = {
 /** `/media/<key>` URL for an R2 key (same rule as the Workers). */
 export function mediaUrl(key: string): string {
   return `/media/${key.split('/').map(encodeURIComponent).join('/')}`
+}
+
+/** The picture before an item's title in lists: the cover's small copy, else the cover itself, else none. */
+export const smallCoverUrl = (item: Pick<AdminItem, 'coverSmallKey' | 'thumbnailKey'>) => {
+  const key = item.coverSmallKey ?? item.thumbnailKey
+  return key ? mediaUrl(key) : null
 }
 
 /** Platforms whose links can describe themselves (oEmbed). */
