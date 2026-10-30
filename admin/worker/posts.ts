@@ -359,6 +359,8 @@ const sameTags = (a: string[], b: string[]) =>
   a.length === b.length && [...a].map((tag) => tag.toLowerCase()).sort().join('\n') === [...b].map((tag) => tag.toLowerCase()).sort().join('\n')
 
 const norm = (text: string) => text.replace(/\r\n/g, '\n').trim()
+/** For a platform that reflows a caption (TikTok keeps the words, not the line breaks): any run of spaces and breaks as one space. */
+const words = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /** Compares a published post with the platform and the connected account. */
 async function checkPost(env: Env, post: Post): Promise<PostCheck> {
@@ -449,9 +451,10 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
     const video = (await tiktokVideos(env, [videoId]))[0]
     if (!video) return result('missing', 'Not among the connected account’s public videos: deleted, made private, or posted from another account.')
     await adopt()
-    // The caption is pasted in the app by hand: compare it with the one prepared here.
+    // The caption is pasted in the app by hand: compare it with the one prepared here. TikTok gives it back
+    // without its line breaks (2026-10-30: one line, the breaks turned into spaces), so only the words count.
     const caption = video.video_description ?? video.title ?? ''
-    return !post.description.trim() || norm(caption) === norm(post.description)
+    return !post.description.trim() || words(caption) === words(post.description)
       ? result('ok', 'On TikTok, public, on the connected account.')
       : result('changed', 'On TikTok, but the caption differs from the one prepared here (TikTok captions cannot be changed through the API).', [
           `Caption on TikTok: “${caption.slice(0, 140)}${caption.length > 140 ? '…' : ''}”`,
