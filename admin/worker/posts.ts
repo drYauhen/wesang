@@ -473,8 +473,12 @@ const tiktokVideoId = (post: Post) => /\/video\/(\d+)/.exec(post.remoteUrl ?? ''
 async function checkTiktokDraft(env: Env, post: Post, result: (state: PostCheck['state'], message: string, differences?: string[]) => PostCheck): Promise<PostCheck> {
   const draft = await tiktokDraftStatus(env, post.remoteId!)
   if (draft.status === 'FAILED') return result('missing', `TikTok could not take the draft (${draft.failReason ?? 'failed'}).`)
+  // Before the inbox: TikTok still takes the file in — no notification in the app until it is done.
+  if (draft.status === 'PROCESSING_UPLOAD' || draft.status === 'PROCESSING_DOWNLOAD') {
+    return result('waiting', 'TikTok is still processing the video: it has not reached the inbox yet, so the app has no notification. Check again later; sending it again only adds a second draft.')
+  }
   if (draft.status !== 'PUBLISH_COMPLETE') {
-    return result('waiting', 'Waiting in the TikTok inbox: not posted yet (a deleted draft looks the same — TikTok does not tell).')
+    return result('waiting', 'In the TikTok inbox (TikTok says it sent the notification): not posted yet. A draft dismissed in the app looks the same — TikTok does not tell.')
   }
   if (draft.postIds.length === 0) {
     return result('waiting', 'Posted in the TikTok app, but not public yet (only you or friends, or still in moderation): no link to take yet.')
