@@ -17,6 +17,7 @@ import type {
   SourceListResponse,
   DriveStatus,
   DriveSongFolder,
+  DriveFolderCoversResponse,
   DriveFolderContents,
   DriveVideo,
   SongVideosResponse,
@@ -180,6 +181,7 @@ export const api = {
     request<{ release: Release; warning?: string }>(`/releases/${releaseId}/${platform}/result`, { method: 'POST', body: json(result) }),
   youtubePlaylists: async () => (await request<{ options: Array<{ id: string; label: string }> }>('/connections/youtube/playlists')).options,
   driveSongFolders: async () => (await request<{ folders: DriveSongFolder[] }>('/drive/song-folders')).folders,
+  driveFolderCovers: async () => (await request<DriveFolderCoversResponse>('/drive/song-folders/covers')).covers,
   driveFolderVideos: async (folderId: string) => (await request<{ videos: DriveVideo[] }>(`/drive/folders/${encodeURIComponent(folderId)}/videos`)).videos,
   songVideos: (itemId: string) => request<SongVideosResponse>(`/items/${itemId}/videos`),
   bindSongVideos: (itemId: string, folderId: string, fileIds: string[]) =>
@@ -216,6 +218,10 @@ export function mediaUrl(key: string): string {
 }
 
 /** The picture before an item's title in lists: the cover's small copy, else the cover itself, else none. */
+/** Drive's small picture of a file (a folder's cover before it is a song), changing with the file. */
+export const driveThumbnailUrl = (cover: { fileId: string; modifiedTime: string }) =>
+  `/api/drive/thumbnails/${encodeURIComponent(cover.fileId)}?v=${encodeURIComponent(cover.modifiedTime)}`
+
 export const smallCoverUrl = (item: Pick<AdminItem, 'coverSmallKey' | 'thumbnailKey'>) => {
   const key = item.coverSmallKey ?? item.thumbnailKey
   return key ? mediaUrl(key) : null

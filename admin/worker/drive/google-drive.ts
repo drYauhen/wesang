@@ -280,3 +280,71 @@ export async function childByName(env: Env, parentId: string, name: string, fold
   })
   return data.files?.[0] ?? null
 }
+
+/** Parents per listing: Drive takes `'a' in parents or 'b' in parents …` in one query; kept short so the URL stays small. */
+const PARENTS_PER_QUERY = 40
+
+/**
+ * The cover of each of these song folders (`isCover` on the file name), found level by level with one listing for
+ * many folders at once — the song folder, its subfolders, theirs (depth 2, like `folderImages`); the shallowest
+ * first, then by name (what a new song from the folder takes). A few listings for the whole root, not one per folder.
+ */
+export async function folderCoverFiles(
+  env: Env,
+  folderIds: string[],
+  isCover: (name: string) => boolean,
+  depth = 2,
+): Promise<Map<string, { fileId: string; modifiedTime: string }>> {
+  const token = await accessToken(env)
+  const covers = new Map<string, { fileId: string; modifiedTime: string }>()
+  // A folder to list → the song folder it belongs to.
+  let level = new Map(folderIds.map((id) => [id, id]))
+  for (let current = 0; current <= depth && level.size > 0; current++) {
+    const next = new Map<string, string>()
+    const found: Array<{ song: string; id: string; name: string; modifiedTime: string }> = []
+    const ids = [...level.keys()]
+    for (let start = 0; start < ids.length; start += PARENTS_PER_QUERY) {
+      const parents = ids.slice(start, start + PARENTS_PER_QUERY).map((id) => `'${id}' in parents`).join(' or ')
+      let pageToken: string | undefined
+      do {
+        const page = await driveGet<{ files?: Array<{ id: string; name: string; mimeType: string; parents?: string[]; modifiedTime: string }>; nextPageToken?: string }>(
+          token,
+          'files',
+          {
+            q: `(${parents}) and trashed = false and (mimeType = '${FOLDER}' or mimeType contains 'image/')`,
+            fields: 'nextPageToken,files(id,name,mimeType,parents,modifiedTime)',
+            pageSize: '1000',
+            includeItemsFromAllDrives: 'true',
+            ...(pageToken ? { pageToken } : {}),
+          },
+        )
+        for (const file of page.files ?? []) {
+          const song = file.parents?.map((parent) => level.get(parent)).find(Boolean)
+          if (!song || isIgnored(file.name) || covers.has(song)) continue
+          if (file.mimeType === FOLDER) next.set(file.id, song)
+          else if (isCover(file.name)) found.push({ song, id: file.id, name: file.name, modifiedTime: file.modifiedTime })
+        }
+        pageToken = page.nextPageToken
+      } while (pageToken)
+    }
+    found.sort((a, b) => a.name.localeCompare(b.name))
+    for (const file of found) if (!covers.has(file.song)) covers.set(file.song, { fileId: file.id, modifiedTime: file.modifiedTime })
+    // Folders whose cover is found are not looked into further.
+    level = new Map([...next].filter(([, song]) => !covers.has(song)))
+  }
+  return covers
+}
+
+/**
+ * Drive's own small picture of an image file (`thumbnailLink`, made by Drive; its `=s<px>` suffix sets the size),
+ * fetched here: the link is short-lived and not meant for a browser (CORS). null = Drive has none (yet).
+ */
+export async function driveThumbnail(env: Env, fileId: string, size: number): Promise<Response | null> {
+  const token = await accessToken(env)
+  const file = await driveGet<{ mimeType: string; thumbnailLink?: string }>(token, `files/${encodeURIComponent(fileId)}`, { fields: 'mimeType,thumbnailLink' })
+  if (!file.mimeType.startsWith('image/') || !file.thumbnailLink) return null
+  const link = /=s\d+$/.test(file.thumbnailLink) ? file.thumbnailLink.replace(/=s\d+$/, `=s${size}`) : `${file.thumbnailLink}=s${size}`
+  const res = await fetch(link, { headers: { authorization: `Bearer ${token}` } })
+  if (!res.ok || !res.body) throw new DriveError(`Google Drive refused the thumbnail (HTTP ${res.status}).`)
+  return new Response(res.body, { headers: { 'content-type': res.headers.get('content-type') ?? 'image/jpeg' } })
+}

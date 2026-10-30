@@ -161,6 +161,11 @@ export interface DriveSongFolder {
   itemTitle: string | null
 }
 
+/** The cover picture of each song folder not bound to a song yet (folder id → the file), for the New song list. */
+export interface DriveFolderCoversResponse {
+  covers: Record<string, { fileId: string; modifiedTime: string }>
+}
+
 /** "16:9", "9:16", "1:1", "4:5"… — or the ratio with two decimals. */
 export function aspectLabel(width: number, height: number): string {
   const known: Array<[string, number]> = [

@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import { fileRole, HOOK_KINDS_FILE, isPackageFileName, parseHookKinds, settingsFromRows, validateSongPackage, type DriveFolderContents, type HookKind, type SongPackageResponse, type DriveSongFolder, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
+import { fileRole, HOOK_KINDS_FILE, isPackageFileName, parseHookKinds, settingsFromRows, validateSongPackage, type DriveFolderContents, type HookKind, type SongPackageResponse, type DriveSongFolder, type DriveFolderCoversResponse, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
-import { childByName, DriveError, DriveNotConfiguredError, driveStream, fileText, folderImages, folderInfo, folderTextFiles, folderVideos, rootFolders } from './google-drive.ts'
+import { childByName, DriveError, DriveNotConfiguredError, driveStream, driveThumbnail, folderCoverFiles, fileText, folderImages, folderInfo, folderTextFiles, folderVideos, rootFolders } from './google-drive.ts'
 
 // A song's videos on Drive: the folder it is bound to and the files confirmed
 // from it. Binding is always explicit (PUT with the checked file ids).
@@ -50,6 +50,9 @@ const stored = (row: VideoRow): DriveVideo & { confirmedAt: string } => ({
 
 export const driveSongs = new Hono<AdminEnv>()
 
+/** Drive thumbnails are asked at 2× the largest `Thumbnail` (48 px). */
+const THUMBNAIL_SIZE = 96
+
 /** The root's folders, each with the song bound to it (one folder per song). */
 driveSongs.get('/drive/song-folders', async (c) => {
   const root = await rootId(c.env.DB)
@@ -65,6 +68,40 @@ driveSongs.get('/drive/song-folders', async (c) => {
     return c.json<{ folders: DriveSongFolder[] }>({
       folders: folders.map((folder) => ({ ...folder, itemId: bound.get(folder.id)?.id ?? null, itemTitle: bound.get(folder.id)?.title ?? null })),
     })
+  } catch (error) {
+    return driveFail(error)
+  }
+})
+
+/** The covers of the root's folders not bound to a song yet (the bound ones show the song's own small cover). */
+driveSongs.get('/drive/song-folders/covers', async (c) => {
+  const root = await rootId(c.env.DB)
+  if (!root) return fail(412, 'Set the Google Drive root folder in Settings first.')
+  try {
+    const [{ folders }, { results }] = await Promise.all([
+      rootFolders(c.env, root),
+      c.env.DB.prepare('SELECT drive_folder_id FROM items WHERE drive_folder_id IS NOT NULL').all<{ drive_folder_id: string }>(),
+    ])
+    const bound = new Set(results.map((row) => row.drive_folder_id))
+    const covers = await folderCoverFiles(
+      c.env,
+      folders.filter((folder) => !bound.has(folder.id)).map((folder) => folder.id),
+      (name) => fileRole(name)?.toLowerCase() === 'cover',
+    )
+    return c.json<DriveFolderCoversResponse>({ covers: Object.fromEntries(covers) })
+  } catch (error) {
+    return driveFail(error)
+  }
+})
+
+/** Drive's small picture of an image (a folder's cover in the New song list); `?v=` (its modifiedTime) makes the URL change with the file. */
+driveSongs.get('/drive/thumbnails/:fileId', async (c) => {
+  try {
+    const thumbnail = await driveThumbnail(c.env, c.req.param('fileId'), THUMBNAIL_SIZE)
+    if (!thumbnail) return fail(404, 'Google Drive has no thumbnail for this file (yet).')
+    // Private (the admin only); a new version of the file comes with a new ?v=.
+    thumbnail.headers.set('cache-control', 'private, max-age=604800, immutable')
+    return thumbnail
   } catch (error) {
     return driveFail(error)
   }
