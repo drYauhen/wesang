@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button, Modal } from '@wesang/ui'
-import type { SongPackage, SongPackageResponse } from '@wesang/shared'
+import type { SongHook, SongPackage, SongPackageResponse } from '@wesang/shared'
+import { hookLabel } from './hookKinds'
 import { api } from './api'
 
 // We Sang tab → "Load from the package…": the song package (<song>.json in the
@@ -14,6 +15,7 @@ export interface SongFields {
   tags: string[]
   language: string | null
   audioLanguage: string | null
+  hooks: SongHook[]
 }
 
 const sameList = (a: string[], b: string[]) => a.join('\n') === b.join('\n')
@@ -27,6 +29,7 @@ export function fromPackage(pkg: SongPackage, current: SongFields): SongFields {
     tags: pkg.song.tags ?? current.tags,
     language: pkg.song.language ?? current.language,
     audioLanguage: pkg.song.audioLanguage ?? current.audioLanguage,
+    hooks: pkg.song.hooks ?? current.hooks,
   }
 }
 
@@ -49,6 +52,8 @@ function LoadDialog({ songId, current, onFill, close }: { songId: string; curren
         !sameList(next.tags, current.tags) && `Tags: ${next.tags.join(', ') || '(none)'}`,
         next.language !== current.language && `Language: ${next.language ?? '(not set)'}`,
         next.audioLanguage !== current.audioLanguage && `Audio language: ${next.audioLanguage ?? '(not set)'}`,
+        JSON.stringify(next.hooks) !== JSON.stringify(current.hooks) &&
+          `Hooks: ${next.hooks.map((hook) => hookLabel(hook, loaded?.hookKinds ?? null)).join(' · ') || '(none)'}`,
       ].filter((line): line is string => Boolean(line))
     : []
 
@@ -78,6 +83,7 @@ function LoadDialog({ songId, current, onFill, close }: { songId: string; curren
           </ul>
         </div>
       )}
+      {loaded?.hookKindsError && <p className="editor-error">Hook kinds not checked: {loaded.hookKindsError}</p>}
       {next && loaded?.file && (
         <>
           <p className="editor-hint">

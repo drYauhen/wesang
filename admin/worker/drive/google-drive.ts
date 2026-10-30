@@ -267,3 +267,16 @@ export async function fileText(env: Env, fileId: string, maxBytes = 256 * 1024):
   if (Number(res.headers.get('content-length') ?? 0) > maxBytes) throw new DriveError('The file is too large for a song package.')
   return res.text()
 }
+
+/** A file or folder of a folder by its exact name (the first, if several); null = none. Names starting with `_` are found too. */
+export async function childByName(env: Env, parentId: string, name: string, folder = false): Promise<{ id: string; name: string } | null> {
+  const token = await accessToken(env)
+  const quoted = name.replaceAll('\\', '\\\\').replaceAll("'", "\\'")
+  const data = await driveGet<{ files?: Array<{ id: string; name: string }> }>(token, 'files', {
+    q: `'${parentId}' in parents and name = '${quoted}' and trashed = false and mimeType ${folder ? '=' : '!='} '${FOLDER}'`,
+    fields: 'files(id,name)',
+    pageSize: '1',
+    includeItemsFromAllDrives: 'true',
+  })
+  return data.files?.[0] ?? null
+}

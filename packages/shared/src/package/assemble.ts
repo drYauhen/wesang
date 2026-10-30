@@ -7,6 +7,7 @@ import { renderDescription } from '../description.ts'
 import { distributionPlatform, VIDEO_LANGUAGES, type OptionValues, type PostInput } from '../distribute.ts'
 import { requirementsFor } from '../requirements.ts'
 import { DEFAULT_CLIP_KIND, type ClipKind } from '../clip.ts'
+import { postHook, renderTitle, TITLE_TEMPLATE_DEFAULT, type SongHook } from '../hooks.ts'
 import { templateKey, type SiteSettings } from '../settings.ts'
 
 /** What a post is made of: the song as saved. */
@@ -18,6 +19,8 @@ export interface PostSource {
   links: Array<{ platform: string; url: string }>
   language?: string | null
   audioLanguage?: string | null
+  /** The song's hooks (the first is the default). */
+  hooks?: SongHook[]
 }
 
 export interface AssembleInput {
@@ -32,21 +35,25 @@ export interface AssembleInput {
   short?: boolean
   /** What the clip is: the closing line ({more}); none = the whole song. */
   clipKind?: ClipKind | null
+  /** The post's hook: a kind, `none`, or null = the song's first. */
+  hook?: string | null
 }
 
 const known = (value: string | null | undefined) => (value && VIDEO_LANGUAGES.some((entry) => entry.id === value) ? value : null)
 
 /** The post the song makes on one platform: title where it has one, the template's text, tags where they are a field, options. */
-export function assemblePost({ song, platform, settings, labels, currentOptions, short, clipKind }: AssembleInput): PostInput {
+export function assemblePost({ song, platform, settings, labels, currentOptions, short, clipKind, hook }: AssembleInput): PostInput {
   const spec = distributionPlatform(platform)
   if (!spec) throw new Error(`Unknown platform ${platform}.`)
   const template = settings.templates[templateKey(platform, short)]
+  // The title with the post's hook: YouTube's title field, or {title} at the top of a caption.
+  const title = renderTitle(template?.title ?? TITLE_TEMPLATE_DEFAULT, song.title, postHook(song.hooks ?? [], hook))
   // Hashtags in the text: no more than the platform takes (the first ones — tags are ordered by importance).
   const hashtagLimit = spec.text.tags === 'hashtags' ? requirementsFor(platform)?.text.hashtags?.value : undefined
   const description = renderDescription({
     template: template?.template ?? '{body}',
     linkLine: template?.linkLine ?? '{label}: {url}',
-    title: song.title,
+    title,
     body: song.description ?? '',
     links: song.links,
     labels,
@@ -68,5 +75,5 @@ export function assemblePost({ song, platform, settings, labels, currentOptions,
   if (has('language') && text) options.language = text
   if (has('audioLanguage') && sung) options.audioLanguage = sung
 
-  return { title: spec.text.title ? song.title : '', description, tags: spec.text.tags === 'field' ? song.tags : [], options }
+  return { title: spec.text.title ? title : '', description, tags: spec.text.tags === 'field' ? song.tags : [], options }
 }

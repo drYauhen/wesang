@@ -1,6 +1,7 @@
 import type {
   AdminItem,
   ClipKind,
+  HookKind,
   AdminItemListResponse,
   AdminItemResponse,
   ErrorResponse,
@@ -113,7 +114,7 @@ export const api = {
   /** A new draft of the song on a platform (one more, if there are posts there already). */
   createPost: async (itemId: string, platform: string, input: PostInput) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts`, { method: 'POST', body: json({ ...input, platform }) })).post,
-  savePost: async (itemId: string, postId: string, input: PostInput | { remoteUrl: string } | { label: string } | { status: 'draft' } | { clipKind: ClipKind | null }) =>
+  savePost: async (itemId: string, postId: string, input: PostInput | { remoteUrl: string } | { label: string } | { status: 'draft' } | { clipKind?: ClipKind | null; hook?: string | null }) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}`, { method: 'PUT', body: json(input) })).post,
   /** Deletes the published post's video on the platform (YouTube) for good; the post comes back a draft. */
   deleteRemotePost: async (itemId: string, postId: string) =>
@@ -195,6 +196,7 @@ export const api = {
     if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null))
     return new File([await res.blob()], cover.name, { type: cover.mimeType })
   },
+  hookKinds: () => request<{ kinds: HookKind[] | null; error?: string }>('/drive/hook-kinds'),
   unbindSongVideos: (itemId: string) => request<void>(`/items/${itemId}/videos`, { method: 'DELETE' }),
   driveStatus: async () => (await request<{ status: DriveStatus }>('/drive/status')).status,
   connections: async () => (await request<{ connections: Connection[] }>('/connections')).connections,

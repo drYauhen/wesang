@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Form, TextField } from '@wesang/ui'
-import { defaultTemplate, distributionPlatform, renderDescription, SHORTS_TEMPLATE, type DescriptionTemplate, type OptionValues, type SiteSettings } from '@wesang/shared'
+import { defaultTemplate, distributionPlatform, renderDescription, renderTitle, SHORTS_TEMPLATE, type DescriptionTemplate, type OptionValues, type SiteSettings } from '@wesang/shared'
 import { api } from './api'
 import { PlatformField } from './platformFields'
 import { optionDefaults } from './postOptions'
@@ -13,6 +13,7 @@ import { optionDefaults } from './postOptions'
 /** The template example: a song with these links and tags. */
 const EXAMPLE = {
   title: 'Neon Rain',
+  hook: { kind: 'genre', text: 'an 80s synthwave night drive' },
   body: 'A city that never sleeps, and two people who never call.',
   tags: ['synthwave', 'neon rain'],
   links: [
@@ -213,9 +214,21 @@ function TemplateFields({ templateKey, heading, platformLabel, value, onChange, 
           : `A writing aid: “Fill from the song”, “+ Platform” and “Refresh drafts” build a ${platformLabel} text from it. After that the text is just text.`}
       </p>
       <TextField
+        name={`${templateKey}.title`}
+        label="Title with a hook"
+        description={`{title}: the song's title. {hook}: the post's hook (We Sang tab → Hooks). A post without a hook has the title alone. ${
+          spec?.text.title ? 'Goes to the title field.' : 'Becomes {title} below.'
+        }`}
+        value={value.title}
+        onChange={(title) => {
+          onChange({ ...value, title })
+          clear(`${templateKey}.title`)
+        }}
+      />
+      <TextField
         name={`${templateKey}.template`}
         label="Template"
-        description="{body}: the song's text. {links}: one line per link of the song (never this platform's own). {more}: the closing line for what the clip is (Settings → Calls to action). {hashtags}: the song's tags as #hashtags. {title}: the title."
+        description="{body}: the song's text. {links}: one line per link of the song (never this platform's own). {more}: the closing line for what the clip is (Settings → Calls to action). {hashtags}: the song's tags as #hashtags. {title}: the title, with the post's hook (the field above)."
         multiline
         value={value.template}
         onChange={(template) => {
@@ -233,7 +246,7 @@ function TemplateFields({ templateKey, heading, platformLabel, value, onChange, 
           clear(`${templateKey}.linkLine`)
         }}
       />
-      {(value.template !== fallback.template || value.linkLine !== fallback.linkLine) && (
+      {(value.template !== fallback.template || value.linkLine !== fallback.linkLine || value.title !== fallback.title) && (
         <div className="editor-actions">
           <Button variant="secondary" onPress={() => onChange(fallback)}>
             Use the default
@@ -245,8 +258,11 @@ function TemplateFields({ templateKey, heading, platformLabel, value, onChange, 
         </div>
       )}
       <div>
-        <p className="editor-hint">Example (a song on YouTube, Suno, Instagram and TikTok, tags “synthwave, neon rain”):</p>
-        <pre className="description-preview">{renderDescription({ template: value.template, linkLine: value.linkLine, ...EXAMPLE, labels, more, target })}</pre>
+        <p className="editor-hint">Example (a song on YouTube, Suno, Instagram and TikTok, tags “synthwave, neon rain”, hook “{EXAMPLE.hook.text}”):</p>
+        {spec?.text.title && <pre className="description-preview">{renderTitle(value.title, EXAMPLE.title, EXAMPLE.hook)}</pre>}
+        <pre className="description-preview">
+          {renderDescription({ template: value.template, linkLine: value.linkLine, ...EXAMPLE, title: renderTitle(value.title, EXAMPLE.title, EXAMPLE.hook), labels, more, target })}
+        </pre>
       </div>
     </>
   )

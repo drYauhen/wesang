@@ -5,6 +5,7 @@ import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview,
 import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
 import { PackageLoadModal } from './PackageLoad'
+import { HooksField } from './HooksField'
 import { ReleaseField } from './ReleaseField'
 import { NO_PENDING_MEDIA, type PendingMedia } from './pendingMedia'
 import { SongVideosField } from './SongVideosField'
@@ -56,6 +57,7 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
         audioLanguage: item.audioLanguage ?? null,
         isrc: item.isrc ?? null,
         upc: item.upc ?? null,
+        hooks: item.hooks,
       }
     : {
         kind,
@@ -69,6 +71,7 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
         audioLanguage: null,
         isrc: null,
         upc: null,
+        hooks: [],
       }
 }
 
@@ -283,9 +286,10 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
               tags: tagsText.split(',').map((tag) => tag.trim()).filter(Boolean),
               language: draft.language ?? null,
               audioLanguage: draft.audioLanguage ?? null,
+              hooks: draft.hooks ?? [],
             }}
             onFill={(fields) => {
-              update({ title: fields.title, description: fields.description, language: fields.language, audioLanguage: fields.audioLanguage })
+              update({ title: fields.title, description: fields.description, language: fields.language, audioLanguage: fields.audioLanguage, hooks: fields.hooks })
               setTagsText(fields.tags.join(', '))
             }}
           />
@@ -372,6 +376,14 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
             onChange={(audioLanguage) => update({ audioLanguage: audioLanguage || null })}
           />
         </div>
+      )}
+
+      {draft.kind === 'song' && (
+        <HooksField
+          hooks={draft.hooks ?? []}
+          onChange={(hooks) => setDraft((current) => ({ ...current, hooks }))}
+          onRowsChange={() => setErrors((current) => omit(current, Object.keys(current).filter((field) => field.startsWith('hooks'))))}
+        />
       )}
 
       {draft.kind === 'song' && (

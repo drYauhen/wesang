@@ -36,6 +36,7 @@ export async function songFromFolder(contents: DriveFolderContents): Promise<{ s
     links: [],
     language: song?.language ?? null,
     audioLanguage: song?.audioLanguage ?? null,
+    hooks: song?.hooks ?? [],
   })
   if (song) {
     filled.push('title')

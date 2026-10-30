@@ -4,6 +4,7 @@ import {
   assemblePost,
   CLIP_KINDS,
   DEFAULT_CLIP_KIND,
+  NO_HOOK,
   distributionPlatform,
   isYoutubeShort,
   parseTags,
@@ -21,6 +22,7 @@ import {
 } from '@wesang/shared'
 import { api, ApiError, type AdminItem } from './api'
 import { deliver, type Progress, type VideoSource } from './deliver'
+import { hookLabel, useHookKinds } from './hookKinds'
 import { CopyButton, PlatformField } from './platformFields'
 import { optionDefaults, optionSummary } from './postOptions'
 import { ReleaseHistory } from './ReleaseHistory'
@@ -102,6 +104,9 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const [clipKind, setClipKind] = useState<ClipKind>(post.clipKind ?? DEFAULT_CLIP_KIND)
   /** Chosen here: a video's name no longer guesses it. */
   const kindChosen = useRef(post.clipKind !== null)
+  /** The song's hook in the title: a kind, NO_HOOK, or null = the song's first. */
+  const [hook, setHook] = useState<string | null>(post.hook)
+  const hookKinds = useHookKinds()?.kinds ?? null
   /** The song's videos on Drive (We Sang tab → Videos), still there; null while loading. */
   const [videos, setVideos] = useState<SongVideo[] | null>(null)
   /** The post's own video among them (saved with the draft, kept when it went out). */
@@ -216,6 +221,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const isDirty =
     label.trim() !== post.label ||
     (isDraft && clipKind !== (post.clipKind ?? DEFAULT_CLIP_KIND)) ||
+    (isDraft && hook !== post.hook) ||
     (isEditable &&
     (title !== post.title ||
       description !== post.description ||
@@ -237,7 +243,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   function fillFromSong() {
     if (!settings) return
     setBeforeFill({ title, description, tagsText, options })
-    const next = assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options, short: isShort, clipKind })
+    const next = assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options, short: isShort, clipKind, hook })
     setTitle(next.title)
     setDescription(next.description)
     setTagsText(next.tags.join(', '))
@@ -269,6 +275,17 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
       setMessage(error instanceof Error ? error.message : 'Could not save what the clip is.')
     }
   }
+  /** The hook in the title: like the kind of clip, a draft saves it with Save draft, a post that went out at once. */
+  async function chooseHook(next: string) {
+    setHook(next)
+    follow({ hook: next })
+    if (isDraft) return
+    try {
+      onPostChange(await api.savePost(song.id, post.id, { hook: next }))
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not save the hook.')
+    }
+  }
   useEffect(() => {
     videosLoaded.current = (usable) => {
       setVideos(usable)
@@ -279,26 +296,32 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   })
 
   /**
-   * Another video or kind of clip: on YouTube a Short and a regular video have their own templates, and the closing line
-   * follows what the clip is. A text still as the template made it follows; a text edited by hand stays.
+   * Another video, kind of clip or hook: on YouTube a Short and a regular video have their own templates, the closing line
+   * follows what the clip is, the title its hook. A title and text still as the template made them follow; edited by hand, they stay.
    */
-  function follow(next: { short?: boolean; kind?: ClipKind }) {
+  function follow(next: { short?: boolean; kind?: ClipKind; hook?: string | null }) {
     if (!settings || !isEditable) return
     const short = post.platform === 'youtube' && (next.short ?? isShort)
     const kind = next.kind ?? clipKind
-    if (short === isShort && kind === clipKind) return
-    const filled = (asShort: boolean, asKind: ClipKind) =>
-      assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options, short: asShort, clipKind: asKind }).description
-    if (description !== filled(isShort, clipKind)) return
-    const after = filled(short, kind)
-    if (after === description) return
-    setDescription(after)
+    const nextHook = next.hook !== undefined ? next.hook : hook
+    if (short === isShort && kind === clipKind && nextHook === hook) return
+    const filled = (asShort: boolean, asKind: ClipKind, asHook: string | null) =>
+      assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options, short: asShort, clipKind: asKind, hook: asHook })
+    const before = filled(isShort, clipKind, hook)
+    const after = filled(short, kind, nextHook)
+    const followsTitle = title === before.title && after.title !== title
+    const followsText = description === before.description && after.description !== description
+    if (followsTitle) setTitle(after.title)
+    if (followsText) setDescription(after.description)
+    if (!followsTitle && !followsText) return
     setMessage(
-      short !== isShort
-        ? short
-          ? 'A Short: the text follows the Shorts template (links are not clickable in Shorts).'
-          : 'A regular video: the text follows the videos template, with the links.'
-        : `${CLIP_KINDS.find((entry) => entry.id === kind)?.label}: the closing line follows (Settings → Calls to action).`,
+      nextHook !== hook
+        ? 'The title follows the hook (Settings → Platforms → ⚙: the title template).'
+        : short !== isShort
+          ? short
+            ? 'A Short: the text follows the Shorts template (links are not clickable in Shorts).'
+            : 'A regular video: the text follows the videos template, with the links.'
+          : `${CLIP_KINDS.find((entry) => entry.id === kind)?.label}: the closing line follows (Settings → Calls to action).`,
     )
   }
 
@@ -314,6 +337,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
         label: label.trim(),
         ...(source ? { videoName: sourceName(source), videoFileId: source.kind === 'drive' ? source.video.fileId : null } : {}),
         clipKind,
+        hook,
         ...extra,
       })
       setErrors({})
@@ -596,6 +620,25 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
         isDisabled={isBusy}
         onChange={(id) => void chooseKind(id as ClipKind)}
       />
+
+      {(song.hooks.length > 0 || (hook !== null && hook !== NO_HOOK)) && (
+        <Select
+          name="hook"
+          label="Hook in the title"
+          description={`The song’s addition to the title (We Sang tab → Hooks), through the title template (Settings → Platforms → ⚙).${
+            isDraft ? '' : ' Saved at once; the title changes only with Edit.'
+          }`}
+          options={[
+            ...song.hooks.map((entry, index) => ({ id: entry.kind, label: `${hookLabel(entry, hookKinds)}${index === 0 ? ' (default)' : ''}` })),
+            // A kind the song no longer has stays visible (its title would go without it).
+            ...(hook && hook !== NO_HOOK && !song.hooks.some((entry) => entry.kind === hook) ? [{ id: hook, label: `${hook} (not in the song any more)` }] : []),
+            { id: NO_HOOK, label: 'No hook: the title alone' },
+          ]}
+          value={hook ?? song.hooks[0]?.kind ?? NO_HOOK}
+          isDisabled={isBusy}
+          onChange={(id) => void chooseHook(id)}
+        />
+      )}
 
       {!isDraft && (
         <div className="post-check" data-state={check && 'state' in check ? check.state : 'checking'} role="status">

@@ -3,6 +3,7 @@
 import type { Validation } from './admin.ts'
 import { CLIP_KINDS, CLOSING_LINE_MAX, DEFAULT_CLOSING_LINES, type ClipKind } from './clip.ts'
 import { DESCRIPTION_LINK_LINE_DEFAULT } from './description.ts'
+import { TITLE_TEMPLATE_DEFAULT } from './hooks.ts'
 import { checkOptions, DISTRIBUTION_PLATFORMS, distributionPlatform, type OptionValues } from './distribute.ts'
 
 /** Wall hover preview speed: how long each frame stays and how long the cross-fade takes. */
@@ -27,7 +28,11 @@ export interface DescriptionTemplate {
   template: string
   /** One line of {links}: {label}, {url}. */
   linkLine: string
+  /** The post's title from the song's: {title}, {hook} (used only when the post has a hook). The title field, or {title} of a caption. */
+  title: string
 }
+
+export const TITLE_TEMPLATE_MAX = 100
 
 export interface SiteSettings {
   wallFrameSpeed: FrameSpeedId
@@ -72,10 +77,10 @@ const LEGACY_PROFILE_LINE = 'More songs and videos on my profile.'
  */
 export function defaultTemplate(platform: string): DescriptionTemplate {
   // YouTube Shorts: a title field and a tags field like any YouTube video, but links in the text are not clickable.
-  if (platform === SHORTS_TEMPLATE) return { template: '{body}\n\n{more}', linkLine: DESCRIPTION_LINK_LINE_DEFAULT }
+  if (platform === SHORTS_TEMPLATE) return { template: '{body}\n\n{more}', linkLine: DESCRIPTION_LINK_LINE_DEFAULT, title: TITLE_TEMPLATE_DEFAULT }
   const text = distributionPlatform(platform)?.text
   const parts = [text && !text.title ? '{title}' : null, '{body}', text?.linksClickable === false ? '{more}' : '{links}', text?.tags === 'hashtags' ? '{hashtags}' : null]
-  return { template: parts.filter(Boolean).join('\n\n'), linkLine: DESCRIPTION_LINK_LINE_DEFAULT }
+  return { template: parts.filter(Boolean).join('\n\n'), linkLine: DESCRIPTION_LINK_LINE_DEFAULT, title: TITLE_TEMPLATE_DEFAULT }
 }
 
 /** Platforms with a template: the ones we publish to. */
@@ -213,6 +218,7 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
       // A stored template still equal to one of the platform's previous defaults was never chosen: the current default applies.
       template: text && !previousDefaults(platform).includes(text) ? text : (old ?? settings.templates[platform].template),
       linkLine: isText(own?.linkLine) ? own.linkLine : (legacyLine ?? settings.templates[platform].linkLine),
+      title: isText(own?.title) ? own.title : settings.templates[platform].title,
     }
   }
   const lines = (typeof parsed.closingLines === 'object' && parsed.closingLines !== null ? parsed.closingLines : {}) as Record<string, unknown>
@@ -253,12 +259,15 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
     const given = rawTemplates[platform] ?? defaultTemplate(platform)
     const template = typeof given.template === 'string' ? given.template.trim() : ''
     const linkLine = typeof given.linkLine === 'string' ? given.linkLine.trim() : ''
+    const title = typeof given.title === 'string' ? given.title.trim() : TITLE_TEMPLATE_DEFAULT
     const key = `templates.${platform}`
     if (!template.includes('{body}')) errors[`${key}.template`] = 'The template needs {body}: the song’s text.'
     else if (template.length > DESCRIPTION_TEMPLATE_MAX) errors[`${key}.template`] = `At most ${DESCRIPTION_TEMPLATE_MAX} characters.`
     if (!linkLine.includes('{url}')) errors[`${key}.linkLine`] = 'A link line needs {url}.'
     else if (linkLine.length > DESCRIPTION_LINK_LINE_MAX) errors[`${key}.linkLine`] = `At most ${DESCRIPTION_LINK_LINE_MAX} characters.`
-    templates[platform] = { template, linkLine }
+    if (!title.includes('{title}') || !title.includes('{hook}')) errors[`${key}.title`] = 'The title template needs {title} and {hook}.'
+    else if (title.length > TITLE_TEMPLATE_MAX) errors[`${key}.title`] = `At most ${TITLE_TEMPLATE_MAX} characters.`
+    templates[platform] = { template, linkLine, title }
   }
   const rawLines = (typeof data.closingLines === 'object' && data.closingLines !== null ? data.closingLines : {}) as Record<string, unknown>
   const closingLines = { ...DEFAULT_CLOSING_LINES }

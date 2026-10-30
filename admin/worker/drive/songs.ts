@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import { fileRole, isPackageFileName, settingsFromRows, validateSongPackage, type DriveFolderContents, type SongPackageResponse, type DriveSongFolder, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
+import { fileRole, HOOK_KINDS_FILE, isPackageFileName, parseHookKinds, settingsFromRows, validateSongPackage, type DriveFolderContents, type HookKind, type SongPackageResponse, type DriveSongFolder, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
-import { DriveError, DriveNotConfiguredError, driveStream, fileText, folderImages, folderInfo, folderTextFiles, folderVideos, rootFolders } from './google-drive.ts'
+import { childByName, DriveError, DriveNotConfiguredError, driveStream, fileText, folderImages, folderInfo, folderTextFiles, folderVideos, rootFolders } from './google-drive.ts'
 
 // A song's videos on Drive: the folder it is bound to and the files confirmed
 // from it. Binding is always explicit (PUT with the checked file ids).
@@ -232,22 +232,50 @@ driveSongs.delete('/items/:id/videos', async (c) => {
   return c.body(null, 204)
 })
 
-/** The song package (`<song>.json`) at the top of a song folder, parsed and checked. */
-async function readPackage(env: Env, folder: { id: string; name: string }): Promise<SongPackageResponse> {
+/** The library's service folder in the root (the dictionaries the app reads). */
+const SERVICE_FOLDER = '_WeSang'
+
+/** The hook kinds of the library (`_WeSang/hook-kinds.json`): kinds, or why they could not be read. No file = no kinds yet. */
+export async function readHookKinds(env: Env): Promise<{ kinds: HookKind[] | null; error?: string }> {
+  const root = await rootId(env.DB)
+  if (!root) return { kinds: null, error: 'Set the Google Drive root folder in Settings first.' }
+  try {
+    const service = await childByName(env, root, SERVICE_FOLDER, true)
+    const file = service && (await childByName(env, service.id, HOOK_KINDS_FILE))
+    if (!file) return { kinds: [] }
+    const parsed = parseHookKinds(JSON.parse(await fileText(env, file.id)))
+    if (!parsed.ok) return { kinds: null, error: `${SERVICE_FOLDER}/${HOOK_KINDS_FILE}: ${Object.entries(parsed.errors).map(([path, message]) => `${path} ${message}`).join('; ')}` }
+    return { kinds: parsed.kinds }
+  } catch (error) {
+    if (error instanceof DriveError) throw error
+    return { kinds: null, error: `${SERVICE_FOLDER}/${HOOK_KINDS_FILE}: ${error instanceof Error ? error.message : String(error)}` }
+  }
+}
+
+/**
+ * The song package (`<song>.json`) at the top of a song folder, parsed and checked. With `checkKinds`, its hooks
+ * against the library's hook kinds too (three more Drive calls; New song from a folder skips it — its budget of calls
+ * goes to the videos).
+ */
+async function readPackage(env: Env, folder: { id: string; name: string }, checkKinds = false): Promise<SongPackageResponse> {
+  const dictionary = checkKinds ? await readHookKinds(env) : { kinds: null }
+  const kindInfo = { hookKinds: dictionary.kinds, ...(dictionary.error ? { hookKindsError: dictionary.error } : {}) }
   const candidates = (await folderTextFiles(env, folder.id)).filter((file) => isPackageFileName(file.name))
   // More than one: the one named after the folder, else the newest.
   const file = candidates.find((candidate) => candidate.name === `${folder.name}.json`) ?? candidates.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime))[0]
-  if (!file) return { folder, file: null, package: null, errors: null }
+  if (!file) return { folder, file: null, package: null, errors: null, ...kindInfo }
   const meta = { id: file.id, name: file.name, modifiedTime: file.modifiedTime }
   let raw: unknown
   try {
     raw = JSON.parse(await fileText(env, file.id))
   } catch (error) {
     if (error instanceof DriveError) throw error
-    return { folder, file: meta, package: null, errors: { '': `Not valid JSON: ${error instanceof Error ? error.message : String(error)}` } }
+    return { folder, file: meta, package: null, errors: { '': `Not valid JSON: ${error instanceof Error ? error.message : String(error)}` }, ...kindInfo }
   }
-  const result = validateSongPackage(raw)
-  return result.ok ? { folder, file: meta, package: result.value, errors: null } : { folder, file: meta, package: null, errors: result.errors as Record<string, string> }
+  const result = validateSongPackage(raw, dictionary.kinds?.map((kind) => kind.id))
+  return result.ok
+    ? { folder, file: meta, package: result.value, errors: null, ...kindInfo }
+    : { folder, file: meta, package: null, errors: result.errors as Record<string, string>, ...kindInfo }
 }
 
 /** The pictures of a song folder whose role is `Cover` ("Off Duty [Cover].jpg"), by name. */
@@ -259,9 +287,9 @@ driveSongs.get('/items/:id/package', async (c) => {
     .bind(c.req.param('id'))
     .first<{ drive_folder_id: string | null; drive_folder_name: string | null }>()
   if (!item) return fail(404, 'No such song.')
-  if (!item.drive_folder_id) return c.json<SongPackageResponse>({ folder: null, file: null, package: null, errors: null })
+  if (!item.drive_folder_id) return c.json<SongPackageResponse>({ folder: null, file: null, package: null, errors: null, hookKinds: null })
   try {
-    return c.json<SongPackageResponse>(await readPackage(c.env, { id: item.drive_folder_id, name: item.drive_folder_name ?? '' }))
+    return c.json<SongPackageResponse>(await readPackage(c.env, { id: item.drive_folder_id, name: item.drive_folder_name ?? '' }, true))
   } catch (error) {
     return driveFail(error)
   }
@@ -295,6 +323,15 @@ driveSongs.get('/items/:id/drive-cover/:fileId', async (c) => {
   try {
     if (!(await folderCovers(c.env, item.drive_folder_id)).some((cover) => cover.fileId === fileId)) return fail(404, 'Not a cover of this song’s folder.')
     return await driveStream(c.env, fileId, null, 'GET')
+  } catch (error) {
+    return driveFail(error)
+  }
+})
+
+/** The library's hook kinds, for the song form and the posts' hook choice. */
+driveSongs.get('/drive/hook-kinds', async (c) => {
+  try {
+    return c.json(await readHookKinds(c.env))
   } catch (error) {
     return driveFail(error)
   }

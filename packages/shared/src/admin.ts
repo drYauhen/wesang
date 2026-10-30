@@ -2,6 +2,7 @@
 // so the form and the API apply exactly the same rules.
 
 import { isItemKind, type ItemKind } from './item.ts'
+import { cleanHooks, hookErrors, type SongHook } from './hooks.ts'
 
 export const LIMITS = {
   title: 200,
@@ -36,11 +37,14 @@ export interface ItemInput {
   isrc?: string | null
   /** UPC / EAN of the release (12–13 digits); missing = left as stored. */
   upc?: string | null
+  /** Additions to the title for the platforms (songs; see hooks.ts), the first is a post's default; missing = left as stored. */
+  hooks?: SongHook[]
 }
 
 /** Item as the admin sees it: raw fields, links with their override order. */
 export interface AdminItem extends ItemInput {
   id: string
+  hooks: SongHook[]
   thumbnailKey: string | null
   /** The cover's 128 px copy for lists (null: none yet — show the cover itself). */
   coverSmallKey: string | null
@@ -224,6 +228,13 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
     upc: code('upc', normalizeUpc, 'A UPC of 12 digits (or an EAN of 13).'),
   }
 
+  let hooks: SongHook[] | undefined
+  if (data.hooks !== undefined) {
+    const hookProblems = hookErrors(data.hooks, 'hooks')
+    Object.assign(errors, hookProblems)
+    if (Object.keys(hookProblems).length === 0) hooks = cleanHooks(data.hooks as SongHook[])
+  }
+
   const rawLinks = Array.isArray(data.links) ? data.links : []
   const seen = new Set<string>()
   const links: LinkInput[] = rawLinks.map((rawLink, index) => {
@@ -243,7 +254,7 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
   })
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { kind: kind as ItemKind, isPublished, title, description, publishedAt, tags, links, ...languages, ...release } }
+  return { ok: true, value: { kind: kind as ItemKind, isPublished, title, description, publishedAt, tags, links, ...languages, ...release, ...(hooks ? { hooks } : {}) } }
 }
 
 export function validateReorder(raw: unknown): Validation<ReorderInput> {

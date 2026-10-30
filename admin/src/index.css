@@ -115,6 +115,28 @@ body {
   }
 }
 
+/* The hooks adapt to their block, not the screen. */
+.editor-hooks {
+  container-type: inline-size;
+}
+
+.editor-hook {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(200px, 3fr) auto;
+  align-items: start;
+  gap: var(--ws-space-3);
+
+  @container (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.editor-hook-actions {
+  display: inline-flex;
+  gap: var(--ws-space-2);
+  margin-block-start: 1.6em;
+}
+
 .editor-link {
   display: grid;
   grid-template-columns: minmax(160px, 1fr) minmax(200px, 2fr) auto;

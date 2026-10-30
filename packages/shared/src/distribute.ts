@@ -3,6 +3,7 @@
 // limits by itself; adding a platform = a spec here + an adapter in the admin Worker.
 
 import { isClipKind, type ClipKind } from './clip.ts'
+import { HOOK_KIND_ID } from './hooks.ts'
 import type { Validation } from './admin.ts'
 import { requirementsFor } from './requirements.ts'
 
@@ -456,6 +457,8 @@ export interface Post {
   remoteVideo: RemoteVideo | null
   /** What the clip is (ours): the template's closing line follows it; null = not said (the whole song). */
   clipKind: ClipKind | null
+  /** The song's hook in its title: a kind, `none` (NO_HOOK), or null = the song's first hook. */
+  hook: string | null
   title: string
   description: string
   tags: string[]
@@ -498,6 +501,7 @@ export interface PostInput {
   videoName?: string | null
   videoFileId?: string | null
   clipKind?: ClipKind | null
+  hook?: string | null
 }
 
 export const POST_LABEL_MAX = 40
@@ -522,8 +526,11 @@ export function validatePostInput(platform: string, raw: unknown): Validation<Po
   const videoFileId = typeof data.videoFileId === 'string' ? data.videoFileId.slice(0, 200) : data.videoFileId === null ? null : undefined
   const clipKind = isClipKind(data.clipKind) ? data.clipKind : data.clipKind === null ? null : undefined
   if (data.clipKind !== undefined && clipKind === undefined) errors.clipKind = 'Unknown kind of clip.'
+  // A kind, or `none` (no hook); null = the song's first.
+  const hook = typeof data.hook === 'string' && HOOK_KIND_ID.test(data.hook) ? data.hook : data.hook === null ? null : undefined
+  if (data.hook !== undefined && hook === undefined) errors.hook = 'Unknown hook.'
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { title, description, tags, options, label, videoName, videoFileId, clipKind } }
+  return { ok: true, value: { title, description, tags, options, label, videoName, videoFileId, clipKind, hook } }
 }
 
 /**

@@ -52,6 +52,34 @@
         "audioLanguage": {
           "type": "string",
           "description": "BCP-47 language sung, if it differs from `language`."
+        },
+        "hooks": {
+          "type": "array",
+          "description": "Optional additions to the title for the platforms (\"Dead — a 60s girl-group ballad\"): the post's title is the platform's title template over the title and one hook. At most one hook of each kind; every kind must be in _WeSang/hook-kinds.json (the app refuses others). The first is a post's default.",
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "text"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                "not": {
+                  "const": "none"
+                },
+                "description": "A kind id from _WeSang/hook-kinds.json, e.g. \"genre\"."
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "The addition itself, without the separator (the template adds it)."
+              }
+            }
+          }
         }
       }
     },
