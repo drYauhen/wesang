@@ -442,6 +442,8 @@ export interface Post {
   label: string
   /** The video that went out (or is chosen), as its file name; null = not known. */
   videoName: string | null
+  /** That video among the song's videos (its Drive file id): ours only, nothing changes on the platform; null = not known. */
+  videoFileId: string | null
   title: string
   description: string
   tags: string[]
@@ -482,6 +484,7 @@ export interface PostInput {
   /** Saved with a draft when given. */
   label?: string
   videoName?: string | null
+  videoFileId?: string | null
 }
 
 export const POST_LABEL_MAX = 40
@@ -503,8 +506,9 @@ export function validatePostInput(platform: string, raw: unknown): Validation<Po
   const label = typeof data.label === 'string' ? data.label.trim() : undefined
   if (label && label.length > POST_LABEL_MAX) errors.label = `At most ${POST_LABEL_MAX} characters.`
   const videoName = typeof data.videoName === 'string' ? data.videoName.slice(0, 300) : data.videoName === null ? null : undefined
+  const videoFileId = typeof data.videoFileId === 'string' ? data.videoFileId.slice(0, 200) : data.videoFileId === null ? null : undefined
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { title, description, tags, options, label, videoName } }
+  return { ok: true, value: { title, description, tags, options, label, videoName, videoFileId } }
 }
 
 /**

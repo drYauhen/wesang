@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button, DropZone, FileTrigger, Select } from '@wesang/ui'
 import { formatBytes, formatSeconds, type SongVideo } from '@wesang/shared'
-import { api, type AdminItem } from './api'
 import type { VideoSource } from './deliver'
 import { facts, fullName, problemsFor, readLocalFacts, sourceProblems } from './videoFacts'
 
 const LOCAL = 'local'
 
 interface VideoSourcePickerProps {
-  song: AdminItem
   platform: string
   platformLabel: string
+  /** The song's usable Drive videos; null while loading. */
+  videos: SongVideo[] | null
   value: VideoSource | null
   onChange: (source: VideoSource | null) => void
   isDisabled?: boolean
@@ -18,31 +18,13 @@ interface VideoSourcePickerProps {
 
 /**
  * Which video a publish sends: one of the song's videos on Google Drive (the
- * first one that fits the platform is preselected) or a file from the computer.
+ * tab preselects the post's own one, or the first that fits) or a file from the computer.
  */
-export function VideoSourcePicker({ song, platform, platformLabel, value, onChange, isDisabled }: VideoSourcePickerProps) {
-  const [videos, setVideos] = useState<SongVideo[] | null>(null)
-  const [local, setLocal] = useState(false)
+export function VideoSourcePicker({ platform, platformLabel, videos, value, onChange, isDisabled }: VideoSourcePickerProps) {
+  const [picked, setPicked] = useState(false)
+  // A local file: chosen here, or the only way when the song has no Drive videos.
+  const local = value?.kind === 'file' || (picked && value === null) || videos?.length === 0
   const latestFile = useRef<File | null>(null)
-
-  useEffect(() => {
-    let alive = true
-    api
-      .songVideos(song.id)
-      .then((data) => {
-        if (!alive) return
-        const usable = data.videos.filter((video) => !video.missing)
-        setVideos(usable)
-        const fits = usable.find((video) => problemsFor(video, platform).length === 0)
-        if (fits) onChange({ kind: 'drive', video: fits })
-        else if (usable.length === 0) setLocal(true)
-      })
-      .catch(() => alive && (setVideos([]), setLocal(true)))
-    return () => {
-      alive = false
-    }
-    // onChange is a state setter of the parent: stable, so this runs once per song and platform.
-  }, [song.id, platform, onChange])
 
   const chosen = value?.kind === 'drive' ? value.video : null
   const problems = value ? sourceProblems(value, platform) : []
@@ -81,7 +63,7 @@ export function VideoSourcePicker({ song, platform, platformLabel, value, onChan
           isDisabled={isDisabled}
           onChange={(id) => {
             const video = videos.find((candidate) => candidate.fileId === id)
-            setLocal(!video)
+            setPicked(!video)
             onChange(video ? { kind: 'drive', video } : null)
           }}
         />

@@ -3,7 +3,7 @@ import { BrandIcon, Button, Checkbox, DialogTrigger, Modal } from '@wesang/ui'
 import { assemblePost, DISTRIBUTION_PLATFORMS, isYoutubeShort, type PlatformSpec, type Post, type PostInput, type SiteSettings, type SongVideo } from '@wesang/shared'
 import { api, type AdminItem } from './api'
 import { postName } from './postOptions'
-import { fullName } from './videoFacts'
+import { postVideo } from './videoFacts'
 
 // "Refresh drafts from the song": the saved song (the We Sang tab, the master
 // record) into its drafts — every draft post, and a first post on platforms the
@@ -54,7 +54,7 @@ function RefreshDialog({ song, posts, settings, labels, dirty, songTab, onApplie
   const [chosen, setChosen] = useState<Set<string> | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isApplying, setApplying] = useState(false)
-  // The song's videos: a YouTube draft with a Short chosen is filled from the Shorts template.
+  // The song's videos: a YouTube draft whose video is a Short is filled from the Shorts template.
   const [videos, setVideos] = useState<SongVideo[]>([])
   useEffect(() => {
     api
@@ -65,7 +65,7 @@ function RefreshDialog({ song, posts, settings, labels, dirty, songTab, onApplie
 
   const rows = useMemo(() => {
     const isShort = (post: Post) => {
-      const video = post.videoName ? videos.find((candidate) => fullName(candidate) === post.videoName) : undefined
+      const video = postVideo(post, videos)
       return post.platform === 'youtube' && video !== undefined && isYoutubeShort(video) === true
     }
     return AVAILABLE.flatMap((spec): Row[] => {

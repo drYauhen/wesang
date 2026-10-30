@@ -33,6 +33,7 @@ interface PostRow {
   platform: string
   label: string
   video_name: string | null
+  video_file_id: string | null
   title: string
   description: string
   tags: string
@@ -52,6 +53,7 @@ const toPost = (row: PostRow): Post => ({
   platform: row.platform,
   label: row.label,
   videoName: row.video_name,
+  videoFileId: row.video_file_id,
   title: row.title,
   description: row.description,
   tags: JSON.parse(row.tags) as string[],
@@ -123,18 +125,18 @@ posts.post('/:id/posts', async (c) => {
   if (!(await isSong(db, id))) return fail(404, 'No such song.')
   const result = validatePostInput(platform, body)
   if (!result.ok) return fail(422, 'Invalid input', result.errors as Record<string, string>)
-  const { title, description, tags, options, label = '', videoName = null } = result.value
+  const { title, description, tags, options, label = '', videoName = null, videoFileId = null } = result.value
   const postId = crypto.randomUUID()
   await db
-    .prepare('INSERT INTO posts (id, item_id, platform, label, title, description, tags, options, video_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(postId, id, platform, label, title, description, JSON.stringify(tags), JSON.stringify(options), videoName)
+    .prepare('INSERT INTO posts (id, item_id, platform, label, title, description, tags, options, video_name, video_file_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(postId, id, platform, label, title, description, JSON.stringify(tags), JSON.stringify(options), videoName, videoFileId)
     .run()
   return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! }, 201)
 })
 
 /**
- * Body: PostInput (saves a draft: text, options, label, video), { label } (any
- * post), { remoteUrl } for a sent post (a TikTok draft posted in the app: its public link),
+ * Body: PostInput (saves a draft: text, options, label, video), { label } or
+ * { videoFileId } (any post: ours only), { remoteUrl } for a sent post (a TikTok draft posted in the app: its public link),
  * or { status: 'draft' } for a sent post (back to a draft, to publish it again).
  */
 posts.put('/:id/posts/:postId', async (c) => {
@@ -176,6 +178,24 @@ posts.put('/:id/posts/:postId', async (c) => {
     return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
   }
 
+  // Only the post's video: which of the song's videos it is (ours: the platform keeps its video). Any post;
+  // the one way to tell it for a post that went out before posts kept their video.
+  if ('videoFileId' in body && body.description === undefined) {
+    const fileId = typeof body.videoFileId === 'string' ? body.videoFileId : null
+    const video = fileId
+      ? await db
+          .prepare('SELECT name, path FROM song_videos WHERE item_id = ? AND file_id = ?')
+          .bind(id, fileId)
+          .first<{ name: string; path: string }>()
+      : null
+    if (fileId && !video) return fail(422, 'Invalid input', { videoFileId: 'Not one of the song’s videos.' })
+    await db
+      .prepare(`UPDATE posts SET video_file_id = ?, video_name = ?, updated_at = ${NOW} WHERE id = ?`)
+      .bind(fileId, video ? (video.path ? `${video.path}/${video.name}` : video.name) : null, existing.id)
+      .run()
+    return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
+  }
+
   // Only the label: ours, any post may change it.
   if (typeof body.label === 'string' && body.description === undefined) {
     const label = body.label.trim()
@@ -189,13 +209,25 @@ posts.put('/:id/posts/:postId', async (c) => {
   }
   const result = validatePostInput(platform, body)
   if (!result.ok) return fail(422, 'Invalid input', result.errors as Record<string, string>)
-  const { title, description, tags, options, label, videoName } = result.value
+  const { title, description, tags, options, label, videoName, videoFileId } = result.value
   await db
     .prepare(
       `UPDATE posts SET title = ?, description = ?, tags = ?, options = ?, label = COALESCE(?, label),
-         video_name = CASE WHEN ? THEN ? ELSE video_name END, updated_at = ${NOW} WHERE id = ?`,
+         video_name = CASE WHEN ? THEN ? ELSE video_name END,
+         video_file_id = CASE WHEN ? THEN ? ELSE video_file_id END, updated_at = ${NOW} WHERE id = ?`,
     )
-    .bind(title, description, JSON.stringify(tags), JSON.stringify(options), label ?? null, videoName !== undefined ? 1 : 0, videoName ?? null, existing.id)
+    .bind(
+      title,
+      description,
+      JSON.stringify(tags),
+      JSON.stringify(options),
+      label ?? null,
+      videoName !== undefined ? 1 : 0,
+      videoName ?? null,
+      videoFileId !== undefined ? 1 : 0,
+      videoFileId ?? null,
+      existing.id,
+    )
     .run()
   return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
 })

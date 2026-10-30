@@ -8,6 +8,8 @@ import {
   requirementsFor,
   videoProblems,
   type DriveVideo,
+  type Post,
+  type SongVideo,
 } from '@wesang/shared'
 import type { LocalFacts, VideoSource } from './deliver'
 
@@ -108,3 +110,7 @@ export function compatibility(video: DriveVideo): Array<{ platform: string; prob
     .map((requirements) => ({ platform: requirements.label, problems: videoProblems(factsForCheck(video), requirements) }))
     .filter((entry) => entry.problems.length > 0)
 }
+
+/** A post's video among the song's videos: by its Drive id, or — older posts — by the name it was saved with. */
+export const postVideo = (post: Post, videos: SongVideo[]) =>
+  videos.find((video) => video.fileId === post.videoFileId) ?? (post.videoName ? videos.find((video) => fullName(video) === post.videoName) : undefined)

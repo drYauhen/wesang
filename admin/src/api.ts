@@ -104,7 +104,7 @@ export const api = {
   /** A new draft of the song on a platform (one more, if there are posts there already). */
   createPost: async (itemId: string, platform: string, input: PostInput) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts`, { method: 'POST', body: json({ ...input, platform }) })).post,
-  savePost: async (itemId: string, postId: string, input: PostInput | { remoteUrl: string } | { label: string } | { status: 'draft' }) =>
+  savePost: async (itemId: string, postId: string, input: PostInput | { remoteUrl: string } | { label: string } | { status: 'draft' } | { videoFileId: string | null }) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}`, { method: 'PUT', body: json(input) })).post,
   showOnSite: (itemId: string, postId: string) => request<void>(`/items/${itemId}/posts/${postId}/site-link`, { method: 'POST' }),
   /** Asks the stores about the song's saved ISRC / UPC; the song comes back with the answer. */

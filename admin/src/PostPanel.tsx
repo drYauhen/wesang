@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { BrandIcon, Button, Checkbox, Form, Modal, ProgressBar, TextField } from '@wesang/ui'
+import { BrandIcon, Button, Checkbox, Form, Modal, ProgressBar, Select, TextField } from '@wesang/ui'
 import {
   assemblePost,
   distributionPlatform,
+  isYoutubeShort,
   parseTags,
   publicAtOnce,
   validateRelease,
@@ -13,6 +14,7 @@ import {
   type Release,
   type ReleaseInput,
   type SiteSettings,
+  type SongVideo,
 } from '@wesang/shared'
 import { api, ApiError, type AdminItem } from './api'
 import { deliver, type Progress, type VideoSource } from './deliver'
@@ -20,7 +22,7 @@ import { CopyButton, PlatformField } from './platformFields'
 import { optionDefaults, optionSummary } from './postOptions'
 import { ReleaseHistory } from './ReleaseHistory'
 import { VideoSourcePicker } from './VideoSourcePicker'
-import { labelFromVideo, sourceIsShort, sourceName, sourceProblems } from './videoFacts'
+import { facts, fullName, labelFromVideo, postVideo, problemsFor, sourceIsShort, sourceName, sourceProblems } from './videoFacts'
 
 /** Checks kept for a while: switching tabs back and forth does not ask the platform again. */
 const CHECK_TTL_MS = 10 * 60_000
@@ -29,6 +31,9 @@ const cachedCheck = (key: string) => {
   const hit = checkCache.get(key)
   return hit && Date.now() - Date.parse(hit.checkedAt) < CHECK_TTL_MS ? hit : null
 }
+
+/** The "Video of this post" choice for none. */
+const NO_VIDEO = 'none'
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : '')
 
@@ -92,8 +97,13 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const [errors, setErrors] = useState<FieldErrors>({})
   const [message, setMessage] = useState<string | null>(null)
   const [source, setSource] = useState<VideoSource | null>(null)
-  /** YouTube makes the chosen video a Short: its text follows the Shorts template. */
-  const isShort = post.platform === 'youtube' && source !== null && sourceIsShort(source)
+  /** The song's videos on Drive (We Sang tab → Videos), still there; null while loading. */
+  const [videos, setVideos] = useState<SongVideo[] | null>(null)
+  /** The post's own video among them (a draft: the one saved with it; a post that went out: the one it is). */
+  const ownVideo = videos ? postVideo(post, videos) : undefined
+  /** YouTube makes the post's video a Short: its text follows the Shorts template. A draft goes by the chosen video. */
+  const isShort =
+    post.platform === 'youtube' && (source ? sourceIsShort(source) : !isDraft && ownVideo !== undefined && isYoutubeShort(ownVideo) === true)
   /** A publish waiting for a second yes: it goes public at once, or the video does not fit. */
   const [confirming, setConfirming] = useState<{ input: ReleaseInput; live: string | null; problems: string[] } | null>(null)
   const [progress, setProgress] = useState<Progress | null>(null)
@@ -118,6 +128,20 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     postChanged.current = onPostChange
     songChanged.current = onSongChange
   })
+
+  // The song's videos, once per song; a draft then preselects its own one, else the first that fits the platform.
+  const videosLoaded = useRef<(usable: SongVideo[]) => void>(() => undefined)
+  useEffect(() => {
+    if (!visited) return
+    let alive = true
+    api
+      .songVideos(song.id)
+      .then((data) => alive && videosLoaded.current(data.videos.filter((video) => !video.missing)))
+      .catch(() => alive && setVideos([]))
+    return () => {
+      alive = false
+    }
+  }, [song.id, visited])
 
   // This platform's uploads of the song; reloaded after a publish.
   useEffect(() => {
@@ -212,17 +236,38 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
    */
   function chooseSource(next: VideoSource | null) {
     setSource(next)
-    if (post.platform !== 'youtube' || !settings) return
-    const after = next !== null && sourceIsShort(next)
-    if (after === isShort) return
+    followShape(next !== null && sourceIsShort(next))
+  }
+  useEffect(() => {
+    videosLoaded.current = (usable) => {
+      setVideos(usable)
+      if (!isDraft) return
+      const preselected = postVideo(post, usable) ?? usable.find((video) => problemsFor(video, post.platform).length === 0)
+      if (preselected) chooseSource({ kind: 'drive', video: preselected })
+    }
+  })
+
+  function followShape(after: boolean) {
+    if (post.platform !== 'youtube' || !settings || after === isShort) return
     const filled = (short: boolean) => assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options, short }).description
     if (description !== filled(isShort)) return
     setDescription(filled(after))
     setMessage(after ? 'A Short: the text follows the Shorts template (links are not clickable in Shorts).' : 'A regular video: the text follows the videos template, with the links.')
   }
 
+  /** Which of the song's videos a post that went out is: ours only, the platform keeps its video. */
+  async function chooseOwnVideo(fileId: string | null) {
+    const next = videos?.find((video) => video.fileId === fileId)
+    try {
+      onPostChange(await api.savePost(song.id, post.id, { videoFileId: fileId }))
+      if (isEditing) followShape(next !== undefined && isYoutubeShort(next) === true)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not save the video.')
+    }
+  }
+
   /** Saves the draft with its chosen video (Refresh drafts reads its shape); `extra`: what a publish adds (the label from the video). */
-  async function save(extra: { label?: string; videoName?: string | null } = {}): Promise<Post | null> {
+  async function save(extra: { label?: string; videoName?: string | null; videoFileId?: string | null } = {}): Promise<Post | null> {
     setMessage(null)
     try {
       const saved = await api.savePost(song.id, post.id, {
@@ -231,7 +276,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
         tags,
         options,
         label: label.trim(),
-        ...(source ? { videoName: sourceName(source) } : {}),
+        ...(source ? { videoName: sourceName(source), videoFileId: source.kind === 'drive' ? source.video.fileId : null } : {}),
         ...extra,
       })
       setErrors({})
@@ -278,7 +323,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     // No label yet: the video's marks name the post ("Teaser").
     const named = label.trim() || labelFromVideo(sourceName(video))
     if (named !== label) setLabel(named)
-    if (!(await save({ label: named, videoName: sourceName(video) }))) return
+    if (!(await save({ label: named, videoName: sourceName(video), videoFileId: video.kind === 'drive' ? video.video.fileId : null }))) return
 
     let release: Release
     try {
@@ -439,6 +484,24 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
         )}
       </div>
 
+      {!isDraft && videos !== null && (videos.length > 0 || post.videoFileId) && (
+        <Select
+          name="videoFileId"
+          label="Video of this post"
+          description={`Ours only: which of the song’s videos this post is. ${spec.label} keeps its video (a published one cannot be replaced)${
+            post.platform === 'youtube' ? '; here it picks the template: Shorts or videos' : ''
+          }.`}
+          options={[
+            { id: NO_VIDEO, label: 'Not known' },
+            ...videos.map((video) => ({ id: video.fileId, label: `${fullName(video)} · ${facts(video)}` })),
+            ...(post.videoFileId && !ownVideo ? [{ id: post.videoFileId, label: `${post.videoName ?? 'A video'} (not in the folder any more)` }] : []),
+          ]}
+          value={post.videoFileId ?? (ownVideo?.fileId ?? NO_VIDEO)}
+          isDisabled={isBusy}
+          onChange={(id) => void chooseOwnVideo(id === NO_VIDEO ? null : id)}
+        />
+      )}
+
       {!isDraft && (
         <div className="post-check" data-state={check && 'state' in check ? check.state : 'checking'} role="status">
           {check === null ? (
@@ -530,7 +593,15 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
           )}
           <span className="editor-hint">
             Replaces {spec.text.title ? 'the title, ' : ''}the text{spec.text.tags === 'field' ? ', the tags' : ''} from the saved We Sang tab, as “+ Platform” and
-            “Refresh drafts” do{post.platform === 'youtube' ? (isShort ? ', with the Shorts template (the video is a Short)' : ', with the videos template') : ''}.
+            “Refresh drafts” do
+            {post.platform === 'youtube'
+              ? isShort
+                ? ', with the Shorts template (the video is a Short)'
+                : !source && !ownVideo
+                  ? ', with the videos template (no video chosen for this post)'
+                  : ', with the videos template'
+              : ''}
+            .
           </span>
         </div>
       )}
@@ -605,7 +676,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
 
       {isDraft && (
         <>
-          {visited && <VideoSourcePicker song={song} platform={post.platform} platformLabel={spec.label} value={source} onChange={chooseSource} isDisabled={isBusy} />}
+          {visited && <VideoSourcePicker platform={post.platform} platformLabel={spec.label} videos={videos} value={source} onChange={chooseSource} isDisabled={isBusy} />}
           {spec.note && <p className="editor-hint">{spec.note}</p>}
           {!isConnected && <p className="editor-error">Connect {spec.label} in Settings first.</p>}
         </>
