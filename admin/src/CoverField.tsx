@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button, DropZone, FileTrigger, MenuItem, Modal, MoreMenu } from '@wesang/ui'
+import { Button, DropZone, FileTrigger, Icon, MenuItem, Modal, MoreMenu } from '@wesang/ui'
 import { COVER_MAX_BYTES } from '@wesang/shared'
 import { api, ApiError, mediaUrl, type AdminItem } from './api'
 import { ConfirmModal } from './ConfirmModal'
@@ -138,7 +138,8 @@ export function CoverField({ item, previewImageUrl, onChange, pending, onPending
         )}
         {(item?.thumbnailKey || (!item && pending?.cover)) && (
           <MoreMenu aria-label="Cover actions" disabledKeys={busy !== null ? ['remove'] : []} onAction={(key) => key === 'remove' && setRemoving(true)}>
-            <MenuItem id="remove" textValue="Remove the cover">
+            <MenuItem id="remove" textValue="Remove the cover" isDanger>
+              <Icon name="trash" />
               Remove the cover…
             </MenuItem>
           </MoreMenu>

@@ -238,7 +238,7 @@ function VideosBlock({
             </DialogTrigger>
             {data.folder && (
               <MoreMenu aria-label="Videos actions" onAction={(key) => key === 'unbind' && setUnbinding(true)}>
-                <MenuItem id="unbind" textValue="Unbind folder">
+                <MenuItem id="unbind" textValue="Unbind folder" isDanger>
                   Unbind folder…
                 </MenuItem>
               </MoreMenu>

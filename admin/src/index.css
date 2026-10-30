@@ -59,7 +59,18 @@ body {
   white-space: nowrap;
 }
 
+.row-open {
+  min-width: 0;
+}
+
+/* On the site (a hidden item shows nothing; its title is muted). */
+.row-visible {
+  color: var(--ws-text-muted);
+}
+
+/* Pushed to the end: the title and its marks stay together on the left. */
 .row-links {
+  margin-inline-start: auto;
   display: inline-flex;
   gap: var(--ws-space-2);
   color: var(--ws-text-muted);

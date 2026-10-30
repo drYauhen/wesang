@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, FileTrigger, MenuItem, MoreMenu } from '@wesang/ui'
+import { Button, FileTrigger, Icon, MenuItem, MoreMenu } from '@wesang/ui'
 import { PREVIEW_VIDEO_MAX_BYTES } from '@wesang/shared'
 import { api, mediaUrl, type AdminItem } from './api'
 import { ConfirmModal } from './ConfirmModal'
@@ -85,7 +85,8 @@ export function HoverPreviewField({ item, youtubeUrl, onChange, pending, onPendi
             </Button>
             {frameKeys.length > 0 && (
               <MoreMenu aria-label="Frames actions" disabledKeys={busy !== null ? ['remove'] : []} onAction={(key) => key === 'remove' && ask('frames')}>
-                <MenuItem id="remove" textValue="Remove frames">
+                <MenuItem id="remove" textValue="Remove frames" isDanger>
+                  <Icon name="trash" />
                   Remove frames…
                 </MenuItem>
               </MoreMenu>
@@ -106,7 +107,8 @@ export function HoverPreviewField({ item, youtubeUrl, onChange, pending, onPendi
           </FileTrigger>
           {hasVideo && (
             <MoreMenu aria-label="Own video actions" disabledKeys={busy !== null ? ['remove'] : []} onAction={(key) => key === 'remove' && ask('video')}>
-              <MenuItem id="remove" textValue="Remove video">
+              <MenuItem id="remove" textValue="Remove video" isDanger>
+                <Icon name="trash" />
                 Remove video…
               </MenuItem>
             </MoreMenu>

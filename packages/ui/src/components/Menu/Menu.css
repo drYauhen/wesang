@@ -40,3 +40,24 @@
     cursor: default;
   }
 }
+
+.ws-menu-item[data-danger] {
+  color: var(--ws-text-danger);
+}
+
+/* A toggle's check mark: its place is kept when off, so the labels line up. */
+.ws-menu-check {
+  display: inline-flex;
+  visibility: hidden;
+
+  &[data-selected] {
+    visibility: visible;
+  }
+}
+
+.ws-menu-separator {
+  height: 1px;
+  margin: var(--ws-space-1) 0;
+  border: none;
+  background: var(--ws-border-subtle);
+}

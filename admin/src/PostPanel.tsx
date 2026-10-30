@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BrandIcon, Button, Checkbox, Form, MenuItem, Modal, MoreMenu, ProgressBar, Select, TextField } from '@wesang/ui'
+import { BrandIcon, Button, Checkbox, Form, Icon, MenuItem, Modal, MoreMenu, ProgressBar, Select, TextField } from '@wesang/ui'
 import {
   assemblePost,
   CLIP_KINDS,
@@ -549,16 +549,19 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
               </MenuItem>
             )}
             {post.status === 'published' && post.platform === 'youtube' && !canGoBack && (
-              <MenuItem id="delete-remote" textValue="Delete on YouTube">
+              <MenuItem id="delete-remote" textValue="Delete on YouTube" isDanger>
+                <Icon name="trash" />
                 Delete on {spec.label}…
               </MenuItem>
             )}
             {isDraft ? (
-              <MenuItem id="remove-draft" textValue="Remove draft">
+              <MenuItem id="remove-draft" textValue="Remove draft" isDanger>
+                <Icon name="trash" />
                 Remove draft…
               </MenuItem>
             ) : (
-              <MenuItem id="forget" textValue="Remove from the song">
+              <MenuItem id="forget" textValue="Remove from the song" isDanger>
+                <Icon name="trash" />
                 Remove from the song…
               </MenuItem>
             )}

@@ -18,6 +18,9 @@
     "cyan": {
       "500": { "$value": { "colorSpace": "srgb", "components": [0.176, 0.886, 0.902], "hex": "#2de2e6" } }
     },
+    "red": {
+      "400": { "$value": { "colorSpace": "srgb", "components": [1, 0.42, 0.42], "hex": "#ff6b6b" } }
+    },
     "gold": {
       "500": { "$value": { "colorSpace": "srgb", "components": [1, 0.82, 0.4], "hex": "#ffd166" } }
     },

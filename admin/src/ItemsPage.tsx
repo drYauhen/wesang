@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BrandIcon, Button, LinkButton, MenuItem, MoreMenu, SortableList, SplitButton, Thumbnail, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
+import { BrandIcon, Button, Icon, Link, LinkButton, MenuItem, MenuSection, MenuSeparator, MoreMenu, SortableList, SplitButton, Thumbnail, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import type { ItemKind } from '@wesang/shared'
 import { SONG_SOURCES, youtubeVideoId } from '@wesang/shared'
 import { api, smallCoverUrl, titleOf, type AdminItem } from './api'
@@ -152,26 +152,19 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
       >
         {(item) => (
           <>
-            <Thumbnail src={smallCoverUrl(item)} />
-            <span className="row-title" data-hidden={item.isPublished ? undefined : ''}>
-              {titleOf(item)}
-            </span>
-            {!item.isPublished && <span className="row-badge">Hidden</span>}
+            {/* The picture and the title open the item. */}
+            <Link className="row-open" href={`/items/${item.id}`}>
+              <Thumbnail src={smallCoverUrl(item)} />
+              <span className="row-title" data-hidden={item.isPublished ? undefined : ''}>
+                {titleOf(item)}
+              </span>
+            </Link>
+            {item.isPublished && <Icon name="eye" label="On the site" className="row-visible" />}
             <span className="row-links">
               {item.links.map((link) => (
                 <BrandIcon key={link.platform} brand={link.platform} label={link.platform} />
               ))}
             </span>
-            <Button
-              variant="secondary"
-              aria-label={`${item.isPublished ? 'Hide' : 'Publish'} ${titleOf(item)}`}
-              onPress={() => togglePublished(item)}
-            >
-              {item.isPublished ? 'Hide' : 'Publish'}
-            </Button>
-            <LinkButton variant="secondary" href={`/items/${item.id}`} aria-label={`Edit ${titleOf(item)}`}>
-              Edit
-            </LinkButton>
             <MoreMenu
               aria-label={`${titleOf(item)} actions`}
               onAction={(key) => {
@@ -180,9 +173,27 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
                 setIsDeleting(true)
               }}
             >
-              <MenuItem id="delete" textValue="Delete">
-                Delete…
-              </MenuItem>
+              {/* Hidden is a state of the item, not an action: a toggle. */}
+              <MenuSection
+                selectionMode="multiple"
+                shouldCloseOnSelect
+                selectedKeys={item.isPublished ? [] : ['hidden']}
+                onSelectionChange={(keys) => {
+                  const hidden = keys !== 'all' && keys.has('hidden')
+                  if (hidden === item.isPublished) void togglePublished(item)
+                }}
+              >
+                <MenuItem id="hidden" textValue="Hidden on the site">
+                  Hidden on the site
+                </MenuItem>
+              </MenuSection>
+              <MenuSeparator />
+              <MenuSection>
+                <MenuItem id="delete" textValue="Delete" isDanger>
+                  <Icon name="trash" />
+                  Delete…
+                </MenuItem>
+              </MenuSection>
             </MoreMenu>
           </>
         )}

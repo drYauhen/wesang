@@ -9,6 +9,7 @@
     "$type": "color",
     "primary": { "$value": "{color.ink.100}" },
     "muted": { "$value": "{color.ink.300}" },
+    "danger": { "$value": "{color.red.400}" },
     "on-accent": { "$value": "{color.black}" }
   },
   "border": {

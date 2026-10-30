@@ -124,7 +124,12 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
         <h2 className="song-title">
           {/* The title switches to another song (asking first when something is unsaved). */}
           <MenuButton
-            label={titleOf(song)}
+            label={
+              <>
+                <Thumbnail src={smallCoverUrl(song)} />
+                {titleOf(song)}
+              </>
+            }
             aria-label={`${titleOf(song)}: switch to another song`}
             className="song-switch"
             disabledKeys={[song.id]}

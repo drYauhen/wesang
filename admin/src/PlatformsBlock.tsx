@@ -171,7 +171,7 @@ export function PlatformsBlock({ platforms, onPlatformsChange, connectResult, se
                           setIsDisconnecting(true)
                         }}
                       >
-                        <MenuItem id="disconnect" textValue="Disconnect">
+                        <MenuItem id="disconnect" textValue="Disconnect" isDanger>
                           Disconnect…
                         </MenuItem>
                       </MoreMenu>
