@@ -5,6 +5,10 @@ import {
   CLIP_KINDS,
   DEFAULT_CLIP_KIND,
   NO_HOOK,
+  postHook,
+  renderTitle,
+  templateKey,
+  TITLE_TEMPLATE_DEFAULT,
   distributionPlatform,
   isYoutubeShort,
   parseTags,
@@ -221,7 +225,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const isDirty =
     label.trim() !== post.label ||
     (isDraft && clipKind !== (post.clipKind ?? DEFAULT_CLIP_KIND)) ||
-    (isDraft && hook !== post.hook) ||
+    (isEditable && hook !== post.hook) ||
     (isEditable &&
     (title !== post.title ||
       description !== post.description ||
@@ -275,16 +279,22 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
       setMessage(error instanceof Error ? error.message : 'Could not save what the clip is.')
     }
   }
-  /** The hook in the title: like the kind of clip, a draft saves it with Save draft, a post that went out at once. */
-  async function chooseHook(next: string) {
+  /**
+   * Another hook: a quick edit of the title — it is rewritten at once (the title field, or the title line of a caption),
+   * whatever was typed there. Saved with the post: Save draft, or Update for a post that went out (only while editing).
+   */
+  function chooseHook(next: string) {
+    const template = settings?.templates[templateKey(post.platform, isShort)]?.title ?? TITLE_TEMPLATE_DEFAULT
+    const before = renderTitle(template, song.title, postHook(song.hooks, hook))
+    const after = renderTitle(template, song.title, postHook(song.hooks, next))
     setHook(next)
-    follow({ hook: next })
-    if (isDraft) return
-    try {
-      onPostChange(await api.savePost(song.id, post.id, { hook: next }))
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not save the hook.')
+    if (spec.text.title) {
+      setTitle(after)
+      return
     }
+    // A caption: its title line, wherever the template put it.
+    if (description.includes(before)) setDescription(description.replace(before, after))
+    else setMessage(`The caption no longer has the title “${before}”: put “${after}” in yourself.`)
   }
   useEffect(() => {
     videosLoaded.current = (usable) => {
@@ -299,29 +309,26 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
    * Another video, kind of clip or hook: on YouTube a Short and a regular video have their own templates, the closing line
    * follows what the clip is, the title its hook. A title and text still as the template made them follow; edited by hand, they stay.
    */
-  function follow(next: { short?: boolean; kind?: ClipKind; hook?: string | null }) {
+  function follow(next: { short?: boolean; kind?: ClipKind }) {
     if (!settings || !isEditable) return
     const short = post.platform === 'youtube' && (next.short ?? isShort)
     const kind = next.kind ?? clipKind
-    const nextHook = next.hook !== undefined ? next.hook : hook
-    if (short === isShort && kind === clipKind && nextHook === hook) return
-    const filled = (asShort: boolean, asKind: ClipKind, asHook: string | null) =>
-      assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options, short: asShort, clipKind: asKind, hook: asHook })
-    const before = filled(isShort, clipKind, hook)
-    const after = filled(short, kind, nextHook)
+    if (short === isShort && kind === clipKind) return
+    const filled = (asShort: boolean, asKind: ClipKind) =>
+      assemblePost({ song, platform: post.platform, settings, labels, currentOptions: options, short: asShort, clipKind: asKind, hook })
+    const before = filled(isShort, clipKind)
+    const after = filled(short, kind)
     const followsTitle = title === before.title && after.title !== title
     const followsText = description === before.description && after.description !== description
     if (followsTitle) setTitle(after.title)
     if (followsText) setDescription(after.description)
     if (!followsTitle && !followsText) return
     setMessage(
-      nextHook !== hook
-        ? 'The title follows the hook (Settings → Platforms → ⚙: the title template).'
-        : short !== isShort
-          ? short
-            ? 'A Short: the text follows the Shorts template (links are not clickable in Shorts).'
-            : 'A regular video: the text follows the videos template, with the links.'
-          : `${CLIP_KINDS.find((entry) => entry.id === kind)?.label}: the closing line follows (Settings → Calls to action).`,
+      short !== isShort
+        ? short
+          ? 'A Short: the text follows the Shorts template (links are not clickable in Shorts).'
+          : 'A regular video: the text follows the videos template, with the links.'
+        : `${CLIP_KINDS.find((entry) => entry.id === kind)?.label}: the closing line follows (Settings → Calls to action).`,
     )
   }
 
@@ -473,6 +480,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   }
 
   function cancelEditing() {
+    setHook(post.hook)
     setTitle(post.title)
     setDescription(post.description)
     setTagsText(post.tags.join(', '))
@@ -486,7 +494,9 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     setWorking(true)
     setMessage(null)
     try {
-      const updated = await api.updatePost(song.id, post.id, { title, description, tags, options })
+      let updated = await api.updatePost(song.id, post.id, { title, description, tags, options })
+      // The hook that made the title is ours: kept with what went out.
+      if (hook !== post.hook) updated = await api.savePost(song.id, post.id, { hook })
       setErrors({})
       setEditing(false)
       onPostChange(updated)
@@ -625,8 +635,8 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
         <Select
           name="hook"
           label="Hook in the title"
-          description={`The song’s addition to the title (We Sang tab → Hooks), through the title template (Settings → Platforms → ⚙).${
-            isDraft ? '' : ' Saved at once; the title changes only with Edit.'
+          description={`The song’s addition to the title (We Sang tab → Hooks), through the title template (Settings → Platforms → ⚙). Choosing one rewrites the title.${
+            isDraft ? '' : isEditing ? ' Saved with Update.' : spec.editableAfterPublish ? ' Edit to change it.' : ` It cannot change on ${spec.label} any more.`
           }`}
           options={[
             ...song.hooks.map((entry, index) => ({ id: entry.kind, label: `${hookLabel(entry, hookKinds)}${index === 0 ? ' (default)' : ''}` })),
@@ -635,8 +645,8 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
             { id: NO_HOOK, label: 'No hook: the title alone' },
           ]}
           value={hook ?? song.hooks[0]?.kind ?? NO_HOOK}
-          isDisabled={isBusy}
-          onChange={(id) => void chooseHook(id)}
+          isDisabled={isBusy || !isEditable}
+          onChange={chooseHook}
         />
       )}
 
