@@ -759,6 +759,11 @@ body {
   font-weight: var(--ws-font-weight-medium);
 }
 
+/* The post's ⋯ menu, at the end of its status row. */
+.post-more {
+  margin-inline-start: auto;
+}
+
 .post-status-link {
   color: var(--ws-accent-secondary);
 }

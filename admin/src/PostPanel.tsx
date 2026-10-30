@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BrandIcon, Button, Checkbox, Form, Modal, ProgressBar, Select, TextField } from '@wesang/ui'
+import { BrandIcon, Button, Checkbox, Form, MenuItem, Modal, MoreMenu, ProgressBar, TextField } from '@wesang/ui'
 import {
   assemblePost,
   distributionPlatform,
@@ -21,8 +21,9 @@ import { deliver, type Progress, type VideoSource } from './deliver'
 import { CopyButton, PlatformField } from './platformFields'
 import { optionDefaults, optionSummary } from './postOptions'
 import { ReleaseHistory } from './ReleaseHistory'
+import { INFO_TIMEOUT, toasts } from './toasts'
 import { VideoSourcePicker } from './VideoSourcePicker'
-import { facts, fullName, labelFromVideo, postVideo, problemsFor, sourceIsShort, sourceName, sourceProblems } from './videoFacts'
+import { labelFromVideo, postVideo, problemsFor, sourceIsShort, sourceName, sourceProblems } from './videoFacts'
 
 /** Checks kept for a while: switching tabs back and forth does not ask the platform again. */
 const CHECK_TTL_MS = 10 * 60_000
@@ -31,9 +32,6 @@ const cachedCheck = (key: string) => {
   const hit = checkCache.get(key)
   return hit && Date.now() - Date.parse(hit.checkedAt) < CHECK_TTL_MS ? hit : null
 }
-
-/** The "Video of this post" choice for none. */
-const NO_VIDEO = 'none'
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : '')
 
@@ -99,11 +97,14 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const [source, setSource] = useState<VideoSource | null>(null)
   /** The song's videos on Drive (We Sang tab → Videos), still there; null while loading. */
   const [videos, setVideos] = useState<SongVideo[] | null>(null)
-  /** The post's own video among them (a draft: the one saved with it; a post that went out: the one it is). */
+  /** The post's own video among them (saved with the draft, kept when it went out). */
   const ownVideo = videos ? postVideo(post, videos) : undefined
-  /** YouTube makes the post's video a Short: its text follows the Shorts template. A draft goes by the chosen video. */
-  const isShort =
-    post.platform === 'youtube' && (source ? sourceIsShort(source) : !isDraft && ownVideo !== undefined && isYoutubeShort(ownVideo) === true)
+  /**
+   * YouTube makes the post's video a Short: its text follows the Shorts template. A draft goes by the chosen
+   * video; a post that went out by the video as YouTube reports it (stored by the check), else the file it was sent from.
+   */
+  const shape = isDraft ? null : (post.remoteVideo ?? ownVideo ?? null)
+  const isShort = post.platform === 'youtube' && (source ? sourceIsShort(source) : shape !== null && isYoutubeShort({ name: '', ...shape }) === true)
   /** A publish waiting for a second yes: it goes public at once, or the video does not fit. */
   const [confirming, setConfirming] = useState<{ input: ReleaseInput; live: string | null; problems: string[] } | null>(null)
   const [progress, setProgress] = useState<Progress | null>(null)
@@ -112,15 +113,21 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const [remoteUrl, setRemoteUrl] = useState('')
   const [isForgetting, setForgetting] = useState(false)
   const [isReverting, setReverting] = useState(false)
+  const [isRemovingDraft, setRemovingDraft] = useState(false)
+  const [isDeletingRemote, setDeletingRemote] = useState(false)
   /** A published post being changed (platforms with editableAfterPublish). */
   const [isEditing, setEditing] = useState(false)
   const [isWorking, setWorking] = useState(false)
   const isBusy = progress?.state === 'uploading' || progress?.state === 'waiting' || isWorking
   const isEditable = isDraft || isEditing
+  /** Delete on the platform: YouTube, while connected. */
+  const canDeleteRemote = post.status === 'published' && post.platform === 'youtube' && isConnected
   // A new status or an update (updatedAt) means a new check.
   const checkKey = `${song.id}:${post.id}:${post.status}:${post.updatedAt}`
   const [check, setCheck] = useState<PostCheck | { error: string } | null>(() => cachedCheck(checkKey))
   const [checkVersion, setCheckVersion] = useState(0)
+  /** Back to a draft: a sent post, or a published one the platform says is gone (the server asks it again). */
+  const canGoBack = post.status === 'sent' || (post.status === 'published' && check !== null && 'state' in check && check.state === 'missing')
   // The latest callbacks, without making the check depend on functions that are new on every render.
   const postChanged = useRef(onPostChange)
   const songChanged = useRef(onSongChange)
@@ -255,17 +262,6 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     setMessage(after ? 'A Short: the text follows the Shorts template (links are not clickable in Shorts).' : 'A regular video: the text follows the videos template, with the links.')
   }
 
-  /** Which of the song's videos a post that went out is: ours only, the platform keeps its video. */
-  async function chooseOwnVideo(fileId: string | null) {
-    const next = videos?.find((video) => video.fileId === fileId)
-    try {
-      onPostChange(await api.savePost(song.id, post.id, { videoFileId: fileId }))
-      if (isEditing) followShape(next !== undefined && isYoutubeShort(next) === true)
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not save the video.')
-    }
-  }
-
   /** Saves the draft with its chosen video (Refresh drafts reads its shape); `extra`: what a publish adds (the label from the video). */
   async function save(extra: { label?: string; videoName?: string | null; videoFileId?: string | null } = {}): Promise<Post | null> {
     setMessage(null)
@@ -355,13 +351,41 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     }
   }
 
-  /** A sent post that never showed up on the platform: a draft again, published again from here. */
+  /** The song as the server has it now (a link added or gone). */
+  async function refreshSong() {
+    const fresh = (await api.items().catch(() => [])).find((candidate) => candidate.id === song.id)
+    if (fresh) onSongChange(fresh)
+  }
+
+  /** A sent post that never showed up, or a published one gone from the platform: a draft again, published again from here. */
   async function backToDraft() {
+    setWorking(true)
     try {
-      onPostChange(await api.savePost(song.id, post.id, { status: 'draft' }))
-      setMessage(`A draft again: choose the video and publish on ${spec.label} once more.`)
+      const draft = await api.savePost(song.id, post.id, { status: 'draft' })
+      await refreshSong()
+      // The tab starts again as a draft (a new status re-reads it): the news goes in a toast.
+      toasts.add({ title: `${spec.label}: a draft again`, description: `Choose the video and publish on ${spec.label} once more.` }, { timeout: INFO_TIMEOUT })
+      onPostChange(draft)
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not make it a draft.')
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  /** Deletes the video on the platform for good; the tab comes back a draft with its text. */
+  async function deleteRemote() {
+    setWorking(true)
+    setMessage(null)
+    try {
+      const draft = await api.deleteRemotePost(song.id, post.id)
+      await refreshSong()
+      toasts.add({ title: `Deleted on ${spec.label}`, description: 'The tab is a draft again with the same text: choose a video to publish a new one.' }, { timeout: INFO_TIMEOUT })
+      onPostChange(draft)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : `Could not delete it on ${spec.label}.`)
+    } finally {
+      setWorking(false)
     }
   }
 
@@ -466,6 +490,39 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
         )}
         {post.status === 'draft' && <span>Not published yet.</span>}
         {post.videoName && <span className="editor-hint"> · {post.videoName}</span>}
+        {/* The rare and dangerous actions, out of sight; each asks first. */}
+        <span className="post-more">
+          <MoreMenu
+            aria-label={`${spec.label} post actions`}
+            disabledKeys={isBusy ? ['back-to-draft', 'delete-remote', 'forget', 'remove-draft'] : canDeleteRemote ? [] : ['delete-remote']}
+            onAction={(key) => {
+              if (key === 'back-to-draft') setReverting(true)
+              if (key === 'delete-remote') setDeletingRemote(true)
+              if (key === 'forget') setForgetting(true)
+              if (key === 'remove-draft') setRemovingDraft(true)
+            }}
+          >
+            {canGoBack && (
+              <MenuItem id="back-to-draft" textValue="Back to draft">
+                Back to draft…
+              </MenuItem>
+            )}
+            {post.status === 'published' && post.platform === 'youtube' && !canGoBack && (
+              <MenuItem id="delete-remote" textValue="Delete on YouTube">
+                Delete on {spec.label}…
+              </MenuItem>
+            )}
+            {isDraft ? (
+              <MenuItem id="remove-draft" textValue="Remove draft">
+                Remove draft…
+              </MenuItem>
+            ) : (
+              <MenuItem id="forget" textValue="Remove from the song">
+                Remove from the song…
+              </MenuItem>
+            )}
+          </MoreMenu>
+        </span>
       </div>
 
       {/* The label is ours: a post that went out still saves it, with the button beside it (a draft: Save draft). */}
@@ -483,24 +540,6 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
           </Button>
         )}
       </div>
-
-      {!isDraft && videos !== null && (videos.length > 0 || post.videoFileId) && (
-        <Select
-          name="videoFileId"
-          label="Video of this post"
-          description={`Ours only: which of the song’s videos this post is. ${spec.label} keeps its video (a published one cannot be replaced)${
-            post.platform === 'youtube' ? '; here it picks the template: Shorts or videos' : ''
-          }.`}
-          options={[
-            { id: NO_VIDEO, label: 'Not known' },
-            ...videos.map((video) => ({ id: video.fileId, label: `${fullName(video)} · ${facts(video)}` })),
-            ...(post.videoFileId && !ownVideo ? [{ id: post.videoFileId, label: `${post.videoName ?? 'A video'} (not in the folder any more)` }] : []),
-          ]}
-          value={post.videoFileId ?? (ownVideo?.fileId ?? NO_VIDEO)}
-          isDisabled={isBusy}
-          onChange={(id) => void chooseOwnVideo(id === NO_VIDEO ? null : id)}
-        />
-      )}
 
       {!isDraft && (
         <div className="post-check" data-state={check && 'state' in check ? check.state : 'checking'} role="status">
@@ -521,6 +560,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
                   ))}
                 </ul>
               )}
+              {check.state === 'missing' && <span className="editor-hint">To publish it again: ⋯ → Back to draft…</span>}
               {check.state === 'changed' && post.platform === 'youtube' && !isEditing && (
                 <div className="editor-actions">
                   <Button variant="secondary" onPress={adopt} isDisabled={isBusy}>
@@ -555,14 +595,6 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
               Show this one on the site
             </Button>
           )}
-          {post.status === 'sent' && (
-            <Button variant="secondary" onPress={() => setReverting(true)} isDisabled={isBusy}>
-              Back to draft…
-            </Button>
-          )}
-          <Button variant="secondary" onPress={() => setForgetting(true)} isDisabled={isBusy}>
-            Remove from the song…
-          </Button>
           <span className="editor-hint">
             {spec.editableAfterPublish
               ? `What is on ${spec.label}. Edit changes it there.`
@@ -597,8 +629,10 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
             {post.platform === 'youtube'
               ? isShort
                 ? ', with the Shorts template (the video is a Short)'
-                : !source && !ownVideo
-                  ? ', with the videos template (no video chosen for this post)'
+                : !source && !shape
+                  ? isDraft
+                    ? ', with the videos template (no video chosen)'
+                    : ', with the videos template (the video’s format is not known yet: it comes with the check)'
                   : ', with the videos template'
               : ''}
             .
@@ -722,9 +756,6 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
           <Button variant="secondary" onPress={() => void save().then((saved) => saved && setMessage('Saved.'))} isDisabled={isBusy}>
             Save draft
           </Button>
-          <Button variant="secondary" onPress={() => void remove()} isDisabled={isBusy}>
-            Remove draft
-          </Button>
         </div>
       )}
 
@@ -790,8 +821,9 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
         {({ close }) => (
           <>
             <p className="confirm-text">
-              For a post that never showed up on {spec.label}: the tab becomes a draft with the same text, to publish again. What was sent stays on {spec.label} if
-              it got there (delete it there if it shows up later); the tab no longer follows it.
+              {post.status === 'sent'
+                ? `For a post that never showed up on ${spec.label}: the tab becomes a draft with the same text, to publish again. What was sent stays on ${spec.label} if it got there (delete it there if it shows up later); the tab no longer follows it.`
+                : `${spec.label} no longer has this post: the tab becomes a draft with the same text, to publish again (a new post there). The song’s link to the old one and its statistics here go.`}
             </p>
             <div className="editor-actions">
               <Button
@@ -801,6 +833,51 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
                 }}
               >
                 Back to draft
+              </Button>
+              <Button variant="secondary" autoFocus onPress={close}>
+                Cancel
+              </Button>
+            </div>
+          </>
+        )}
+      </Modal>
+
+      <Modal title={`Delete this video on ${spec.label}?`} isOpen={isDeletingRemote} onOpenChange={setDeletingRemote}>
+        {({ close }) => (
+          <>
+            <p className="confirm-text">
+              It is deleted on {spec.label} for good, with its views, likes and comments; this cannot be undone. The tab becomes a draft with the same text, to
+              publish a new video; the song’s link to this one and its statistics here go.
+            </p>
+            <div className="editor-actions">
+              <Button
+                onPress={() => {
+                  close()
+                  void deleteRemote()
+                }}
+              >
+                Delete on {spec.label}
+              </Button>
+              <Button variant="secondary" autoFocus onPress={close}>
+                Cancel
+              </Button>
+            </div>
+          </>
+        )}
+      </Modal>
+
+      <Modal title="Remove this draft?" isOpen={isRemovingDraft} onOpenChange={setRemovingDraft}>
+        {({ close }) => (
+          <>
+            <p className="confirm-text">The draft’s text and settings go; nothing was sent to {spec.label}.</p>
+            <div className="editor-actions">
+              <Button
+                onPress={() => {
+                  close()
+                  void remove()
+                }}
+              >
+                Remove draft
               </Button>
               <Button variant="secondary" autoFocus onPress={close}>
                 Cancel

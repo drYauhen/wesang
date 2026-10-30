@@ -17,7 +17,7 @@ import { facebookUrl, facebookVideo, reelState } from './distribute/facebook.ts'
 import { instagramMedia } from './distribute/instagram.ts'
 import { NotConnectedError } from './distribute/google.ts'
 import { tiktokDraftStatus, tiktokVideos } from './distribute/tiktok.ts'
-import { updateYoutubeVideo, youtubeOptions, youtubeVideo } from './distribute/youtube-upload.ts'
+import { deleteYoutubeVideo, updateYoutubeVideo, youtubeOptions, youtubeShape, youtubeVideo } from './distribute/youtube-upload.ts'
 
 // Posts: a song on one platform (its own text, options and state). The song
 // editor shows one tab per post. A published post on a platform whose posts
@@ -34,6 +34,7 @@ interface PostRow {
   label: string
   video_name: string | null
   video_file_id: string | null
+  remote_video: string | null
   title: string
   description: string
   tags: string
@@ -54,6 +55,7 @@ const toPost = (row: PostRow): Post => ({
   label: row.label,
   videoName: row.video_name,
   videoFileId: row.video_file_id,
+  remoteVideo: row.remote_video ? (JSON.parse(row.remote_video) as Post['remoteVideo']) : null,
   title: row.title,
   description: row.description,
   tags: JSON.parse(row.tags) as string[],
@@ -70,6 +72,22 @@ const toPost = (row: PostRow): Post => ({
 async function loadPost(db: D1Database, itemId: string, postId: string) {
   const row = await db.prepare('SELECT * FROM posts WHERE item_id = ? AND id = ?').bind(itemId, postId).first<PostRow>()
   return row ? toPost(row) : null
+}
+
+/**
+ * A post that went out becomes a draft again, with its text, to publish once more: what was out
+ * (id, link, date, the video's facts) is forgotten, and so are the song's link to it and its
+ * statistics here (they were that video's). Its uploads stay in the history.
+ */
+async function backToDraft(db: D1Database, post: Post) {
+  await db.batch([
+    db.prepare(
+      `UPDATE posts SET status = 'draft', remote_id = NULL, remote_url = NULL, published_at = NULL, remote_video = NULL, updated_at = ${NOW} WHERE id = ?`,
+    ).bind(post.id),
+    db.prepare('DELETE FROM item_links WHERE item_id = ? AND url = ?').bind(post.itemId, post.remoteUrl ?? ''),
+    db.prepare('DELETE FROM post_snapshots WHERE post_id = ?').bind(post.id),
+    db.prepare('DELETE FROM youtube_daily WHERE post_id = ?').bind(post.id),
+  ])
 }
 
 /**
@@ -135,9 +153,9 @@ posts.post('/:id/posts', async (c) => {
 })
 
 /**
- * Body: PostInput (saves a draft: text, options, label, video), { label } or
- * { videoFileId } (any post: ours only), { remoteUrl } for a sent post (a TikTok draft posted in the app: its public link),
- * or { status: 'draft' } for a sent post (back to a draft, to publish it again).
+ * Body: PostInput (saves a draft: text, options, label, video), { label } (any
+ * post), { remoteUrl } for a sent post (a TikTok draft posted in the app: its public link),
+ * or { status: 'draft' } for a sent post, or a published one gone from the platform (back to a draft, to publish it again).
  */
 posts.put('/:id/posts/:postId', async (c) => {
   const { id, postId } = c.req.param()
@@ -166,33 +184,23 @@ posts.put('/:id/posts/:postId', async (c) => {
     return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
   }
 
-  // A sent post back to a draft (a TikTok inbox draft that never showed up): publish it again from the tab.
+  // Back to a draft, to publish again from the tab: a sent post (a TikTok inbox draft that never showed up),
+  // or a published one the platform itself says is gone (deleted there by hand). Never on a failed check.
   // What was sent stays on the platform, if it got there; the post forgets it.
   if (body.status === 'draft') {
-    if (existing.status !== 'sent') return fail(409, 'Only a post sent to the platform (not published) goes back to a draft.')
-    await db
-      .prepare(`UPDATE posts SET status = 'draft', remote_id = NULL, remote_url = NULL, published_at = NULL, updated_at = ${NOW} WHERE id = ?`)
-      .bind(existing.id)
-      .run()
-    console.log(JSON.stringify({ message: 'Post back to draft', item: id, platform, by: c.get('email') }))
-    return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
-  }
-
-  // Only the post's video: which of the song's videos it is (ours: the platform keeps its video). Any post;
-  // the one way to tell it for a post that went out before posts kept their video.
-  if ('videoFileId' in body && body.description === undefined) {
-    const fileId = typeof body.videoFileId === 'string' ? body.videoFileId : null
-    const video = fileId
-      ? await db
-          .prepare('SELECT name, path FROM song_videos WHERE item_id = ? AND file_id = ?')
-          .bind(id, fileId)
-          .first<{ name: string; path: string }>()
-      : null
-    if (fileId && !video) return fail(422, 'Invalid input', { videoFileId: 'Not one of the song’s videos.' })
-    await db
-      .prepare(`UPDATE posts SET video_file_id = ?, video_name = ?, updated_at = ${NOW} WHERE id = ?`)
-      .bind(fileId, video ? (video.path ? `${video.path}/${video.name}` : video.name) : null, existing.id)
-      .run()
+    if (existing.status === 'published') {
+      let check: PostCheck
+      try {
+        check = await checkPost(c.env, existing)
+      } catch (error) {
+        return upstreamFail(error)
+      }
+      if (check.state !== 'missing') return fail(409, `${spec.label} still has this post (${check.message}) — only a post gone from ${spec.label} goes back to a draft.`)
+    } else if (existing.status !== 'sent') {
+      return fail(409, 'Already a draft.')
+    }
+    await backToDraft(db, existing)
+    console.log(JSON.stringify({ message: 'Post back to draft', item: id, platform, was: existing.status, by: c.get('email') }))
     return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
   }
 
@@ -356,6 +364,10 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
       return result('other-account', `This video is on another channel (“${String(video.snippet.channelTitle ?? channelId)}”), not the connected ${account.name ?? 'one'}.`)
     }
     await adopt()
+    // The video's frame and length, once (they never change on YouTube): the tab picks the Shorts or videos template by them.
+    const shape = post.remoteVideo ? null : youtubeShape(video)
+    if (shape) await env.DB.prepare('UPDATE posts SET remote_video = ? WHERE id = ?').bind(JSON.stringify(shape), post.id).run()
+    const learned = shape ? { post: { ...post, remoteVideo: shape } } : {}
     const differences: string[] = []
     if (video.snippet.title !== post.title) differences.push(`Title on YouTube: “${video.snippet.title}”`)
     if (!sameTags(video.snippet.tags ?? [], post.tags)) differences.push(`Tags on YouTube: ${(video.snippet.tags ?? []).join(', ') || '(none)'}`)
@@ -364,7 +376,10 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
     if (typeof post.options.madeForKids === 'boolean' && remote.madeForKids !== post.options.madeForKids) differences.push(`Made for kids on YouTube: ${remote.madeForKids ? 'yes' : 'no'}`)
     if (typeof post.options.syntheticMedia === 'boolean' && remote.syntheticMedia !== post.options.syntheticMedia) differences.push(`Altered or synthetic content on YouTube: ${remote.syntheticMedia ? 'yes' : 'no'}`)
     if (norm(video.snippet.description) !== norm(post.description)) differences.push('Description: YouTube has a different text.')
-    return differences.length > 0 ? result('changed', 'On YouTube, on the connected channel, but different:', differences) : result('ok', 'On YouTube, on the connected channel, as here.')
+    return {
+      ...(differences.length > 0 ? result('changed', 'On YouTube, on the connected channel, but different:', differences) : result('ok', 'On YouTube, on the connected channel, as here.')),
+      ...learned,
+    }
   }
 
   if (post.platform === 'instagram') {
@@ -506,6 +521,31 @@ posts.post('/:id/posts/:postId/adopt', async (c) => {
   } catch (error) {
     return upstreamFail(error)
   }
+})
+
+/**
+ * Deletes a published post's video on YouTube for good (50 units; one already gone counts as deleted),
+ * then the post becomes a draft again with its text (see backToDraft).
+ */
+posts.post('/:id/posts/:postId/delete-remote', async (c) => {
+  const { id, postId } = c.req.param()
+  const db = c.env.DB
+  const post = await loadPost(db, id, postId)
+  if (!post || post.status !== 'published') return fail(404, 'No published post here.')
+  if (post.platform !== 'youtube') return fail(501, 'Deleting on the platform is only built for YouTube.')
+  const videoId = remoteVideoId(post)
+  if (!videoId) return fail(422, 'This post has no YouTube video id.')
+  const account = await connectedAccount(c.env, 'youtube')
+  if (!account) return fail(412, 'YouTube is not connected.')
+  if (post.accountId && account.id && post.accountId !== account.id) return fail(409, 'Published from another channel than the one connected now: delete it there.')
+  try {
+    await deleteYoutubeVideo(c.env, videoId)
+  } catch (error) {
+    return upstreamFail(error)
+  }
+  await backToDraft(db, post)
+  console.log(JSON.stringify({ message: 'Video deleted on YouTube', item: id, video: videoId, by: c.get('email') }))
+  return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
 })
 
 /**

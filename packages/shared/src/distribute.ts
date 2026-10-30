@@ -433,6 +433,13 @@ export function parseTags(raw: unknown): string[] {
 
 export type PostStatus = 'draft' | 'sent' | 'published'
 
+/** A published video's frame and length, as its platform reports them. */
+export interface RemoteVideo {
+  width: number | null
+  height: number | null
+  durationSeconds: number | null
+}
+
 /** One publication of a song on a platform (a song may have several there): its own text and options, and where it stands. */
 export interface Post {
   id: string
@@ -442,8 +449,10 @@ export interface Post {
   label: string
   /** The video that went out (or is chosen), as its file name; null = not known. */
   videoName: string | null
-  /** That video among the song's videos (its Drive file id): ours only, nothing changes on the platform; null = not known. */
+  /** That video among the song's videos (its Drive file id), as chosen for the draft and sent; null = not known. */
   videoFileId: string | null
+  /** The video as the platform reports it once out (YouTube: frame and length; never changes there); null = not read yet. */
+  remoteVideo: RemoteVideo | null
   title: string
   description: string
   tags: string[]

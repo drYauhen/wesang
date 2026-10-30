@@ -1,4 +1,4 @@
-import { VIDEO_LANGUAGES } from '@wesang/shared'
+import { VIDEO_LANGUAGES, type RemoteVideo } from '@wesang/shared'
 import { NotConnectedError, youtubeAccessToken } from './google.ts'
 
 // YouTube adapter (delivery: browser-direct). The Worker opens a resumable upload
@@ -72,6 +72,21 @@ export interface VideoResource {
   id: string
   snippet: Record<string, unknown> & { title: string; description: string; tags?: string[]; categoryId: string }
   status: Record<string, unknown> & { privacyStatus: string; selfDeclaredMadeForKids?: boolean; madeForKids?: boolean; publishAt?: string; containsSyntheticMedia?: boolean }
+  /** ISO 8601 duration ("PT45S"). */
+  contentDetails?: { duration?: string }
+  /** The uploaded file (owner only); may be missing while YouTube processes it. */
+  fileDetails?: { videoStreams?: Array<{ widthPixels?: number; heightPixels?: number; rotation?: string }> }
+}
+
+/** The video's frame as it plays (a rotated stream swaps width and height) and its length; null when YouTube tells neither. */
+export function youtubeShape(video: VideoResource): RemoteVideo | null {
+  const stream = video.fileDetails?.videoStreams?.[0]
+  const turned = stream?.rotation === 'clockwise' || stream?.rotation === 'counterClockwise'
+  const width = (turned ? stream?.heightPixels : stream?.widthPixels) ?? null
+  const height = (turned ? stream?.widthPixels : stream?.heightPixels) ?? null
+  const parts = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(video.contentDetails?.duration ?? '')
+  const durationSeconds = parts ? Number(parts[1] ?? 0) * 3600 + Number(parts[2] ?? 0) * 60 + Number(parts[3] ?? 0) : null
+  return width && height ? { width, height, durationSeconds } : null
 }
 
 /** Fields videos.update keeps from the current video (sending a part replaces all of it). */
@@ -90,10 +105,10 @@ async function youtubeError(res: Response, fallback: string): Promise<Error> {
   return new Error(body?.error?.message ?? `${fallback} (HTTP ${res.status}).`)
 }
 
-/** An own video's snippet and status as YouTube has them now. */
+/** An own video as YouTube has it now: snippet, status, its length and file (still 1 unit). */
 export async function youtubeVideo(env: Env, videoId: string): Promise<VideoResource | null> {
   const { accessToken } = await youtubeAccessToken(env)
-  const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,status&id=${encodeURIComponent(videoId)}`, {
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,status,contentDetails,fileDetails&id=${encodeURIComponent(videoId)}`, {
     headers: { authorization: `Bearer ${accessToken}` },
   })
   if (!res.ok) throw await youtubeError(res, 'YouTube refused to read the video')
@@ -221,4 +236,14 @@ export async function youtubeDailyStats(env: Env, videoId: string, startDate: st
   if (!res.ok) throw await youtubeError(res, 'YouTube Analytics refused the report')
   const data = (await res.json()) as { rows?: Array<[string, number, number, number, number, number]> }
   return (data.rows ?? []).map(([day, views, likes, comments, shares, minutes]) => ({ day, views, likes, comments, shares, minutesWatched: minutes }))
+}
+
+/** Deletes an own video on YouTube for good (50 units); one that is not there any more counts as deleted. */
+export async function deleteYoutubeVideo(env: Env, videoId: string): Promise<void> {
+  const { accessToken } = await youtubeAccessToken(env)
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?id=${encodeURIComponent(videoId)}`, {
+    method: 'DELETE',
+    headers: { authorization: `Bearer ${accessToken}` },
+  })
+  if (!res.ok && res.status !== 404) throw await youtubeError(res, 'YouTube refused to delete the video')
 }
