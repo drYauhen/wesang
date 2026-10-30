@@ -9,6 +9,7 @@ import {
   renderTitle,
   templateKey,
   TITLE_TEMPLATE_DEFAULT,
+  titleLine,
   distributionPlatform,
   isYoutubeShort,
   parseTags,
@@ -292,8 +293,10 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
       setTitle(after)
       return
     }
-    // A caption: its title line, wherever the template put it.
-    if (description.includes(before)) setDescription(description.replace(before, after))
+    // A caption: its title line, wherever the template put it — written as a sentence (titleLine), so the full stop
+    // the old hook got goes with it and a hook ending in ? ! … gets none. A line edited without it: the bare title.
+    const [from, to] = description.includes(titleLine(before)) ? [titleLine(before), titleLine(after)] : [before, after]
+    if (description.includes(from)) setDescription(description.replace(from, to))
     else setMessage(`The caption no longer has the title “${before}”: put “${after}” in yourself.`)
   }
   useEffect(() => {
