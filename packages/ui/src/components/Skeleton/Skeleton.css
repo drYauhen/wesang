@@ -1,0 +1,48 @@
+.ws-skeleton {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+      90deg,
+      var(--ws-skeleton-base) 30%,
+      var(--ws-skeleton-highlight) 50%,
+      var(--ws-skeleton-base) 70%
+    )
+    0 0 / 300% 100%;
+  animation: ws-skeleton-shimmer var(--ws-duration-loop) linear infinite;
+
+  &[data-shape='circle'] {
+    border-radius: 50%;
+  }
+
+  &[data-shape='text'] {
+    height: 1em;
+    border-radius: var(--ws-radius-sm);
+  }
+}
+
+@keyframes ws-skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@keyframes ws-skeleton-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-skeleton {
+    background: var(--ws-skeleton-base);
+    animation: ws-skeleton-pulse calc(var(--ws-duration-loop) * 2) ease-in-out infinite alternate;
+  }
+}

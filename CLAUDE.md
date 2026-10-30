@@ -104,7 +104,8 @@ Hard rules:
 7. **Modals** (`Modal` of `@wesang/ui`): always a × in the top right corner (built into the component, closes like Escape); the actions at the bottom — an editing modal: Save + Cancel, a read-only one: Close.
 8. **Components adapt to their container, not the screen.** Layouts that hold content (a list row, a card, a page heading, a column) declare `container-type: inline-size` and components inside respond with `@container`; `@media` is only for page-level layout tied to the viewport (and `prefers-*`). A list may move into a dropdown or half of a split screen tomorrow.
 9. **Dynamic text on one line never widens its row:** titles, names, labels go through `TruncatedText` of `@wesang/ui` (keeps the end — 12, 6 or no characters by the container's width — with one "…", full text as a tooltip when cut); every flex / grid ancestor on the way has `min-width: 0`. Headings and descriptions may wrap instead.
-10. The ui package has its own build-ready setup (TS config, entry points). For now the app may consume source directly through Vite; when extracting, add a library build (Vite library mode or tsup) and publish.
+10. **Content on its way is shown, not left blank:** a `Skeleton` of `@wesang/ui` (shimmer, a slow pulse with reduced motion; colours and speed are tokens) in the place and shape of what comes. A component that loads something itself tells its states apart — loading, loaded, empty (nothing there: a normal end, a quiet sign) and error (should be there, did not come: a different sign, the reason on hover) — as `Thumbnail` does (`data-state`).
+11. The ui package has its own build-ready setup (TS config, entry points). For now the app may consume source directly through Vite; when extracting, add a library build (Vite library mode or tsup) and publish.
 
 Where things go:
 - Generic, reusable UI (buttons, inputs, cards, layout, typography, theme) → `@wesang/ui`

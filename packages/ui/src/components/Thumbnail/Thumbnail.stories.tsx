@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useEffect, useState } from 'react'
+import { Button } from '../Button'
 import { Thumbnail } from './Thumbnail'
 
 // A stand-in cover, inline (the catalogue has no app data).
@@ -17,8 +19,59 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
-/** No image yet: an empty square keeps the titles aligned. */
-export const Empty: Story = { args: { src: null } }
+/** The data is on its way (which image is not known yet), or the file is still loading: a skeleton. */
+export const Loading: Story = { args: { isLoading: true, size: 'lg' } }
+/** There is no image: a quiet sign, the same size, so the titles stay aligned. */
+export const Empty: Story = { args: { src: null, size: 'lg' } }
+/** The image should be there but did not load (no network, a failure): a crossed-out picture, the reason on hover. */
+export const LoadError: Story = { args: { src: 'data:image/png;base64,broken', size: 'lg' } }
+/** The data saying which image it is could not be had (the request failed): the same sign. */
+export const DataFailed: Story = { args: { src: null, isFailed: true, size: 'lg' } }
+
+/** All four states side by side. */
+export const States: Story = {
+  render: (args) => (
+    <div style={{ display: 'flex', gap: 16 }}>
+      <Thumbnail {...args} size="lg" isLoading />
+      <Thumbnail {...args} size="lg" />
+      <Thumbnail {...args} size="lg" src={null} />
+      <Thumbnail {...args} size="lg" src="data:image/png;base64,broken" />
+    </div>
+  ),
+}
+
+/** A slow network, as in a list whose covers come in a second request: skeletons, then each settles (Replay restarts). */
+export const SlowNetwork: Story = {
+  render: function SlowNetwork(args) {
+    const [run, setRun] = useState(0)
+    const [known, setKnown] = useState(false)
+    useEffect(() => {
+      setKnown(false)
+      const timer = setTimeout(() => setKnown(true), 2000)
+      return () => clearTimeout(timer)
+    }, [run])
+    const rows = [
+      { title: 'Promise Me the Moon', src: COVER },
+      { title: 'Off Duty', src: null },
+      { title: 'Mr Handyman', src: 'data:image/png;base64,broken' },
+    ]
+    return (
+      <div style={{ display: 'grid', gap: 12 }}>
+        {rows.map((row) => (
+          <span key={row.title} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Thumbnail {...args} size="lg" isLoading={!known} src={row.src} />
+            {row.title}
+          </span>
+        ))}
+        <span>
+          <Button variant="secondary" onPress={() => setRun((now) => now + 1)}>
+            Replay
+          </Button>
+        </span>
+      </div>
+    )
+  },
+}
 
 /** Before a title, as in a list row or a menu. */
 export const BeforeATitle: Story = {

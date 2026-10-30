@@ -77,6 +77,7 @@
   "duration": {
     "$type": "duration",
     "fast": { "$value": { "value": 120, "unit": "ms" } },
-    "base": { "$value": { "value": 200, "unit": "ms" } }
+    "base": { "$value": { "value": 200, "unit": "ms" } },
+    "loop": { "$value": { "value": 1400, "unit": "ms" }, "$description": "One cycle of a looping animation: a skeleton's shimmer." }
   }
 }

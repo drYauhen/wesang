@@ -37,8 +37,8 @@ interface FolderRow {
 
 function NewSongChooser({ songs, close, onCreated }: { songs: AdminItem[]; close: () => void; onCreated: NewSongDialogProps['onCreated'] }) {
   const [folders, setFolders] = useState<DriveSongFolder[] | null>(null)
-  // The folders' covers come after the list (a few more Drive listings); until then, or without one, an empty square.
-  const [covers, setCovers] = useState<DriveFolderCoversResponse['covers']>({})
+  // The folders' covers come after the list (a few more Drive listings): null while on their way, 'failed' if they did not come.
+  const [covers, setCovers] = useState<DriveFolderCoversResponse['covers'] | 'failed' | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** What is being done now (the buttons wait). */
   const [busy, setBusy] = useState<string | null>(null)
@@ -53,7 +53,7 @@ function NewSongChooser({ songs, close, onCreated }: { songs: AdminItem[]; close
     api
       .driveFolderCovers()
       .then(setCovers)
-      .catch(() => undefined)
+      .catch(() => setCovers('failed'))
   }, [])
 
   async function run(label: string, create: () => Promise<AdminItem>) {
@@ -91,7 +91,10 @@ function NewSongChooser({ songs, close, onCreated }: { songs: AdminItem[]; close
       sameName: folder.itemId ? [] : unbound.filter((song) => sameTitle(song.title, folder.name)),
     }))
   }, [folders, songs])
-  const folderCover = (folder: DriveSongFolder) => (covers[folder.id] ? driveThumbnailUrl(covers[folder.id]) : null)
+  const folderCover = (folder: DriveSongFolder) => {
+    const cover = covers && covers !== 'failed' ? covers[folder.id] : undefined
+    return { src: cover ? driveThumbnailUrl(cover) : null, isLoading: covers === null, isFailed: covers === 'failed' }
+  }
   const songCover = (id: string) => {
     const song = songs.find((candidate) => candidate.id === id)
     return song ? smallCoverUrl(song) : null
@@ -128,7 +131,7 @@ function NewSongChooser({ songs, close, onCreated }: { songs: AdminItem[]; close
           <ul className="import-list" aria-label="Not in the app yet">
             {fresh.map(({ folder }) => (
               <li key={folder.id} className="import-row">
-                <Thumbnail src={folderCover(folder)} size="lg" />
+                <Thumbnail {...folderCover(folder)} size="lg" />
                 <span className="import-text">
                   <TruncatedText>{folder.name}</TruncatedText>
                   <span className="editor-hint">Changed {new Date(folder.modifiedTime).toLocaleDateString()}</span>
@@ -151,7 +154,7 @@ function NewSongChooser({ songs, close, onCreated }: { songs: AdminItem[]; close
                 <ul className="import-list" aria-label="Already in the app">
                   {existing.map(({ folder, bound, sameName }) => (
                     <li key={folder.id} className="import-row" data-added="">
-                      <Thumbnail src={bound ? songCover(bound.id) : folderCover(folder)} size="lg" />
+                      <Thumbnail {...(bound ? { src: songCover(bound.id) } : folderCover(folder))} size="lg" />
                       <span className="import-text">
                         <TruncatedText>{folder.name}</TruncatedText>
                         <span className="editor-hint">

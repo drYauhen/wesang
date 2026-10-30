@@ -23,6 +23,11 @@
     "hover": { "$value": "{color.magenta.400}" },
     "secondary": { "$value": "{color.cyan.500}" }
   },
+  "skeleton": {
+    "$type": "color",
+    "base": { "$value": "{color.ink.700}", "$description": "A placeholder waiting for its content." },
+    "highlight": { "$value": "{color.ink.500}", "$description": "The light passing over it (the shimmer)." }
+  },
   "focus": {
     "ring": { "$type": "color", "$value": "{color.cyan.500}" }
   },
