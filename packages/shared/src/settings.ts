@@ -62,8 +62,8 @@ export interface PublicSettingsResponse {
   settings: PublicSettings
 }
 
-/** Where links cannot be clicked, the text sends people to the profile instead (its link in bio): the whole song's closing line. */
-export const PROFILE_LINE_DEFAULT = DEFAULT_CLOSING_LINES.full
+/** The profile line templates had written out before {more} (2026-10-29); a stored template with it reads as {more}. */
+const LEGACY_PROFILE_LINE = 'More songs and videos on my profile.'
 
 /**
  * The default template from what the platform's text is: no title field → the title opens the text;
@@ -208,7 +208,7 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
     // The Shorts template came after the single one: never its starting point.
     const old = platform === SHORTS_TEMPLATE ? null : legacy
     // Before {more} (2026-10-29) the profile line was written out: it is {more} now, whatever the clip.
-    const text = isText(own?.template) ? own.template.replaceAll(PROFILE_LINE_DEFAULT, '{more}') : null
+    const text = isText(own?.template) ? own.template.replaceAll(LEGACY_PROFILE_LINE, '{more}') : null
     settings.templates[platform] = {
       // A stored template still equal to one of the platform's previous defaults was never chosen: the current default applies.
       template: text && !previousDefaults(platform).includes(text) ? text : (old ?? settings.templates[platform].template),

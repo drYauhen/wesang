@@ -1,10 +1,12 @@
 // What a post's clip is. The song's text never says it (a short may be one verse, or spoken words):
-// the template's closing line ({more}) does, where links are not clickable. More kinds may come.
+// the template's closing line ({more}) does, where links are not clickable. The lines invite to the profile,
+// whose links lead to every platform (full songs, more videos); for now one meaning in three wordings.
+// More kinds may come.
 
 export const CLIP_KINDS = [
-  { id: 'full', label: 'The whole song', closing: 'More songs and videos on my profile.' },
-  { id: 'song-teaser', label: 'A teaser of the song', closing: 'The full song and more videos on my profile.' },
-  { id: 'video-teaser', label: 'A teaser of the full video', closing: 'The full video is on my YouTube channel. More songs and videos on my profile.' },
+  { id: 'full', label: 'The whole song', closing: 'Full songs and more videos — links to all platforms in my profile.' },
+  { id: 'song-teaser', label: 'A teaser of the song', closing: 'Find the full song and more videos via the links in my profile.' },
+  { id: 'video-teaser', label: 'A teaser of the full video', closing: 'All my platforms are linked in my profile: full songs, full videos and more.' },
 ] as const
 
 export type ClipKind = (typeof CLIP_KINDS)[number]['id']
