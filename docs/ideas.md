@@ -3,6 +3,7 @@
 Not urgent, not decided: things to build or check some day, research findings. Nothing here is a plan until a brief or the roadmap says so.
 
 - **Remove demo data** (`src/data/demoItems.ts` + the fallback in `App.tsx`): real songs with covers exist now, so it is dead code.
+- **Profiles → Settings (Eugene, 2026-10-30).** The item kind `profile` (an item that is a link to one of the project's own accounts) was laid down at the start for the site's "all links in one place", but never used (none in production) and drawn on the site like any item — a tile among the songs. The admin lists songs only since 2026-10-30 (the Songs / Profiles switch is gone); **Settings → Profiles** is an empty placeholder kept on purpose as a reminder. When the site's turn comes: the project's account links live in settings (per platform, next to the connections that already know the accounts), shown on the site as a row of icons (header / footer), then the kind `profile` and its code (`ItemEditor`'s kind choice, the public API's `?kind=`, demo profiles) go.
 - **Per-item link order UI** in the admin (schema and API already support `item_links.sort_order`).
 - **Tests.** None automated yet; checks so far were ad-hoc Playwright / curl scripts. Good first candidates: Vitest for `@wesang/shared` validation and the link-order SQL; a Playwright smoke test for the disco popover and the admin editor.
 - **R2 orphans:** if the DB update fails right after an upload, the new object stays unreferenced (rare). A cleanup script could compare `items/` keys with `thumbnail_key`.

@@ -72,6 +72,14 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
         onSettingsChange={setSettings}
       />
 
+      {/* A placeholder on purpose (Eugene, 2026-10-30): the item kind `profile` is not listed any more; its job comes here. */}
+      <h2 className="settings-heading">Profiles</h2>
+      <p className="editor-hint">
+        Not built yet. Here will go the links to We Sang’s own accounts (the YouTube channel, TikTok, Instagram, Suno…), shown on
+        the site as a row of icons — not as tiles among the songs. Until then the database still knows the item kind{' '}
+        <code className="package-code">profile</code> (no such items exist). See docs/ideas.md → Profiles.
+      </p>
+
       <ClosingLinesBlock settings={settings} onSettingsChange={setSettings} />
 
       <DriveBlock settings={settings} onSettingsChange={setSettings} />

@@ -13,8 +13,6 @@ import { SettingsPage } from './SettingsPage'
 
 // Route screens: connect the pages to the shared admin data and the URL. The route table is in router.tsx.
 
-const listPath = (kind: ItemKind) => (kind === 'profile' ? '/?kind=profile' : '/')
-
 const kindParam = (params: URLSearchParams): ItemKind => (params.get('kind') === 'profile' ? 'profile' : 'song')
 
 /** Adds or replaces one item in the shared list. */
@@ -26,12 +24,9 @@ function useUpsert() {
 
 export function ItemsRoute() {
   const { items, setItems } = useAdmin()
-  const [params, setParams] = useSearchParams()
   return (
     <ItemsPage
       items={items}
-      kind={kindParam(params)}
-      onKindChange={(kind) => setParams(kind === 'profile' ? { kind } : {}, { replace: true })}
       onItemsChange={(next) => setItems(() => next)}
     />
   )
@@ -71,7 +66,7 @@ export function ItemEditorRoute() {
         platforms={platforms}
         songs={items.filter((candidate) => candidate.kind === 'song')}
         onSongChange={upsert}
-        onClose={() => navigate(listPath('song'))}
+        onClose={() => navigate('/')}
       />
     )
   }
@@ -83,7 +78,7 @@ export function ItemEditorRoute() {
         item={item}
         defaultKind={kindParam(params)}
         platforms={platforms}
-        onCancel={() => navigate(listPath(item?.kind ?? kindParam(params)))}
+        onCancel={() => navigate('/')}
         onItemChange={upsert}
         onDirtyChange={(value) => {
           dirty.current = value

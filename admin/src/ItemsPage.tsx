@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BrandIcon, Button, Icon, Link, LinkButton, MenuItem, MenuSection, MenuSeparator, MoreMenu, SortableList, SplitButton, Thumbnail, ToggleButton, ToggleButtonGroup, TruncatedText } from '@wesang/ui'
-import type { ItemKind } from '@wesang/shared'
+import { BrandIcon, Button, Icon, Link, MenuItem, MenuSection, MenuSeparator, MoreMenu, SortableList, SplitButton, Thumbnail, TruncatedText } from '@wesang/ui'
 import { SONG_SOURCES, youtubeVideoId } from '@wesang/shared'
 import { api, smallCoverUrl, titleOf, type AdminItem } from './api'
 import { ConfirmModal } from './ConfirmModal'
@@ -9,20 +8,21 @@ import { NewSongDialog } from './NewSongDialog'
 
 interface ItemsPageProps {
   items: AdminItem[]
-  kind: ItemKind
-  onKindChange: (kind: ItemKind) => void
   onItemsChange: (items: AdminItem[]) => void
 }
 
-/** The items list. Editing and importing are their own routes (see routes.tsx). */
-export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPageProps) {
+/**
+ * The songs list. Editing and importing are their own routes (see routes.tsx). Profiles (the project's own accounts)
+ * are not listed: they will be links in Settings → Profiles (see docs/ideas.md).
+ */
+export function ItemsPage({ items, onItemsChange }: ItemsPageProps) {
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   // The item asked about stays while the modal closes (its title must not blink).
   const [deleting, setDeleting] = useState<AdminItem | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const navigate = useNavigate()
-  const visible = items.filter((item) => item.kind === kind)
+  const visible = items.filter((item) => item.kind === 'song')
   const missingFrames = items.filter(
     (item) => item.frameKeys.length === 0 && item.links.some((link) => youtubeVideoId(link.url)),
   ).length
@@ -61,7 +61,7 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
 
   async function reorder(next: AdminItem[]) {
     const previous = items
-    const others = items.filter((item) => item.kind !== kind)
+    const others = items.filter((item) => item.kind !== 'song')
     onItemsChange([...others, ...next.map((item, sortOrder) => ({ ...item, sortOrder }))])
     try {
       await api.reorderItems(next.map((item) => item.id))
@@ -92,16 +92,6 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
   return (
     <section className="page">
       <div className="page-toolbar">
-        <ToggleButtonGroup
-          aria-label="Type"
-          selectionMode="single"
-          disallowEmptySelection
-          selectedKeys={[kind]}
-          onSelectionChange={(keys) => onKindChange([...keys][0] as ItemKind)}
-        >
-          <ToggleButton id="song">Songs</ToggleButton>
-          <ToggleButton id="profile">Profiles</ToggleButton>
-        </ToggleButtonGroup>
         <div className="editor-actions">
           {missingFrames > 0 && (
             <Button variant="secondary" isDisabled={status?.endsWith('…')} onPress={backfillFrames}>
@@ -113,25 +103,19 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
               Make small covers ({missingSmallCovers})
             </Button>
           )}
-          {kind === 'song' ? (
-            // From a Drive song folder or empty (the dialog asks), or started from a video already on a platform.
-            <>
-              <SplitButton
-                onPress={() => setNewSongOpen(true)}
-                menuLabel="New song from a platform"
-                menu={SONG_SOURCES.filter((source) => !source.disabled).map((source) => (
-                  <MenuItem key={source.id} id={source.id} href={`/items/import/${source.id}`} textValue={`From ${source.label}`}>
-                    <BrandIcon brand={source.id} /> From {source.label}
-                  </MenuItem>
-                ))}
-              >
-                New song
-              </SplitButton>
-              <NewSongDialog songs={items} isOpen={isNewSongOpen} onOpenChange={setNewSongOpen} onCreated={onSongCreated} />
-            </>
-          ) : (
-            <LinkButton href="/items/new?kind=profile">New profile</LinkButton>
-          )}
+          {/* From a Drive song folder or empty (the dialog asks), or started from a video already on a platform. */}
+          <SplitButton
+            onPress={() => setNewSongOpen(true)}
+            menuLabel="New song from a platform"
+            menu={SONG_SOURCES.filter((source) => !source.disabled).map((source) => (
+              <MenuItem key={source.id} id={source.id} href={`/items/import/${source.id}`} textValue={`From ${source.label}`}>
+                <BrandIcon brand={source.id} /> From {source.label}
+              </MenuItem>
+            ))}
+          >
+            New song
+          </SplitButton>
+          <NewSongDialog songs={items} isOpen={isNewSongOpen} onOpenChange={setNewSongOpen} onCreated={onSongCreated} />
         </div>
       </div>
 
@@ -144,7 +128,7 @@ export function ItemsPage({ items, kind, onKindChange, onItemsChange }: ItemsPag
       {error && <p className="editor-error" role="alert">{error}</p>}
 
       <SortableList
-        aria-label={kind === 'song' ? 'Songs' : 'Profiles'}
+        aria-label="Songs"
         items={visible}
         getTextValue={(item) => titleOf(item)}
         onReorder={reorder}

@@ -3,7 +3,7 @@ import { App } from './App'
 import { ItemEditorRoute, ItemsRoute, SettingsRoute, SourceRoute } from './RouteViews'
 
 // Admin routes:
-//   /                      items list (?kind=profile for profiles)
+//   /                      songs list
 //   /items/new?kind=…      new item
 //   /items/<id>            edit an item (a song: its first platform tab)
 //   /items/<id>/<tab>      a song's tab: youtube, tiktok, instagram… or site (We Sang)

@@ -70,7 +70,7 @@ export function App() {
                 selectedKeys={[sectionOf(pathname)]}
                 onSelectionChange={(keys) => navigate(SECTION_PATHS[[...keys][0] as Section])}
               >
-                <ToggleButton id="items">Items</ToggleButton>
+                <ToggleButton id="items">Songs</ToggleButton>
                 <ToggleButton id="settings">Settings</ToggleButton>
               </ToggleButtonGroup>
               <span className="admin-user">
