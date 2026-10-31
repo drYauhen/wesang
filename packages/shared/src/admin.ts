@@ -70,9 +70,23 @@ export interface ReleaseStore {
   /** A small cover as the store has it now (shown from the store, not copied). */
   coverUrl: string | null
   url: string | null
+  /** The release's copyright as the store has it: Apple's full line, Deezer's label. Absent in checks made before it was asked for. */
+  copyright?: string | null
   /** The store could not be asked (network, an error): not the same as not found. */
   error?: string
 }
+
+/** A store's answer when it does not have the release, or (with an error) could not be asked. */
+export const missingStore = (store: ReleaseStore['store'], by: ReleaseStore['by'], error?: string): ReleaseStore => ({
+  store,
+  by,
+  found: false,
+  title: null,
+  artist: null,
+  coverUrl: null,
+  url: null,
+  ...(error ? { error } : {}),
+})
 
 export interface ReleaseCheck {
   checkedAt: string

@@ -31,6 +31,9 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
   const [candidates, setCandidates] = useState<ReleaseCandidate[] | null>(null)
   const unsaved = (isrc ?? '') !== (item?.isrc ?? '') || (upc ?? '') !== (item?.upc ?? '')
   const check = item?.releaseCheck ?? null
+  // One line for the song: every store gets it from DistroKid; Apple's has the ℗ and the year.
+  const copyright = (store: ReleaseStore['store']) => check?.stores.find((candidate) => candidate.store === store)?.copyright
+  const songCopyright = copyright('apple') ?? copyright('deezer') ?? ''
 
   async function run(label: string, action: () => Promise<unknown>) {
     setBusy(label)
@@ -44,7 +47,7 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
     }
   }
 
-  const checkStores = () => run('Checking…', async () => item && onItemChange(await api.checkRelease(item.id)))
+  const checkStores = () => run('Checking…', async () => item && onItemChange(await api.checkRelease(item)))
   const findCodes = () => run('Looking…', async () => item && setCandidates(await api.findRelease(item.id)))
   const takeCover = (url: string) => run('Fetching the cover…', async () => item && onItemChange(await api.importCover(item.id, storeCoverAtSize(url))))
 
@@ -68,6 +71,13 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
           onChange={(value) => onChange({ upc: value.trim() || null })}
         />
       </div>
+      <TextField
+        name="copyright"
+        label="Copyright"
+        description="As the stores show it: the label the release went out under. Comes with Check the stores."
+        value={songCopyright}
+        isReadOnly
+      />
       <div className="editor-actions">
         <Button variant="secondary" onPress={() => void findCodes()} isDisabled={!item || busy !== null}>
           {busy === 'Looking…' ? busy : 'Find codes'}
