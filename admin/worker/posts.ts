@@ -4,6 +4,8 @@ import {
   distributionPlatform,
   HOOK_KIND_ID,
   isClipKind,
+  isPostVisibility,
+  postVisibility,
   POST_LABEL_MAX,
   validatePostInput,
   youtubeVideoId,
@@ -12,6 +14,8 @@ import {
   type Post,
   type PostCheck,
   type PostStatus,
+  type PostReach,
+  type PostVisibility,
 } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
 import { connectedAccount } from './distribute/accounts.ts'
@@ -28,6 +32,13 @@ import { deleteYoutubeVideo, updateYoutubeVideo, youtubeOptions, youtubeShape, y
 type AdminEnv = { Bindings: Env; Variables: AccessVariables }
 
 const NOW = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
+
+/** A post went out again or changed there: the platform's last word about its visibility no longer holds (postVisibility). */
+const UNSAID = 'visibility = NULL, visibility_checked_at = NULL'
+
+/** The platform's word about a post's visibility (a check, a statistics run). */
+export const sayVisibility = (db: D1Database, postId: string, visibility: PostVisibility) =>
+  db.prepare(`UPDATE posts SET visibility = ?, visibility_checked_at = ${NOW} WHERE id = ?`).bind(visibility, postId)
 
 interface PostRow {
   id: string
@@ -48,6 +59,8 @@ interface PostRow {
   remote_url: string | null
   published_at: string | null
   account_id: string | null
+  visibility: string | null
+  visibility_checked_at: string | null
   created_at: string
   updated_at: string
 }
@@ -71,6 +84,8 @@ const toPost = (row: PostRow): Post => ({
   remoteUrl: row.remote_url,
   publishedAt: row.published_at,
   accountId: row.account_id,
+  visibility: isPostVisibility(row.visibility) ? row.visibility : null,
+  visibilityCheckedAt: row.visibility_checked_at,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 })
@@ -88,7 +103,7 @@ async function loadPost(db: D1Database, itemId: string, postId: string) {
 async function backToDraft(db: D1Database, post: Post) {
   await db.batch([
     db.prepare(
-      `UPDATE posts SET status = 'draft', remote_id = NULL, remote_url = NULL, published_at = NULL, remote_video = NULL, updated_at = ${NOW} WHERE id = ?`,
+      `UPDATE posts SET status = 'draft', remote_id = NULL, remote_url = NULL, published_at = NULL, remote_video = NULL, ${UNSAID}, updated_at = ${NOW} WHERE id = ?`,
     ).bind(post.id),
     db.prepare('DELETE FROM item_links WHERE item_id = ? AND url = ?').bind(post.itemId, post.remoteUrl ?? ''),
     db.prepare('DELETE FROM post_snapshots WHERE post_id = ?').bind(post.id),
@@ -118,7 +133,7 @@ export async function recordPost(db: D1Database, releaseId: string, platform: st
        WHERE t.release_id = ? AND t.platform = ?
        ON CONFLICT (id) DO UPDATE SET
          status = excluded.status, remote_id = excluded.remote_id, remote_url = excluded.remote_url,
-         options = excluded.options, published_at = excluded.published_at, account_id = excluded.account_id, updated_at = ${NOW}`,
+         options = excluded.options, published_at = excluded.published_at, account_id = excluded.account_id, ${UNSAID}, updated_at = ${NOW}`,
     )
     .bind(target.post_id ?? crypto.randomUUID(), releaseId, platform)
     .run()
@@ -185,7 +200,7 @@ posts.put('/:id/posts/:postId', async (c) => {
     }
     await db.batch([
       db
-        .prepare(`UPDATE posts SET status = 'published', remote_url = ?, published_at = ${NOW}, updated_at = ${NOW} WHERE id = ?`)
+        .prepare(`UPDATE posts SET status = 'published', remote_url = ?, published_at = ${NOW}, ${UNSAID}, updated_at = ${NOW} WHERE id = ?`)
         .bind(url.toString(), existing.id),
       db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), id, platform, url.toString()),
     ])
@@ -348,7 +363,7 @@ posts.post('/:id/posts/:postId/update', async (c) => {
     return upstreamFail(error)
   }
   await db
-    .prepare(`UPDATE posts SET title = ?, description = ?, tags = ?, options = ?, remote_id = ?, updated_at = ${NOW} WHERE id = ?`)
+    .prepare(`UPDATE posts SET title = ?, description = ?, tags = ?, options = ?, remote_id = ?, ${UNSAID}, updated_at = ${NOW} WHERE id = ?`)
     .bind(title, description, JSON.stringify(tags), JSON.stringify(options), videoId, post.id)
     .run()
   console.log(JSON.stringify({ message: 'Post updated', item: id, platform, videoId, by: c.get('email') }))
@@ -361,6 +376,10 @@ const sameTags = (a: string[], b: string[]) =>
 const norm = (text: string) => text.replace(/\r\n/g, '\n').trim()
 /** For a platform that reflows a caption (TikTok keeps the words, not the line breaks): any run of spaces and breaks as one space. */
 const words = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+/** YouTube's status as a visibility (a private video with a future publish time is scheduled). */
+export const youtubeVisibility = (remote: { privacy?: unknown; publishAt?: unknown }): PostVisibility =>
+  remote.publishAt ? 'scheduled' : remote.privacy === 'private' || remote.privacy === 'unlisted' ? remote.privacy : 'public'
 
 /** Compares a published post with the platform and the connected account. */
 async function checkPost(env: Env, post: Post): Promise<PostCheck> {
@@ -388,7 +407,7 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
     const videoId = remoteVideoId(post)
     if (!videoId) return result('unchecked', 'No YouTube video id stored for this post.')
     const video = await youtubeVideo(env, videoId)
-    if (!video) return result('missing', 'Not on YouTube: deleted, or private on another channel.')
+    if (!video) return { ...result('missing', 'Not on YouTube: deleted, or private on another channel.'), visibility: 'gone' }
     const channelId = video.snippet.channelId as string | undefined
     if (account.id && channelId && channelId !== account.id) {
       return result('other-account', `This video is on another channel (“${String(video.snippet.channelTitle ?? channelId)}”), not the connected ${account.name ?? 'one'}.`)
@@ -407,6 +426,7 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
     if (typeof post.options.syntheticMedia === 'boolean' && typeof remote.syntheticMedia === 'boolean' && remote.syntheticMedia !== post.options.syntheticMedia) differences.push(`Altered or synthetic content on YouTube: ${remote.syntheticMedia ? 'yes' : 'no'}`)
     if (norm(video.snippet.description) !== norm(post.description)) differences.push('Description: YouTube has a different text.')
     return {
+      visibility: youtubeVisibility(remote),
       ...(differences.length > 0 ? result('changed', 'On YouTube, on the connected channel, but different:', differences) : result('ok', 'On YouTube, on the connected channel, as here.')),
       ...learned,
     }
@@ -415,7 +435,7 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
   if (post.platform === 'instagram') {
     if (!post.remoteId) return result('unchecked', 'No Instagram media id stored for this post.')
     const media = await instagramMedia(env, post.remoteId)
-    if (!media) return result('missing', 'Not on Instagram (deleted), or not visible to the connected account.')
+    if (!media) return { ...result('missing', 'Not on Instagram (deleted), or not visible to the connected account.'), visibility: 'gone' }
     if (media.username && account.name && `@${media.username}`.toLowerCase() !== account.name.toLowerCase()) {
       return result('other-account', `This Reel belongs to @${media.username}, not the connected ${account.name}.`)
     }
@@ -427,38 +447,47 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
       differences.push(`AI label on Instagram: ${media.is_ai_generated ? 'yes' : 'no'}`)
     if (typeof post.options.commentsEnabled === 'boolean' && typeof media.is_comment_enabled === 'boolean' && media.is_comment_enabled !== post.options.commentsEnabled)
       differences.push(`Comments on Instagram: ${media.is_comment_enabled ? 'on' : 'off'}`)
-    return differences.length === 0
-      ? result('ok', 'On Instagram, on the connected account, as here.')
-      : result('changed', 'On Instagram, on the connected account, but it differs (an Instagram caption and AI label cannot be changed through the API).', differences)
+    return {
+      ...(differences.length === 0
+        ? result('ok', 'On Instagram, on the connected account, as here.')
+        : result('changed', 'On Instagram, on the connected account, but it differs (an Instagram caption and AI label cannot be changed through the API).', differences)),
+      visibility: 'public',
+    }
   }
   if (post.platform === 'facebook') {
     if (!post.remoteId) return result('unchecked', 'No Facebook video id stored for this post.')
     const video = await facebookVideo(env, post.remoteId)
-    if (!video) return result('missing', 'Not on the Facebook Page (deleted), or not visible to the connected Page.')
+    if (!video) return { ...result('missing', 'Not on the Facebook Page (deleted), or not visible to the connected Page.'), visibility: 'gone' }
     if (video.from?.id && account.id && video.from.id !== account.id) {
       return result('other-account', `This Reel belongs to “${video.from.name ?? video.from.id}”, not the connected Page ${account.name ?? ''}.`)
     }
     await adopt()
-    return norm(video.description ?? '') === norm(post.description)
-      ? result('ok', 'On the Facebook Page, as here.')
-      : result('changed', 'On the Facebook Page, but the description differs (it cannot be changed through our access).', [
-          `Description on Facebook: “${(video.description ?? '').slice(0, 140)}${(video.description ?? '').length > 140 ? '…' : ''}”`,
-        ])
+    return {
+      ...(norm(video.description ?? '') === norm(post.description)
+        ? result('ok', 'On the Facebook Page, as here.')
+        : result('changed', 'On the Facebook Page, but the description differs (it cannot be changed through our access).', [
+            `Description on Facebook: “${(video.description ?? '').slice(0, 140)}${(video.description ?? '').length > 140 ? '…' : ''}”`,
+          ])),
+      visibility: 'public',
+    }
   }
   if (post.platform === 'tiktok') {
     const videoId = tiktokVideoId(post)
     if (!videoId) return result('unchecked', 'No TikTok video id stored for this post.')
     const video = (await tiktokVideos(env, [videoId]))[0]
-    if (!video) return result('missing', 'Not among the connected account’s public videos: deleted, made private, or posted from another account.')
+    if (!video) return { ...result('missing', 'Not among the connected account’s public videos: deleted, made private, or posted from another account.'), visibility: 'restricted' }
     await adopt()
     // The caption is pasted in the app by hand: compare it with the one prepared here. TikTok gives it back
     // without its line breaks (2026-10-30: one line, the breaks turned into spaces), so only the words count.
     const caption = video.video_description ?? video.title ?? ''
-    return !post.description.trim() || words(caption) === words(post.description)
-      ? result('ok', 'On TikTok, public, on the connected account.')
-      : result('changed', 'On TikTok, but the caption differs from the one prepared here (TikTok captions cannot be changed through the API).', [
-          `Caption on TikTok: “${caption.slice(0, 140)}${caption.length > 140 ? '…' : ''}”`,
-        ])
+    return {
+      ...(!post.description.trim() || words(caption) === words(post.description)
+        ? result('ok', 'On TikTok, public, on the connected account.')
+        : result('changed', 'On TikTok, but the caption differs from the one prepared here (TikTok captions cannot be changed through the API).', [
+            `Caption on TikTok: “${caption.slice(0, 140)}${caption.length > 140 ? '…' : ''}”`,
+          ])),
+      visibility: 'public',
+    }
   }
   return result('unchecked', `Checking ${label} is not built.`)
 }
@@ -472,20 +501,20 @@ const tiktokVideoId = (post: Post) => /\/video\/(\d+)/.exec(post.remoteUrl ?? ''
  */
 async function checkTiktokDraft(env: Env, post: Post, result: (state: PostCheck['state'], message: string, differences?: string[]) => PostCheck): Promise<PostCheck> {
   const draft = await tiktokDraftStatus(env, post.remoteId!)
-  if (draft.status === 'FAILED') return result('missing', `TikTok could not take the draft (${draft.failReason ?? 'failed'}).`)
+  if (draft.status === 'FAILED') return { ...result('missing', `TikTok could not take the draft (${draft.failReason ?? 'failed'}).`), visibility: 'gone' }
   // Before the inbox: TikTok still takes the file in — no notification in the app until it is done.
   if (draft.status === 'PROCESSING_UPLOAD' || draft.status === 'PROCESSING_DOWNLOAD') {
-    return result('waiting', 'TikTok is still processing the video: it has not reached the inbox yet, so the app has no notification. Check again later; sending it again only adds a second draft.')
+    return { ...result('waiting', 'TikTok is still processing the video: it has not reached the inbox yet, so the app has no notification. Check again later; sending it again only adds a second draft.'), visibility: 'processing' }
   }
   if (draft.status !== 'PUBLISH_COMPLETE') {
-    return result('waiting', 'In the TikTok inbox (TikTok says it sent the notification): not posted yet. A draft dismissed in the app looks the same — TikTok does not tell.')
+    return { ...result('waiting', 'In the TikTok inbox (TikTok says it sent the notification): not posted yet. A draft dismissed in the app looks the same — TikTok does not tell.'), visibility: 'inbox' }
   }
   if (draft.postIds.length === 0) {
-    return result('waiting', 'Posted in the TikTok app, but not public yet (only you or friends, or still in moderation): no link to take yet.')
+    return { ...result('waiting', 'Posted in the TikTok app, but not public yet (only you or friends, or still in moderation): no link to take yet.'), visibility: 'restricted' }
   }
   const [postId] = draft.postIds
   const video = (await tiktokVideos(env, [postId]).catch(() => []))[0]
-  if (!video?.share_url) return result('waiting', 'Posted publicly in the TikTok app; its link is not readable yet. Check again later.')
+  if (!video?.share_url) return { ...result('waiting', 'Posted publicly in the TikTok app; its link is not readable yet. Check again later.'), visibility: 'public' }
   const url = new URL(video.share_url)
   url.search = ''
   const db = env.DB
@@ -496,7 +525,7 @@ async function checkTiktokDraft(env: Env, post: Post, result: (state: PostCheck[
     db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), post.itemId, 'tiktok', url.toString()),
   ])
   const extra = draft.postIds.length > 1 ? [`The draft became ${draft.postIds.length} posts; linked the first.`] : []
-  return { ...result('ok', 'Posted in the TikTok app: now published, and the song links to it.', extra), post: (await loadPost(db, post.itemId, post.id))! }
+  return { ...result('ok', 'Posted in the TikTok app: now published, and the song links to it.', extra), visibility: 'public', post: (await loadPost(db, post.itemId, post.id))! }
 }
 
 /**
@@ -506,14 +535,14 @@ async function checkTiktokDraft(env: Env, post: Post, result: (state: PostCheck[
  */
 async function checkFacebookSent(env: Env, post: Post, result: (state: PostCheck['state'], message: string, differences?: string[]) => PostCheck): Promise<PostCheck> {
   const video = await facebookVideo(env, post.remoteId!)
-  if (!video) return result('missing', 'Not on the Facebook Page any more: the draft was deleted.')
+  if (!video) return { ...result('missing', 'Not on the Facebook Page any more: the draft was deleted.'), visibility: 'gone' }
   const { state, reason } = reelState(video)
-  if (state === 'failed') return result('missing', `Facebook could not process the video (${reason ?? 'error'}).`)
-  if (state === 'processing') return result('waiting', 'Facebook is still processing the video.')
-  if (state === 'draft') return result('waiting', 'A draft on the Facebook Page: publish it in Meta Business Suite.')
+  if (state === 'failed') return { ...result('missing', `Facebook could not process the video (${reason ?? 'error'}).`), visibility: 'gone' }
+  if (state === 'processing') return { ...result('waiting', 'Facebook is still processing the video.'), visibility: 'processing' }
+  if (state === 'draft') return { ...result('waiting', 'A draft on the Facebook Page: publish it in Meta Business Suite.'), visibility: 'draft' }
   if (state === 'scheduled') {
     const at = video.status?.publishing_phase?.publish_time
-    return result('waiting', `Scheduled on the Facebook Page${at ? ` for ${new Date(at * 1000).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC` : ''}.`)
+    return { ...result('waiting', `Scheduled on the Facebook Page${at ? ` for ${new Date(at * 1000).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC` : ''}.`), visibility: 'scheduled' }
   }
   const url = facebookUrl(video)
   const db = env.DB
@@ -521,7 +550,20 @@ async function checkFacebookSent(env: Env, post: Post, result: (state: PostCheck
     db.prepare(`UPDATE posts SET status = 'published', remote_url = ?, published_at = ${NOW}, updated_at = ${NOW} WHERE id = ?`).bind(url, post.id),
     db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), post.itemId, 'facebook', url),
   ])
-  return { ...result('ok', 'Public on the Facebook Page now: published, and the song links to it.'), post: (await loadPost(db, post.itemId, post.id))! }
+  return { ...result('ok', 'Public on the Facebook Page now: published, and the song links to it.'), visibility: 'public', post: (await loadPost(db, post.itemId, post.id))! }
+}
+
+/** Checks a post and keeps what the platform said about its visibility (the check route, the statistics run). */
+export async function checkAndRecord(env: Env, post: Post): Promise<PostCheck> {
+  const check = await checkPost(env, post)
+  if (check.visibility) await sayVisibility(env.DB, post.id, check.visibility).run()
+  return check
+}
+
+/** The sent posts (a TikTok draft in the inbox, a Facebook draft or schedule) the statistics run follows up. */
+export async function sentPosts(db: D1Database): Promise<Post[]> {
+  const { results } = await db.prepare(`SELECT * FROM posts WHERE status = 'sent' AND remote_id IS NOT NULL AND platform IN ('tiktok', 'facebook') ORDER BY visibility_checked_at IS NOT NULL, visibility_checked_at`).all<PostRow>()
+  return results.map(toPost)
 }
 
 /** Compares the post with the platform (see PostCheck). */
@@ -530,7 +572,7 @@ posts.get('/:id/posts/:postId/check', async (c) => {
   const post = await loadPost(c.env.DB, id, postId)
   if (!post) return fail(404, 'No such post.')
   try {
-    return c.json<{ check: PostCheck }>({ check: await checkPost(c.env, post) })
+    return c.json<{ check: PostCheck }>({ check: await checkAndRecord(c.env, post) })
   } catch (error) {
     return upstreamFail(error)
   }
@@ -549,7 +591,7 @@ posts.post('/:id/posts/:postId/adopt', async (c) => {
     const video = await youtubeVideo(c.env, videoId)
     if (!video) return fail(404, 'YouTube does not know this video (any more).')
     await db
-      .prepare(`UPDATE posts SET title = ?, description = ?, tags = ?, options = ?, remote_id = ?, updated_at = ${NOW} WHERE id = ?`)
+      .prepare(`UPDATE posts SET title = ?, description = ?, tags = ?, options = ?, remote_id = ?, ${UNSAID}, updated_at = ${NOW} WHERE id = ?`)
       .bind(video.snippet.title, video.snippet.description, JSON.stringify(video.snippet.tags ?? []), JSON.stringify(youtubeOptions(video)), videoId, post.id)
       .run()
     return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
@@ -595,4 +637,20 @@ posts.delete('/:id/posts/:postId', async (c) => {
   await c.env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(post.id).run()
   console.log(JSON.stringify({ message: 'Post removed', item: id, platform: post.platform, status: post.status, by: c.get('email') }))
   return c.body(null, 204)
+})
+
+/** Every post's visibility in short, for the songs list's filters (one query, no platform calls). */
+export const postReach = new Hono<AdminEnv>()
+
+postReach.get('/', async (c) => {
+  const { results } = await c.env.DB.prepare('SELECT * FROM posts ORDER BY item_id, created_at').all<PostRow>()
+  return c.json<{ posts: PostReach[] }>({
+    posts: results.map(toPost).map((post) => ({
+      itemId: post.itemId,
+      postId: post.id,
+      platform: post.platform,
+      visibility: postVisibility(post),
+      checkedAt: post.status === 'draft' ? null : post.visibilityCheckedAt,
+    })),
+  })
 })

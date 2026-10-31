@@ -210,13 +210,18 @@ export async function addToYoutubePlaylist(env: Env, playlistId: string, videoId
 /** Current totals of up to 50 own videos (Data API, real time). */
 export async function youtubeVideoTotals(env: Env, videoIds: string[]) {
   const { accessToken } = await youtubeAccessToken(env)
-  const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${videoIds.slice(0, 50).map(encodeURIComponent).join(',')}`, {
+  // status comes in the same call (still 1 unit): the run also learns each video's visibility.
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics,status&id=${videoIds.slice(0, 50).map(encodeURIComponent).join(',')}`, {
     headers: { authorization: `Bearer ${accessToken}` },
   })
   if (!res.ok) throw await youtubeError(res, 'YouTube refused the statistics')
-  const data = (await res.json()) as { items?: Array<{ id: string; statistics: { viewCount?: string; likeCount?: string; commentCount?: string } }> }
+  const data = (await res.json()) as {
+    items?: Array<{ id: string; statistics: { viewCount?: string; likeCount?: string; commentCount?: string }; status?: { privacyStatus?: string; publishAt?: string } }>
+  }
   return (data.items ?? []).map((item) => ({
     id: item.id,
+    privacy: item.status?.privacyStatus ?? null,
+    publishAt: item.status?.publishAt && Date.parse(item.status.publishAt) > Date.now() ? item.status.publishAt : null,
     views: item.statistics.viewCount === undefined ? null : Number(item.statistics.viewCount),
     likes: item.statistics.likeCount === undefined ? null : Number(item.statistics.likeCount),
     comments: item.statistics.commentCount === undefined ? null : Number(item.statistics.commentCount),

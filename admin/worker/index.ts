@@ -19,7 +19,7 @@ import { stats } from './stats/routes.ts'
 import { serveMedia } from './media.ts'
 import { platforms } from './platforms.ts'
 import { release } from './release.ts'
-import { posts } from './posts.ts'
+import { postReach, posts } from './posts.ts'
 import { sources } from './sources.ts'
 
 const app = new Hono<{ Bindings: Env; Variables: AccessVariables }>()
@@ -33,6 +33,7 @@ app.route('/api/items', items)
 app.route('/api/items', covers)
 app.route('/api/items', hover)
 app.route('/api/items', posts)
+app.route('/api/post-reach', postReach)
 app.route('/api/items', release)
 app.route('/api/frames', frames)
 app.route('/api/small-covers', smallCovers)

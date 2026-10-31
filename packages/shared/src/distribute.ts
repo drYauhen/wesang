@@ -435,6 +435,60 @@ export function parseTags(raw: unknown): string[] {
 
 export type PostStatus = 'draft' | 'sent' | 'published'
 
+/**
+ * What a post shows viewers on its platform. Only `public` is seen by everyone; the rest say why not:
+ * unlisted / private / scheduled (YouTube), processing (the platform still takes the file in), inbox (a TikTok
+ * draft waiting in the app), draft (a draft on the platform: Facebook), restricted (posted, but not among the
+ * public videos: only me / friends, in moderation, or deleted — TikTok cannot tell), gone (deleted there),
+ * unsent (our draft: never went out).
+ */
+export type PostVisibility = 'public' | 'unlisted' | 'private' | 'scheduled' | 'processing' | 'inbox' | 'draft' | 'restricted' | 'gone' | 'unsent'
+
+export const VISIBILITY_LABELS: Record<PostVisibility, string> = {
+  public: 'public',
+  unlisted: 'unlisted',
+  private: 'private',
+  scheduled: 'scheduled',
+  processing: 'processing',
+  inbox: 'in the inbox',
+  draft: 'a draft there',
+  restricted: 'not public',
+  gone: 'deleted',
+  unsent: 'a draft here',
+}
+
+/** The values a platform's word may take (stored in `posts.visibility`). */
+export const isPostVisibility = (value: unknown): value is PostVisibility => typeof value === 'string' && value in VISIBILITY_LABELS
+
+/**
+ * A post's visibility: the platform's last word (`visibility`, from a check or a statistics run) — else what we sent
+ * (status and options: YouTube's privacy and publish time, a Facebook draft or schedule, a TikTok draft in the inbox).
+ */
+export function postVisibility(post: { platform: string; status: PostStatus; options: OptionValues; visibility: PostVisibility | null }): PostVisibility {
+  if (post.status === 'draft') return 'unsent'
+  if (post.visibility) return post.visibility
+  if (post.status === 'sent') {
+    if (post.platform === 'tiktok') return 'inbox'
+    return post.options.state === 'scheduled' ? 'scheduled' : 'draft'
+  }
+  if (post.platform === 'youtube') {
+    const publishAt = typeof post.options.publishAt === 'string' ? Date.parse(post.options.publishAt) : NaN
+    if (publishAt > Date.now()) return 'scheduled'
+    return post.options.privacy === 'unlisted' || post.options.privacy === 'private' ? post.options.privacy : 'public'
+  }
+  return 'public'
+}
+
+/** One post of a song, as the songs list needs it (its filters). */
+export interface PostReach {
+  itemId: string
+  postId: string
+  platform: string
+  visibility: PostVisibility
+  /** When the platform last said it; null = what we sent (never checked since). */
+  checkedAt: string | null
+}
+
 /** A published video's frame and length, as its platform reports them. */
 export interface RemoteVideo {
   width: number | null
@@ -469,6 +523,9 @@ export interface Post {
   publishedAt: string | null
   /** The platform account it went out from (YouTube channel id…); null for older posts until their first check. */
   accountId: string | null
+  /** What it shows viewers, as the platform last said; null = not said since it last went out or changed (see postVisibility). */
+  visibility: PostVisibility | null
+  visibilityCheckedAt: string | null
   createdAt: string
   updatedAt: string
 }
@@ -489,6 +546,8 @@ export interface PostCheck {
   checkedAt: string
   /** The check changed the post (a TikTok draft found posted: now published, with its link). */
   post?: Post
+  /** What the platform said about the post's visibility (stored with the post); absent = it could not tell. */
+  visibility?: PostVisibility
 }
 
 export interface PostInput {

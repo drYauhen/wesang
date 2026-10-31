@@ -2,11 +2,13 @@ import { youtubeVideoId } from '@wesang/shared'
 import { instagramMediaStats } from '../distribute/instagram.ts'
 import { tiktokVideoStats } from '../distribute/tiktok.ts'
 import { youtubeDailyStats, youtubeVideoTotals } from '../distribute/youtube-upload.ts'
+import { checkAndRecord, sayVisibility, sentPosts, youtubeVisibility } from '../posts.ts'
 
 // Statistics collection (Cron twice a day, or "Collect now"): a snapshot of each
 // published post's cumulative totals — never overwritten, so a platform's late
 // recount lands in the next snapshot — plus YouTube's real per-day numbers for
-// the last 7 days (they settle within ~72 h; older days are kept). Bounded per
+// the last 7 days (they settle within ~72 h; older days are kept). It also notes each
+// post's visibility as the platform says it (YouTube's status, TikTok's public list). Bounded per
 // run for the Workers subrequest limit (50 on the free plan).
 
 const NOW = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
@@ -80,7 +82,10 @@ export async function collectStats(env: Env, trigger: 'cron' | 'manual'): Promis
         videos.flatMap((video) => {
           const post = byTiktokId.get(video.id)
           return post ? [snapshot(post.id, { views: video.view_count, likes: video.like_count, comments: video.comment_count, shares: video.share_count })] : []
-        }),
+        }).concat(
+          // TikTok lists public videos only: one asked about and not given is not public (any more).
+          ids.map((id) => sayVisibility(db, byTiktokId.get(id)!.id, videos.some((video) => video.id === id) ? 'public' : 'restricted')),
+        ),
       )
       result('tiktok').collected += videos.length
     } catch (error) {
@@ -101,7 +106,14 @@ export async function collectStats(env: Env, trigger: 'cron' | 'manual'): Promis
     budget--
     try {
       const totals = await youtubeVideoTotals(env, [...byYoutubeId.keys()])
-      await batch(db, totals.flatMap((video) => (byYoutubeId.get(video.id) ? [snapshot(byYoutubeId.get(video.id)!.id, video)] : [])))
+      await batch(db, [
+        ...totals.flatMap((video) => (byYoutubeId.get(video.id) ? [snapshot(byYoutubeId.get(video.id)!.id, video)] : [])),
+        // The visibility from the same answer; a video YouTube no longer gives is gone.
+        ...[...byYoutubeId].map(([videoId, post]) => {
+          const video = totals.find((candidate) => candidate.id === videoId)
+          return sayVisibility(db, post.id, video ? youtubeVisibility(video) : 'gone')
+        }),
+      ])
       result('youtube').collected = totals.length
     } catch (error) {
       result('youtube').error = message(error)
@@ -152,8 +164,22 @@ export async function collectStats(env: Env, trigger: 'cron' | 'manual'): Promis
     }
   }
 
+  // Sent drafts (TikTok inbox, Facebook draft or schedule): checked like the post's own check — one posted in the
+  // app meanwhile becomes published with its link; the rest keep their visibility (processing, inbox, draft…).
+  let followed = 0
+  for (const post of await sentPosts(db)) {
+    if (budget < 2) break
+    budget -= 2
+    try {
+      await checkAndRecord(env, post)
+      followed++
+    } catch (error) {
+      console.log(JSON.stringify({ message: 'Sent post not followed up', post: post.id, error: message(error) }))
+    }
+  }
+
   for (const [platform, entry] of Object.entries(summary)) if (entry.posts === 0) delete summary[platform]
   await db.prepare(`UPDATE stats_runs SET finished_at = ${NOW}, summary = ? WHERE id = ?`).bind(JSON.stringify(summary), runId).run()
-  console.log(JSON.stringify({ message: 'Stats collected', trigger, summary }))
+  console.log(JSON.stringify({ message: 'Stats collected', trigger, summary, sentFollowedUp: followed }))
   return summary
 }
