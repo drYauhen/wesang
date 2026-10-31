@@ -91,5 +91,5 @@ The dictionary:
 
 - **A picture whose role is `Cover`** (`<song> [Cover].jpg`, `<song> [Cover, Square].png`…), anywhere in the song folder up to 2 levels deep (usually `Image/`), is the song's cover: when a song is created from its folder, the app takes it (the first by name if there are several — and says so), brings it to at most 1024 px and stores it. It warns when the picture is not a square of at least 1024 px (2048 × 2048 is the library's standard).
 - The same picture is the folder's thumbnail in the app's New song list, before the song exists (Drive's own small picture of it).
-- The role must be exactly `Cover`: `[Cover Video, 9x16]` is a different role (a video's cover), which the app does not read yet, while `[Cover, Video, 9x16]` is a song cover, since the role ends at the first comma.
+- The role must be exactly `Cover`: `[CoverVideo, 9x16]` is a different role (a video's cover), which the app does not read yet, while `[Cover, Video, 9x16]` is a song cover, since the role ends at the first comma.
 - Names starting with `_` or `.` are ignored here too: park an old cover as `_old cover.png`, not as a second `[Cover]`.
