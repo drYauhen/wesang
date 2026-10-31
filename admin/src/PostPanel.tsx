@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BrandIcon, Button, Checkbox, Form, Icon, MenuItem, Modal, MoreMenu, ProgressBar, Select, TextField } from '@wesang/ui'
+import { BrandIcon, Button, Checkbox, Form, Icon, MenuItem, MenuSeparator, Modal, MoreMenu, ProgressBar, Select, TextField } from '@wesang/ui'
 import {
   assemblePost,
   CLIP_KINDS,
@@ -577,8 +577,13 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
         <span className="post-more">
           <MoreMenu
             aria-label={`${spec.label} post actions`}
-            disabledKeys={isBusy ? ['back-to-draft', 'delete-remote', 'forget', 'remove-draft'] : canDeleteRemote ? [] : ['delete-remote']}
+            disabledKeys={isBusy ? ['refresh-draft', 'back-to-draft', 'delete-remote', 'forget', 'remove-draft'] : [...(canDeleteRemote ? [] : ['delete-remote']), ...(settings ? [] : ['refresh-draft'])]}
             onAction={(key) => {
+              if (key === 'refresh-draft') {
+                fillFromSong()
+                // The panel's message is far below the menu.
+                toasts.add({ title: 'Draft refreshed from the song', description: 'Not saved yet: Save draft keeps it, Undo brings the old text back.' }, { timeout: INFO_TIMEOUT })
+              }
               if (key === 'back-to-draft') setReverting(true)
               if (key === 'delete-remote') setDeletingRemote(true)
               if (key === 'forget') setForgetting(true)
@@ -596,6 +601,12 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
                 Delete on {spec.label}…
               </MenuItem>
             )}
+            {isDraft && (
+              <MenuItem id="refresh-draft" textValue="Refresh draft">
+                Refresh draft
+              </MenuItem>
+            )}
+            {isDraft && <MenuSeparator />}
             {isDraft ? (
               <MenuItem id="remove-draft" textValue="Remove draft" isDanger>
                 <Icon name="trash" />
