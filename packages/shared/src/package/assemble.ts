@@ -49,7 +49,7 @@ export function assemblePost({ song, platform, settings, labels, currentOptions,
   // The title with the post's hook: YouTube's title field, or {title} at the top of a caption.
   const title = renderTitle(template?.title ?? TITLE_TEMPLATE_DEFAULT, song.title, postHook(song.hooks ?? [], hook))
   // Hashtags in the text: no more than the platform takes (the first ones — tags are ordered by importance).
-  const hashtagLimit = spec.text.tags === 'hashtags' ? requirementsFor(platform)?.text.hashtags?.value : undefined
+  const hashtagLimit = requirementsFor(platform)?.text.hashtags?.value
   const description = renderDescription({
     template: template?.template ?? '{body}',
     linkLine: template?.linkLine ?? '{label}: {url}',

@@ -72,14 +72,15 @@ const LEGACY_PROFILE_LINE = 'More songs and videos on my profile.'
 
 /**
  * The default template from what the platform's text is: no title field → the title opens the text;
- * links clickable → the song's links, else the closing line for what the clip is ({more}); tags as hashtags → they close it.
+ * links clickable → the song's links, else the closing line for what the clip is ({more}); tags as hashtags → they close it,
+ * on YouTube too: its tags field plays a minimal role, real hashtags live in the text (up to three show by the title).
  * The song's own text ({body}) never carries links or calls to action: they belong here.
  */
 export function defaultTemplate(platform: string): DescriptionTemplate {
   // YouTube Shorts: a title field and a tags field like any YouTube video, but links in the text are not clickable.
-  if (platform === SHORTS_TEMPLATE) return { template: '{body}\n\n{more}', linkLine: DESCRIPTION_LINK_LINE_DEFAULT, title: TITLE_TEMPLATE_DEFAULT }
+  if (platform === SHORTS_TEMPLATE) return { template: '{body}\n\n{more}\n\n{hashtags}', linkLine: DESCRIPTION_LINK_LINE_DEFAULT, title: TITLE_TEMPLATE_DEFAULT }
   const text = distributionPlatform(platform)?.text
-  const parts = [text && !text.title ? '{title}' : null, '{body}', text?.linksClickable === false ? '{more}' : '{links}', text?.tags === 'hashtags' ? '{hashtags}' : null]
+  const parts = [text && !text.title ? '{title}' : null, '{body}', text?.linksClickable === false ? '{more}' : '{links}', text?.tags === 'hashtags' || platform === 'youtube' ? '{hashtags}' : null]
   return { template: parts.filter(Boolean).join('\n\n'), linkLine: DESCRIPTION_LINK_LINE_DEFAULT, title: TITLE_TEMPLATE_DEFAULT }
 }
 
@@ -177,12 +178,12 @@ function postDefaultsFrom(raw: unknown, errors: Record<string, string>): Record<
 }
 
 /**
- * Earlier default templates (Oct 2026): before titles and link clickability shaped them, and before
- * the profile line. A stored template equal to one of them was never chosen.
+ * Earlier default templates (Oct 2026): before titles and link clickability shaped them, before the
+ * profile line, and YouTube's before its hashtags. A stored template equal to one of them was never chosen.
  */
 const previousDefaults = (platform: string) =>
   platform === SHORTS_TEMPLATE
-    ? []
+    ? ['{body}\n\n{more}']
     : distributionPlatform(platform)?.text.tags === 'hashtags'
     ? ['{body}\n\n{links}\n\n{hashtags}', '{title}\n\n{body}\n\n{hashtags}']
     : ['{body}\n\n{links}']
