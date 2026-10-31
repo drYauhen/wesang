@@ -451,10 +451,10 @@ export const VISIBILITY_LABELS: Record<PostVisibility, string> = {
   scheduled: 'scheduled',
   processing: 'processing',
   inbox: 'in the inbox',
-  draft: 'a draft there',
+  draft: 'a draft on the platform',
   restricted: 'not public',
   gone: 'deleted',
-  unsent: 'a draft here',
+  unsent: 'not sent (a draft)',
 }
 
 /** The values a platform's word may take (stored in `posts.visibility`). */

@@ -18,6 +18,7 @@ import type {
   DriveStatus,
   DriveSongFolder,
   DriveFolderCoversResponse,
+  PostReach,
   DriveFolderContents,
   DriveVideo,
   SongVideosResponse,
@@ -104,6 +105,7 @@ export const api = {
   deletePreviewVideo: async (id: string) =>
     (await request<AdminItemResponse>(`/items/${id}/preview-video`, { method: 'DELETE' })).item,
   backfillFrames: () => request<{ candidates: number; filled: number }>('/frames/backfill', { method: 'POST' }),
+  postReach: async () => (await request<{ posts: PostReach[] }>('/post-reach')).posts,
   backfillSmallCovers: () => request<{ candidates: number; filled: number }>('/small-covers/backfill', { method: 'POST' }),
   linkPreview: async (url: string) =>
     (await request<LinkPreviewResponse>('/link-preview', { method: 'POST', body: json({ url }) })).preview,

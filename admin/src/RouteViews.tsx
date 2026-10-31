@@ -10,6 +10,7 @@ import { SongPage } from './SongPage'
 import { SourcePage } from './SourcePage'
 import { UnsavedGuard } from './UnsavedGuard'
 import { SettingsPage } from './SettingsPage'
+import { readFilter, writeFilter } from './songFilters'
 
 // Route screens: connect the pages to the shared admin data and the URL. The route table is in router.tsx.
 
@@ -24,9 +25,12 @@ function useUpsert() {
 
 export function ItemsRoute() {
   const { items, setItems } = useAdmin()
+  const [params, setParams] = useSearchParams()
   return (
     <ItemsPage
       items={items}
+      filter={readFilter(params)}
+      onFilterChange={(filter) => setParams(writeFilter(filter), { replace: true })}
       onItemsChange={(next) => setItems(() => next)}
     />
   )

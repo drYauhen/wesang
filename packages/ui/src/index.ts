@@ -3,6 +3,7 @@ export { BRANDS, BrandIcon, isBrandId, type BrandIconProps, type BrandId } from 
 export { Button, type ButtonProps } from './components/Button'
 export { Checkbox, type CheckboxProps } from './components/Checkbox'
 export { DropZone, FileTrigger, type DropZoneProps, type FileTriggerProps } from './components/DropZone'
+export { FilterChip, type FilterChipProps, type FilterChipValue } from './components/FilterChip'
 export { Form, type FormProps } from './components/Form'
 export { ICON_NAMES, Icon, type IconName, type IconProps } from './components/Icon'
 export { IconButton, type IconButtonProps } from './components/IconButton'

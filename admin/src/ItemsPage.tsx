@@ -1,13 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BrandIcon, Button, Icon, Link, MenuItem, MenuSection, MenuSeparator, MoreMenu, SortableList, SplitButton, Thumbnail, TruncatedText } from '@wesang/ui'
-import { SONG_SOURCES, youtubeVideoId } from '@wesang/shared'
+import { BrandIcon, Button, FilterChip, Icon, Link, MenuItem, MenuSection, MenuSeparator, MoreMenu, SortableList, SplitButton, Thumbnail, TruncatedText } from '@wesang/ui'
+import { SONG_SOURCES, youtubeVideoId, type PostReach } from '@wesang/shared'
 import { api, smallCoverUrl, titleOf, type AdminItem } from './api'
 import { ConfirmModal } from './ConfirmModal'
 import { NewSongDialog } from './NewSongDialog'
+import { FILTER_PLATFORMS, matchesFilter, whyNotPublic, type ReachFilter } from './songFilters'
 
 interface ItemsPageProps {
   items: AdminItem[]
+  /** The quick filters (kept in the URL). */
+  filter: ReachFilter
+  onFilterChange: (filter: ReachFilter) => void
   onItemsChange: (items: AdminItem[]) => void
 }
 
@@ -15,14 +19,25 @@ interface ItemsPageProps {
  * The songs list. Editing and importing are their own routes (see routes.tsx). Profiles (the project's own accounts)
  * are not listed: they will be links in Settings → Profiles (see docs/ideas.md).
  */
-export function ItemsPage({ items, onItemsChange }: ItemsPageProps) {
+export function ItemsPage({ items, filter, onFilterChange, onItemsChange }: ItemsPageProps) {
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   // The item asked about stays while the modal closes (its title must not blink).
   const [deleting, setDeleting] = useState<AdminItem | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const navigate = useNavigate()
-  const visible = items.filter((item) => item.kind === 'song')
+  const songs = items.filter((item) => item.kind === 'song')
+  // Every post's visibility, for the filters (read again each time the list opens: a song's page may have changed it).
+  const [reach, setReach] = useState<PostReach[] | null>(null)
+  useEffect(() => {
+    api
+      .postReach()
+      .then(setReach)
+      .catch((cause: Error) => setError(`Could not read the posts for the filters: ${cause.message}`))
+  }, [])
+  const filtering = Object.keys(filter).length > 0
+  const visible = filtering ? (reach ? songs.filter((song) => matchesFilter(reach, song.id, filter)) : []) : songs
+  const notPublicOn = Object.keys(filter).filter((platform) => filter[platform] === 'is-not')
   const missingFrames = items.filter(
     (item) => item.frameKeys.length === 0 && item.links.some((link) => youtubeVideoId(link.url)),
   ).length
@@ -62,9 +77,13 @@ export function ItemsPage({ items, onItemsChange }: ItemsPageProps) {
   async function reorder(next: AdminItem[]) {
     const previous = items
     const others = items.filter((item) => item.kind !== 'song')
-    onItemsChange([...others, ...next.map((item, sortOrder) => ({ ...item, sortOrder }))])
+    // Filtered, the rows shown move among the places they hold; the others stay where they are.
+    const places = songs.flatMap((song, index) => (next.some((item) => item.id === song.id) ? [index] : []))
+    const ordered = [...songs]
+    places.forEach((place, index) => (ordered[place] = next[index]))
+    onItemsChange([...others, ...ordered.map((item, sortOrder) => ({ ...item, sortOrder }))])
     try {
-      await api.reorderItems(next.map((item) => item.id))
+      await api.reorderItems(ordered.map((item) => item.id))
     } catch {
       onItemsChange(previous)
       setError('Could not save the new order.')
@@ -92,6 +111,22 @@ export function ItemsPage({ items, onItemsChange }: ItemsPageProps) {
   return (
     <section className="page">
       <div className="page-toolbar">
+        <div className="song-filters" role="group" aria-label="Quick filters">
+          {FILTER_PLATFORMS.map((platform) => (
+            <FilterChip
+              key={platform.id}
+              value={filter[platform.id] ?? 'any'}
+              onChange={(value) => {
+                const rest = Object.fromEntries(Object.entries(filter).filter(([id]) => id !== platform.id))
+                onFilterChange(value === 'any' ? rest : { ...rest, [platform.id]: value })
+              }}
+              labels={{ any: platform.label, is: `Public on ${platform.label}`, 'is-not': `Not public on ${platform.label}` }}
+              icon={<BrandIcon brand={platform.id} />}
+              // "Not public" first: the songs viewers cannot see there yet.
+              cycle={['any', 'is-not', 'is']}
+            />
+          ))}
+        </div>
         <div className="editor-actions">
           {missingFrames > 0 && (
             <Button variant="secondary" isDisabled={status?.endsWith('…')} onPress={backfillFrames}>
@@ -127,12 +162,22 @@ export function ItemsPage({ items, onItemsChange }: ItemsPageProps) {
 
       {error && <p className="editor-error" role="alert">{error}</p>}
 
+      {filtering && (
+        <p className="song-filters-summary editor-hint" role="status">
+          {reach ? `${visible.length} of ${songs.length} songs` : 'Reading the posts…'}
+          <Button variant="secondary" onPress={() => onFilterChange({})}>
+            Show all
+          </Button>
+        </p>
+      )}
+
       <SortableList
         aria-label="Songs"
         items={visible}
         getTextValue={(item) => titleOf(item)}
         onReorder={reorder}
-        renderEmptyState={() => <p className="editor-hint">Nothing here yet.</p>}
+        renderEmptyState={() => <p className="editor-hint">{filtering ? (reach ? 'No song matches the filters.' : '') : 'Nothing here yet.'}</p>}
+        dependencies={[reach, filter]}
       >
         {(item) => (
           <>
@@ -142,6 +187,14 @@ export function ItemsPage({ items, onItemsChange }: ItemsPageProps) {
               <TruncatedText>{titleOf(item)}</TruncatedText>
             </Link>
             {item.isPublished && <Icon name="eye" label="On the site" className="row-visible" />}
+            {/* Filtered by "not public": why viewers cannot see it there. */}
+            {reach &&
+              notPublicOn.map((platform) => (
+                <span key={platform} className="row-reason">
+                  <BrandIcon brand={platform} />
+                  {whyNotPublic(reach, item.id, platform)}
+                </span>
+              ))}
             <span className="row-links">
               {item.links.map((link) => (
                 <BrandIcon key={link.platform} brand={link.platform} label={link.platform} />
