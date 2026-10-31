@@ -54,7 +54,7 @@ The package fills the song's record in the app; every platform's post is built f
 - the description goes inside each platform's template (set in the app, per platform), which adds the title where the platform has no title field (TikTok, Instagram, Facebook), the song's links where they are clickable (YouTube) — elsewhere a closing line that invites to the profile, whose links lead to every platform (by default `Full songs and more videos — links to all platforms in my profile.`; set per kind of clip in the app, chosen per post) —, and the hashtags; so the description never says what the clip is (a song, a teaser, a video);
 - the title takes the post's hook (by default the song's first) through the platform's title template, by default `{title} — {hook}`: `Faster Than Light — 70s retro pop`; it is YouTube's title, and the first line of a caption elsewhere; a post may choose another hook, or none;
 - the title, where a template puts it at the top of a caption, is ended like a sentence (`Starlight` → `Starlight.`; `Why?`, `And then…` stay);
-- tags become YouTube's tags field, or `#Hashtags` elsewhere: words joined, each capitalised, anything but letters and digits removed (`progressive rock` → `#ProgressiveRock`; `7/8` → `#78`);
+- tags become `#Hashtags` at the end of the text on every platform — YouTube too, videos and Shorts, where they also fill its tags field: words joined, each capitalised, anything but letters and digits removed (`progressive rock` → `#ProgressiveRock`; `7/8` → `#78`);
 - the languages become YouTube's language and audio language;
 - the platforms' limits (caption length, at most 5 hashtags on Instagram…) are applied by the app.
 
