@@ -40,12 +40,12 @@ function pemToDer(pem: string): Uint8Array {
 }
 
 /** A short-lived access token: a JWT signed with the service account's key, exchanged at Google (OAuth 2.0 JWT bearer). */
-export async function accessToken(env: Env, scope = SCOPE): Promise<string> {
+async function accessToken(env: Env): Promise<string> {
   const account = serviceAccount(env)
   if (!account) throw new DriveNotConfiguredError('Add the GOOGLE_DRIVE_SERVICE_ACCOUNT secret (the service account JSON key) to the admin Worker.')
   const now = Math.floor(Date.now() / 1000)
   const unsigned = `${base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64url(
-    JSON.stringify({ iss: account.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }),
+    JSON.stringify({ iss: account.client_email, scope: SCOPE, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }),
   )}`
   const key = await crypto.subtle.importKey('pkcs8', pemToDer(account.private_key), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign'])
   const signature = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned)))

@@ -9,7 +9,6 @@ import { instagram } from './distribute/instagram.ts'
 import { driveRelay } from './distribute/drive-relay.ts'
 import { releases } from './distribute/releases.ts'
 import { tiktok } from './distribute/tiktok.ts'
-import { accessToken } from './drive/google-drive.ts'
 import { drive } from './drive/routes.ts'
 import { driveSongs } from './drive/songs.ts'
 import { frames, hover } from './hover.ts'
@@ -30,25 +29,6 @@ app.use('/media/*', requireAdmin)
 app.get('/media/*', serveMedia)
 
 app.get('/api/me', (c) => c.json({ email: c.get('email') }))
-// TEMP probe, not to be committed.
-app.get('/api/_probe/links-json', async (c) => {
-  const id = '1g_fn_naEyTGZC66I-ekhHQm3y8LDZHFs'
-  const token = await accessToken(c.env, 'https://www.googleapis.com/auth/drive')
-  const meta = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?supportsAllDrives=true&fields=name,size,modifiedTime,owners(emailAddress),capabilities(canEdit,canModifyContent)`, { headers: { authorization: `Bearer ${token}` } })
-  const metaBody = (await meta.json()) as { name?: string }
-  const out: Record<string, unknown> = { meta: { status: meta.status, body: metaBody } }
-  if (metaBody.name !== 'links.json') return c.json({ ...out, write: 'refused: not links.json' })
-  if (c.req.query('write') === '1') {
-    const body = `${JSON.stringify({ note: 'Write check from the We Sang admin Worker; the app will replace this.', at: new Date().toISOString() }, null, 2)}\n`
-    const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media&supportsAllDrives=true&fields=size,modifiedTime,lastModifyingUser(emailAddress)`, {
-      method: 'PATCH',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body,
-    })
-    out.write = { status: res.status, body: await res.json().catch(() => null) }
-  }
-  return c.json(out)
-})
 app.route('/api/items', items)
 app.route('/api/items', covers)
 app.route('/api/items', hover)
