@@ -12,7 +12,11 @@ cadence.get('/', async (c) => {
   const db = c.env.DB
   const [{ results: last }, { results: recent }] = (await db.batch([
     db.prepare(`SELECT platform, MAX(published_at) AS last_at FROM posts WHERE status = 'published' AND published_at IS NOT NULL GROUP BY platform`),
-    db.prepare(`SELECT platform, published_at FROM posts WHERE status = 'published' AND published_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-2 days')`),
+    // A link found by the daily search or taken from a package came in then, not went out then: not today's work.
+    db.prepare(
+      `SELECT platform, published_at FROM posts
+       WHERE status = 'published' AND source NOT IN ('search', 'package') AND published_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-2 days')`,
+    ),
   ])) as [D1Result<{ platform: string; last_at: string }>, D1Result<{ platform: string; published_at: string }>]
   return c.json<CadenceFacts>({
     platforms: last.map((row) => ({
