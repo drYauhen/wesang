@@ -4,12 +4,18 @@ import {
   distributionPlatform,
   HOOK_KIND_ID,
   isClipKind,
+  isLinkSource,
   isPostVisibility,
+  LINK_PLATFORMS,
+  linkPlatform,
+  normalizeLink,
   postVisibility,
   POST_LABEL_MAX,
   validatePostInput,
   youtubeVideoId,
   type ErrorResponse,
+  type LinkLogEntry,
+  type LinkAction,
   type OptionValues,
   type Post,
   type PostCheck,
@@ -24,6 +30,7 @@ import { instagramMedia } from './distribute/instagram.ts'
 import { NotConnectedError } from './distribute/google.ts'
 import { tiktokDraftStatus, tiktokVideos } from './distribute/tiktok.ts'
 import { deleteYoutubeVideo, updateYoutubeVideo, youtubeOptions, youtubeShape, youtubeVideo } from './distribute/youtube-upload.ts'
+import { pageState } from './links.ts'
 
 // Posts: a song on one platform (its own text, options and state). The song
 // editor shows one tab per post. A published post on a platform whose posts
@@ -61,6 +68,8 @@ interface PostRow {
   account_id: string | null
   visibility: string | null
   visibility_checked_at: string | null
+  source: string
+  added_by: string | null
   created_at: string
   updated_at: string
 }
@@ -86,6 +95,8 @@ const toPost = (row: PostRow): Post => ({
   accountId: row.account_id,
   visibility: isPostVisibility(row.visibility) ? row.visibility : null,
   visibilityCheckedAt: row.visibility_checked_at,
+  source: isLinkSource(row.source) ? row.source : 'api',
+  addedBy: row.added_by,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 })
@@ -173,6 +184,56 @@ posts.post('/:id/posts', async (c) => {
     .bind(postId, id, platform, label, title, description, JSON.stringify(tags), JSON.stringify(options), videoName, videoFileId, clipKind, hook)
     .run()
   return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! }, 201)
+})
+
+/** Body: { platform, url }. A link platform's page made elsewhere (by hand, by an agent): published at once, one per song. */
+posts.post('/:id/links', async (c) => {
+  const id = c.req.param('id')
+  const db = c.env.DB
+  const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>
+  const spec = typeof body.platform === 'string' ? linkPlatform(body.platform) : undefined
+  if (!spec) return fail(422, 'Unknown platform.')
+  if (!(await isSong(db, id))) return fail(404, 'No such song.')
+  const url = typeof body.url === 'string' ? normalizeLink(spec, body.url) : null
+  if (!url) return fail(422, 'Invalid input', { url: `Paste the ${spec.label} link, like ${spec.linkExample}` })
+  if (await db.prepare('SELECT 1 FROM posts WHERE item_id = ? AND platform = ?').bind(id, spec.id).first()) return fail(409, `This song has a ${spec.label} link: use Change link.`)
+  const postId = crypto.randomUUID()
+  await db.batch([
+    db
+      .prepare(`INSERT INTO posts (id, item_id, platform, status, remote_url, published_at, source, added_by) VALUES (?, ?, ?, 'published', ?, ${NOW}, 'hand', ?)`)
+      .bind(postId, id, spec.id, url, c.get('email')),
+    db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), id, spec.id, url),
+  ])
+  console.log(JSON.stringify({ message: 'Link added', item: id, platform: spec.id, by: c.get('email') }))
+  return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! }, 201)
+})
+
+/** Body: { url }. Another page for a link platform's post: the song's link follows, the old one stays in the log. */
+posts.put('/:id/posts/:postId/link', async (c) => {
+  const { id, postId } = c.req.param()
+  const db = c.env.DB
+  const post = await loadPost(db, id, postId)
+  const spec = post && linkPlatform(post.platform)
+  if (!post || !spec) return fail(404, 'No such link.')
+  const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>
+  const url = typeof body.url === 'string' ? normalizeLink(spec, body.url) : null
+  if (!url) return fail(422, 'Invalid input', { url: `Paste the ${spec.label} link, like ${spec.linkExample}` })
+  await db.batch([
+    db.prepare(`UPDATE posts SET remote_url = ?, source = 'hand', added_by = ?, ${UNSAID}, updated_at = ${NOW} WHERE id = ?`).bind(url, c.get('email'), post.id),
+    db.prepare('UPDATE item_links SET url = ? WHERE item_id = ? AND url = ?').bind(url, id, post.remoteUrl ?? ''),
+  ])
+  console.log(JSON.stringify({ message: 'Link changed', item: id, platform: spec.id, by: c.get('email') }))
+  return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
+})
+
+/** The changes of a post's link, newest first. */
+posts.get('/:id/posts/:postId/link-log', async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT id, action, old_url AS oldUrl, new_url AS newUrl, source, added_by AS addedBy, at FROM link_log WHERE item_id = ? AND post_id = ? ORDER BY at DESC, id`,
+  )
+    .bind(c.req.param('id'), c.req.param('postId'))
+    .all<Omit<LinkLogEntry, 'action' | 'source'> & { action: LinkAction; source: string | null }>()
+  return c.json<{ log: LinkLogEntry[] }>({ log: results.map((row) => ({ ...row, source: isLinkSource(row.source) ? row.source : null })) })
 })
 
 /**
@@ -385,6 +446,14 @@ export const youtubeVisibility = (remote: { privacy?: unknown; publishAt?: unkno
 async function checkPost(env: Env, post: Post): Promise<PostCheck> {
   const checkedAt = new Date().toISOString()
   const result = (state: PostCheck['state'], message: string, differences: string[] = []): PostCheck => ({ state, message, differences, checkedAt })
+  const link = linkPlatform(post.platform)
+  if (link) {
+    if (!post.remoteUrl) return result('unchecked', 'No link stored.')
+    const page = await pageState(link, post.remoteUrl)
+    if (page.state === 'alive') return { ...result('ok', `The page is there on ${link.label}.`), visibility: 'public' }
+    if (page.state === 'gone') return { ...result('missing', `Not on ${link.label} any more: ${page.reason}`), visibility: 'gone' }
+    return result('unchecked', `Could not tell: ${page.reason} The page itself may be fine.`)
+  }
   const spec = distributionPlatform(post.platform)
   const label = spec?.label ?? post.platform
   if (post.status === 'sent') {
@@ -566,6 +635,16 @@ export async function sentPosts(db: D1Database): Promise<Post[]> {
   return results.map(toPost)
 }
 
+/** The link platforms' posts the statistics run checks, the longest unchecked first. */
+export async function linkPosts(db: D1Database): Promise<Post[]> {
+  const ids = LINK_PLATFORMS.map(() => '?').join(', ')
+  const { results } = await db
+    .prepare(`SELECT * FROM posts WHERE status = 'published' AND platform IN (${ids}) ORDER BY visibility_checked_at IS NOT NULL, visibility_checked_at`)
+    .bind(...LINK_PLATFORMS.map((spec) => spec.id))
+    .all<PostRow>()
+  return results.map(toPost)
+}
+
 /** Compares the post with the platform (see PostCheck). */
 posts.get('/:id/posts/:postId/check', async (c) => {
   const { id, postId } = c.req.param()
@@ -627,14 +706,18 @@ posts.post('/:id/posts/:postId/delete-remote', async (c) => {
 
 /**
  * Removes a post here: a draft, or with ?forget=1 a post that went out (it stays
- * on the platform; its statistics here go with it). The song's link stays.
+ * on the platform; its statistics here go with it). The song's link stays, except a link
+ * platform's: there the link is all the post is. The log keeps it.
  */
 posts.delete('/:id/posts/:postId', async (c) => {
   const { id, postId } = c.req.param()
   const post = await loadPost(c.env.DB, id, postId)
   if (!post) return fail(404, 'No such post.')
   if (post.status !== 'draft' && c.req.query('forget') !== '1') return fail(409, 'Only a draft can be removed (or forget a published one).')
-  await c.env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(post.id).run()
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(post.id),
+    ...(linkPlatform(post.platform) ? [c.env.DB.prepare('DELETE FROM item_links WHERE item_id = ? AND url = ?').bind(id, post.remoteUrl ?? '')] : []),
+  ])
   console.log(JSON.stringify({ message: 'Post removed', item: id, platform: post.platform, status: post.status, by: c.get('email') }))
   return c.body(null, 204)
 })

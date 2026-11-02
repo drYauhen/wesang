@@ -1,0 +1,240 @@
+import { useEffect, useState } from 'react'
+import { Button, Form, Icon, MenuItem, Modal, MoreMenu, Skeleton, TextField, TruncatedText } from '@wesang/ui'
+import { SOURCE_LABELS, type LinkLogEntry, type LinkPlatformSpec, type Post, type PostCheck } from '@wesang/shared'
+import { api, ApiError } from './api'
+import { ConfirmModal } from './ConfirmModal'
+
+const day = (iso: string) => new Date(iso).toLocaleDateString()
+
+/** Checks ask a page outside: a recent answer is enough until Check again. */
+const CHECK_CACHE_MS = 10 * 60_000
+const checkCache = new Map<string, PostCheck>()
+const cachedCheck = (key: string) => {
+  const check = checkCache.get(key)
+  return check && Date.now() - Date.parse(check.checkedAt) < CHECK_CACHE_MS ? check : null
+}
+
+const ACTIONS: Record<LinkLogEntry['action'], string> = { known: 'Known', added: 'Added', changed: 'Changed', removed: 'Removed' }
+
+interface LinkDialogProps {
+  spec: LinkPlatformSpec
+  title: string
+  /** The link so far (Change link); empty for a new one. */
+  current?: string
+  isOpen: boolean
+  onOpenChange: (isOpen: boolean) => void
+  onSave: (url: string) => Promise<void>
+}
+
+/** Takes a link platform's page: Add link (+ Platform) and Change link. */
+export function LinkDialog({ spec, title, current = '', isOpen, onOpenChange, onSave }: LinkDialogProps) {
+  const [url, setUrl] = useState(current)
+  const [error, setError] = useState<string | null>(null)
+  const [isSaving, setSaving] = useState(false)
+
+  async function save(close: () => void) {
+    setSaving(true)
+    setError(null)
+    try {
+      await onSave(url)
+      close()
+    } catch (cause) {
+      setError(cause instanceof ApiError ? (cause.fields.url ?? cause.message) : cause instanceof Error ? cause.message : 'Could not save the link.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal title={title} isOpen={isOpen} onOpenChange={onOpenChange}>
+      {({ close }) => (
+        <Form
+          validationBehavior="aria"
+          validationErrors={error ? { url: error } : {}}
+          onSubmit={(event) => {
+            event.preventDefault()
+            void save(close)
+          }}
+        >
+          <TextField
+            name="url"
+            label="Link"
+            description={`Like ${spec.linkExample}`}
+            value={url}
+            onChange={(value) => {
+              setUrl(value)
+              setError(null)
+            }}
+            autoFocus
+          />
+          <div className="editor-actions">
+            <Button type="submit" isDisabled={isSaving || url.trim() === '' || url.trim() === current}>
+              Save
+            </Button>
+            <Button variant="secondary" onPress={close}>
+              Cancel
+            </Button>
+          </div>
+        </Form>
+      )}
+    </Modal>
+  )
+}
+
+interface LinkPanelProps {
+  spec: LinkPlatformSpec
+  post: Post
+  isActive: boolean
+  onPostChange: (post: Post) => void
+  onRemoved: () => void
+}
+
+/**
+ * A song on a link platform (no API of ours): where the page is, how it came, whether it is still there, and what
+ * happened to the link. Nothing to edit but the link itself.
+ */
+export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: LinkPanelProps) {
+  const [visited, setVisited] = useState(isActive)
+  if (isActive && !visited) setVisited(true)
+  const checkKey = `${post.id}:${post.remoteUrl}`
+  const [check, setCheck] = useState<PostCheck | { error: string } | null>(() => cachedCheck(checkKey))
+  const [checkVersion, setCheckVersion] = useState(0)
+  const [log, setLog] = useState<LinkLogEntry[] | null>(null)
+  const [logFailed, setLogFailed] = useState(false)
+  const [isChanging, setChanging] = useState(false)
+  const [isRemoving, setRemoving] = useState(false)
+
+  useEffect(() => {
+    if (!visited) return
+    if (checkVersion === 0 && cachedCheck(checkKey)) return
+    let current = true
+    api
+      .checkPost(post.itemId, post.id)
+      .then((result) => {
+        checkCache.set(checkKey, result)
+        if (current) setCheck(result)
+      })
+      .catch((error: Error) => current && setCheck({ error: error.message }))
+    return () => {
+      current = false
+    }
+  }, [post.itemId, post.id, checkKey, checkVersion, visited])
+
+  useEffect(() => {
+    if (!visited) return
+    let current = true
+    api
+      .linkLog(post.itemId, post.id)
+      .then((entries) => current && setLog(entries))
+      .catch(() => current && setLogFailed(true))
+    return () => {
+      current = false
+    }
+  }, [post.itemId, post.id, post.remoteUrl, visited])
+
+  async function remove() {
+    try {
+      await api.deletePost(post.itemId, post.id, true)
+      onRemoved()
+    } catch (cause) {
+      setCheck({ error: cause instanceof Error ? cause.message : 'Could not remove the link.' })
+    }
+  }
+
+  return (
+    <div className="editor link-panel">
+      <div className="post-status">
+        <span>
+          Added {post.publishedAt ? day(post.publishedAt) : ''} {SOURCE_LABELS[post.source]}
+          {post.remoteUrl && (
+            <>
+              {' · '}
+              <a className="post-status-link" href={post.remoteUrl} target="_blank" rel="noreferrer">
+                Open on {spec.label} ↗
+              </a>
+            </>
+          )}
+        </span>
+        <span className="post-more">
+          <MoreMenu
+            aria-label={`${spec.label} link actions`}
+            onAction={(key) => {
+              if (key === 'change') setChanging(true)
+              if (key === 'remove') setRemoving(true)
+            }}
+          >
+            <MenuItem id="change" textValue="Change link">
+              Change link…
+            </MenuItem>
+            <MenuItem id="remove" textValue="Remove from the song" isDanger>
+              <Icon name="trash" />
+              Remove from the song…
+            </MenuItem>
+          </MoreMenu>
+        </span>
+      </div>
+
+      <p className="editor-hint">Made outside the app: kept here, checked with the statistics, shown on the site. There is nothing to publish.</p>
+
+      <div className="post-check" data-state={check && 'state' in check ? check.state : 'checking'} role="status">
+        {check === null ? (
+          <span>Checking on {spec.label}…</span>
+        ) : 'error' in check ? (
+          <span>Could not check: {check.error}</span>
+        ) : (
+          <span>
+            {{ ok: '✓', changed: '≠', missing: '✕', 'other-account': '⚠', waiting: '…', unchecked: '–' }[check.state]} {check.message}{' '}
+            <span className="editor-hint">({new Date(check.checkedAt).toLocaleTimeString()})</span>
+          </span>
+        )}
+        <Button
+          variant="secondary"
+          onPress={() => {
+            setCheck(null)
+            setCheckVersion((version) => version + 1)
+          }}
+        >
+          Check again
+        </Button>
+      </div>
+
+      <div className="link-log" aria-busy={log === null && !logFailed}>
+        <h3 className="link-log-heading">History</h3>
+        {logFailed ? (
+          <p className="editor-hint">The history did not load.</p>
+        ) : log === null ? (
+          <Skeleton shape="text" className="link-log-skeleton" />
+        ) : (
+          <ul className="link-log-list">
+            {log.map((entry) => (
+              <li key={entry.id} className="link-log-row">
+                <span className="link-log-when">
+                  {day(entry.at)} · {ACTIONS[entry.action]}
+                  {entry.source && ` ${SOURCE_LABELS[entry.source]}`}
+                  {entry.addedBy && ` (${entry.addedBy})`}
+                </span>
+                <TruncatedText className="link-log-url">{entry.newUrl ?? entry.oldUrl ?? ''}</TruncatedText>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <LinkDialog
+        spec={spec}
+        title={`Change the ${spec.label} link`}
+        current={post.remoteUrl ?? ''}
+        isOpen={isChanging}
+        onOpenChange={setChanging}
+        onSave={async (url) => {
+          const changed = await api.changeLink(post.itemId, post.id, url)
+          setCheck(null)
+          onPostChange(changed)
+        }}
+      />
+      <ConfirmModal title={`Remove the ${spec.label} link from the song?`} isOpen={isRemoving} onOpenChange={setRemoving} action="Remove from the song" onConfirm={() => void remove()}>
+        The tab and the song’s link on the site go. The page stays on {spec.label}, and the history keeps the link.
+      </ConfirmModal>
+    </div>
+  )
+}

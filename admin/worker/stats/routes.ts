@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import type { PostStats, SongStatsResponse } from '@wesang/shared'
+import { LINK_PLATFORMS, type PostStats, type SongStatsResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
 import { collectStats, type StatsSummary } from './collect.ts'
 
@@ -28,7 +28,10 @@ stats.get('/items/:id', async (c) => {
   const db = c.env.DB
   const id = c.req.param('id')
   const [posts, snapshots, days] = await db.batch([
-    db.prepare("SELECT id, platform, label, published_at, remote_url FROM posts WHERE item_id = ? AND status = 'published' ORDER BY created_at").bind(id),
+    // Link platforms have no numbers.
+    db
+      .prepare(`SELECT id, platform, label, published_at, remote_url FROM posts WHERE item_id = ? AND status = 'published' AND platform NOT IN (${LINK_PLATFORMS.map(() => '?').join(', ')}) ORDER BY created_at`)
+      .bind(id, ...LINK_PLATFORMS.map((spec) => spec.id)),
     db
       .prepare(
         `SELECT s.post_id, s.taken_at, s.views, s.likes, s.comments, s.shares, s.saves, s.reach

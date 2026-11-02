@@ -5,6 +5,7 @@
 import { isClipKind, type ClipKind } from './clip.ts'
 import { HOOK_KIND_ID } from './hooks.ts'
 import type { Validation } from './admin.ts'
+import type { LinkSource } from './links.ts'
 import { requirementsFor } from './requirements.ts'
 
 export type FieldType = 'text' | 'textarea' | 'select' | 'boolean' | 'datetime' | 'seconds'
@@ -526,6 +527,10 @@ export interface Post {
   /** What it shows viewers, as the platform last said; null = not said since it last went out or changed (see postVisibility). */
   visibility: PostVisibility | null
   visibilityCheckedAt: string | null
+  /** How its link got here. */
+  source: LinkSource
+  /** Who added it, where known (a link pasted in the admin, an agent's package entry). */
+  addedBy: string | null
   createdAt: string
   updatedAt: string
 }

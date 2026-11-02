@@ -7,6 +7,7 @@ import type {
   ErrorResponse,
   FieldErrors,
   ItemInput,
+  LinkLogEntry,
   LinkPreview,
   LinkPreviewResponse,
   Platform,
@@ -141,6 +142,12 @@ export const api = {
     (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}/adopt`, { method: 'POST' })).post,
   updatePost: async (itemId: string, postId: string, input: PostInput) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}/update`, { method: 'POST', body: json(input) })).post,
+  /** A link platform's page made elsewhere. */
+  addLink: async (itemId: string, platform: string, url: string) =>
+    (await request<{ post: Post }>(`/items/${itemId}/links`, { method: 'POST', body: json({ platform, url }) })).post,
+  changeLink: async (itemId: string, postId: string, url: string) =>
+    (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}/link`, { method: 'PUT', body: json({ url }) })).post,
+  linkLog: async (itemId: string, postId: string) => (await request<{ log: LinkLogEntry[] }>(`/items/${itemId}/posts/${postId}/link-log`)).log,
   /** A draft; `forget`: a post that went out (it stays on the platform). */
   deletePost: (itemId: string, postId: string, forget = false) =>
     request<void>(`/items/${itemId}/posts/${postId}${forget ? '?forget=1' : ''}`, { method: 'DELETE' }),

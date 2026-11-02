@@ -2,7 +2,7 @@ import { youtubeVideoId } from '@wesang/shared'
 import { instagramMediaStats } from '../distribute/instagram.ts'
 import { tiktokVideoStats } from '../distribute/tiktok.ts'
 import { youtubeDailyStats, youtubeVideoTotals } from '../distribute/youtube-upload.ts'
-import { checkAndRecord, sayVisibility, sentPosts, youtubeVisibility } from '../posts.ts'
+import { checkAndRecord, linkPosts, sayVisibility, sentPosts, youtubeVisibility } from '../posts.ts'
 
 // Statistics collection (Cron twice a day, or "Collect now"): a snapshot of each
 // published post's cumulative totals — never overwritten, so a platform's late
@@ -176,6 +176,13 @@ export async function collectStats(env: Env, trigger: 'cron' | 'manual'): Promis
     } catch (error) {
       console.log(JSON.stringify({ message: 'Sent post not followed up', post: post.id, error: message(error) }))
     }
+  }
+
+  // Link platforms (HyperFollow, SoundCloud): is the page still there? No numbers: there is no API to ask.
+  for (const post of await linkPosts(db)) {
+    if (budget <= 0) break
+    budget--
+    await checkAndRecord(env, post).catch((error: unknown) => console.log(JSON.stringify({ message: 'Link not checked', post: post.id, error: message(error) })))
   }
 
   for (const [platform, entry] of Object.entries(summary)) if (entry.posts === 0) delete summary[platform]

@@ -1,13 +1,13 @@
 import type { FilterChipValue } from '@wesang/ui'
-import { DISTRIBUTION_PLATFORMS, VISIBILITY_LABELS, type PostReach, type PostVisibility } from '@wesang/shared'
+import { DISTRIBUTION_PLATFORMS, LINK_PLATFORMS, VISIBILITY_LABELS, type PostReach, type PostVisibility } from '@wesang/shared'
 
 // The songs list's quick filters: per platform, "public there" or "not public there" (viewers cannot see it:
 // not posted, a draft, private / unlisted / scheduled, waiting in an inbox, deleted…). Several combine (all must
 // hold). Kept in the URL (?not-public=youtube,tiktok&public=instagram). More kinds of conditions can join the same
 // model later (hidden on the site, no cover…), and saved filters on top of it.
 
-/** The platforms a song is published to by the admin: one chip each. */
-export const FILTER_PLATFORMS = DISTRIBUTION_PLATFORMS.filter((platform) => platform.status === 'available')
+/** The platforms a song is published to by the admin, and the link platforms: one chip each. */
+export const FILTER_PLATFORMS = [...DISTRIBUTION_PLATFORMS.filter((platform) => platform.status === 'available'), ...LINK_PLATFORMS]
 
 /** platform → is (public there) / is-not (not public there); absent = off. */
 export type ReachFilter = Record<string, Exclude<FilterChipValue, 'any'>>

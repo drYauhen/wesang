@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BrandIcon, Button, MenuButton, MenuItem, Tab, TabList, TabPanel, Tabs, Thumbnail, TruncatedText, VisuallyHidden } from '@wesang/ui'
-import { assemblePost, DISTRIBUTION_PLATFORMS, type Connection, type Post, type SiteSettings } from '@wesang/shared'
+import { assemblePost, DISTRIBUTION_PLATFORMS, LINK_PLATFORMS, linkPlatform, type Connection, type LinkPlatformSpec, type Post, type SiteSettings } from '@wesang/shared'
 import { api, smallCoverUrl, titleOf, type AdminItem, type Platform } from './api'
 import { ItemEditor } from './ItemEditor'
+import { LinkDialog, LinkPanel } from './LinkPanel'
 import { PostPanel } from './PostPanel'
 import { postName } from './postOptions'
 import { RefreshDraftsButton } from './RefreshDrafts'
@@ -13,7 +14,7 @@ import { SongStatsButton } from './SongStatsDialog'
 /** Tab of the song's own record: how it shows on the We Sang site. */
 const SITE_TAB = 'site'
 
-const ORDER = DISTRIBUTION_PLATFORMS.map((spec) => spec.id)
+const ORDER = [...DISTRIBUTION_PLATFORMS, ...LINK_PLATFORMS].map((spec) => spec.id)
 
 interface SongPageProps {
   song: AdminItem
@@ -43,6 +44,7 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
   const [settings, setSettings] = useState<SiteSettings | null>(null)
   const [connections, setConnections] = useState<Connection[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [addingLink, setAddingLink] = useState<LinkPlatformSpec | null>(null)
 
   // Unsaved edits per panel (the song's, each post's). The ref is read when a navigation is checked (it can happen in the same tick as a save).
   const [dirty, setDirty] = useState<Record<string, boolean>>({})
@@ -78,6 +80,7 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
   const connected = new Set(connections.map((connection) => connection.platform))
   const selected = tab && byPlatform.has(tab) ? tab : SITE_TAB
   const addable = DISTRIBUTION_PLATFORMS.filter((spec) => spec.status === 'available' && !byPlatform.has(spec.id))
+  const addableLinks = LINK_PLATFORMS.filter((spec) => !byPlatform.has(spec.id))
   const path = (key: string, post?: string) => `/items/${song.id}/${key}${post ? `/${post}` : ''}`
   const platformLabel = (platform: string) => labels[platform] ?? platform
   const panelLabel = (key: string) => {
@@ -114,7 +117,7 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
 
   const statusMark = (post: Post) => (
     <span className="tab-status" data-status={post.status}>
-      {post.status === 'published' ? '✓' : post.status === 'sent' ? 'sent' : 'draft'}
+      {linkPlatform(post.platform) && post.visibility === 'gone' ? '✕' : post.status === 'published' ? '✓' : post.status === 'sent' ? 'sent' : 'draft'}
     </span>
   )
 
@@ -161,13 +164,26 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
               }}
             />
           )}
-          {posts?.some((post) => post.status === 'published') && <SongStatsButton song={song} labels={labels} />}
-          {addable.length > 0 && (
-            <MenuButton label="+ Platform" aria-label="Prepare the song for another platform" onAction={(key) => void newPost(String(key))}>
+          {posts?.some((post) => post.status === 'published' && !linkPlatform(post.platform)) && <SongStatsButton song={song} labels={labels} />}
+          {addable.length + addableLinks.length > 0 && (
+            <MenuButton
+              label="+ Platform"
+              aria-label="Prepare the song for another platform"
+              onAction={(key) => {
+                const link = linkPlatform(String(key))
+                if (link) setAddingLink(link)
+                else void newPost(String(key))
+              }}
+            >
               {addable.map((spec) => (
                 <MenuItem key={spec.id} id={spec.id} textValue={spec.label}>
                   <BrandIcon brand={spec.id} /> {spec.label}
                   {!connected.has(spec.id) && ' (not connected)'}
+                </MenuItem>
+              ))}
+              {addableLinks.map((spec) => (
+                <MenuItem key={spec.id} id={spec.id} textValue={spec.label}>
+                  <BrandIcon brand={spec.id} /> {spec.label} (a link)
                 </MenuItem>
               ))}
             </MenuButton>
@@ -218,6 +234,23 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
           {[...byPlatform].map(([platform, list]) => {
             // The post from the URL, else the newest.
             const current = list.find((post) => post.id === postId)?.id ?? list[list.length - 1].id
+            const link = linkPlatform(platform)
+            if (link) {
+              return (
+                <TabPanel key={platform} id={platform} shouldForceMount>
+                  <LinkPanel
+                    spec={link}
+                    post={list[0]}
+                    isActive={selected === platform}
+                    onPostChange={replacePost}
+                    onRemoved={() => {
+                      setPosts((all) => (all ?? []).filter((candidate) => candidate.id !== list[0].id))
+                      navigate(path(SITE_TAB), { replace: true })
+                    }}
+                  />
+                </TabPanel>
+              )
+            }
             return (
               <TabPanel key={platform} id={platform} shouldForceMount>
                 <Tabs selectedKey={current}>
@@ -263,6 +296,20 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
             )
           })}
         </Tabs>
+      )}
+
+      {addingLink && (
+        <LinkDialog
+          spec={addingLink}
+          title={`Add the ${addingLink.label} link`}
+          isOpen
+          onOpenChange={(isOpen) => !isOpen && setAddingLink(null)}
+          onSave={async (url) => {
+            const created = await api.addLink(song.id, addingLink.id, url)
+            replacePost(created)
+            navigate(path(addingLink.id, created.id))
+          }}
+        />
       )}
 
       <UnsavedGuard

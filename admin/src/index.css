@@ -856,6 +856,45 @@ body {
   color: var(--ws-accent-secondary);
 }
 
+/* A link platform's tab: the changes of its link. */
+.link-log {
+  display: grid;
+  gap: var(--ws-space-2);
+  min-width: 0;
+}
+
+.link-log-heading {
+  margin: 0;
+  font-size: var(--ws-font-size-sm);
+  font-weight: var(--ws-font-weight-medium);
+}
+
+.link-log-skeleton {
+  width: 60%;
+}
+
+.link-log-list {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ws-font-size-sm);
+}
+
+.link-log-row {
+  display: grid;
+  min-width: 0;
+}
+
+.link-log-when {
+  color: var(--ws-text-muted);
+}
+
+.link-log-url {
+  min-width: 0;
+}
+
 .post-check-list {
   margin: 0;
   padding-inline-start: var(--ws-space-4);
