@@ -8,13 +8,15 @@ export interface LinkPlatformSpec {
   label: string
   /** Hosts a link may be on. */
   hosts: string[]
-  /** What the path starts with. */
-  pathPrefix: string
+  /** Another address of the same pages, turned into ours when pasted: `<host><path prefix>x/y` → `<hosts[0]>/x/y`. */
+  alias?: { hosts: string[]; pathPrefix: string }
+  /** Path parts a song's page has at least (the artist's own page has fewer). */
+  pathParts: number
   linkExample: string
   /**
    * How the Worker asks whether the page is there:
    *   oembed — the platform's own oEmbed, which answers 404 for a missing page (the page itself answers 200 either way)
-   *   page   — the page, redirects not followed: 200 = there, a redirect away from the path or a 404 = gone
+   *   page   — the page, redirects not followed: 200 = there, a redirect to the home page or a 404 = gone
    */
   check: 'oembed' | 'page'
 }
@@ -23,16 +25,18 @@ export const LINK_PLATFORMS: LinkPlatformSpec[] = [
   {
     id: 'hyperfollow',
     label: 'HyperFollow',
-    hosts: ['distrokid.com', 'www.distrokid.com'],
-    pathPrefix: '/hyperfollow/',
-    linkExample: 'https://distrokid.com/hyperfollow/…/…',
+    // The pages' own address: distrokid.com answers a Worker 403, this one answers it 200.
+    hosts: ['hyperfollow.com', 'www.hyperfollow.com'],
+    alias: { hosts: ['distrokid.com', 'www.distrokid.com'], pathPrefix: '/hyperfollow/' },
+    pathParts: 2,
+    linkExample: 'https://hyperfollow.com/wesang/…',
     check: 'page',
   },
   {
     id: 'soundcloud',
     label: 'SoundCloud',
     hosts: ['soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com'],
-    pathPrefix: '/',
+    pathParts: 2,
     linkExample: 'https://soundcloud.com/…/…',
     check: 'oembed',
   },
@@ -50,7 +54,11 @@ export function normalizeLink(spec: LinkPlatformSpec, raw: string): string | nul
   } catch {
     return null
   }
-  if (url.protocol !== 'https:' || !spec.hosts.includes(url.hostname) || !url.pathname.startsWith(spec.pathPrefix) || url.pathname.length <= spec.pathPrefix.length) return null
+  if (spec.alias?.hosts.includes(url.hostname) && url.pathname.startsWith(spec.alias.pathPrefix)) {
+    url.pathname = `/${url.pathname.slice(spec.alias.pathPrefix.length)}`
+    url.hostname = spec.hosts[0]
+  }
+  if (url.protocol !== 'https:' || !spec.hosts.includes(url.hostname) || url.pathname.split('/').filter(Boolean).length < spec.pathParts) return null
   url.search = ''
   url.hash = ''
   return url.toString()
