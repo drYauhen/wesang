@@ -32,10 +32,12 @@ app.get('/media/*', serveMedia)
 app.get('/api/me', (c) => c.json({ email: c.get('email') }))
 // TEMP probe, not to be committed.
 app.get('/api/_probe/links-json', async (c) => {
-  const id = '1i3SmWr0WAJLuHrMygI_I6bgo6_md9cHe'
+  const id = '1g_fn_naEyTGZC66I-ekhHQm3y8LDZHFs'
   const token = await accessToken(c.env, 'https://www.googleapis.com/auth/drive')
   const meta = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?supportsAllDrives=true&fields=name,size,modifiedTime,owners(emailAddress),capabilities(canEdit,canModifyContent)`, { headers: { authorization: `Bearer ${token}` } })
-  const out: Record<string, unknown> = { meta: { status: meta.status, body: await meta.json() } }
+  const metaBody = (await meta.json()) as { name?: string }
+  const out: Record<string, unknown> = { meta: { status: meta.status, body: metaBody } }
+  if (metaBody.name !== 'links.json') return c.json({ ...out, write: 'refused: not links.json' })
   if (c.req.query('write') === '1') {
     const body = `${JSON.stringify({ note: 'Write check from the We Sang admin Worker; the app will replace this.', at: new Date().toISOString() }, null, 2)}\n`
     const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media&supportsAllDrives=true&fields=size,modifiedTime,lastModifyingUser(emailAddress)`, {
