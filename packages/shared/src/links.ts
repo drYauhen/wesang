@@ -136,6 +136,8 @@ export interface LinkGuess {
   url: string | null
   found: 'yes' | 'no' | 'unknown'
   reason?: string
+  /** The platform turned us away (403, 429): a search pass stops here. */
+  refused?: boolean
 }
 
 /** A pasted link as stored (no tracking query), or null when it is not a page of that platform. */
@@ -193,12 +195,13 @@ export interface LinksRegistryResult {
 }
 
 /** How a post's link got here. */
-export type LinkSource = 'api' | 'hand' | 'package'
+export type LinkSource = 'api' | 'hand' | 'package' | 'search'
 
 export const SOURCE_LABELS: Record<LinkSource, string> = {
   api: 'through the platform',
   hand: 'by hand',
   package: 'from the song’s package',
+  search: 'found by its title',
 }
 
 export const isLinkSource = (value: unknown): value is LinkSource => typeof value === 'string' && value in SOURCE_LABELS

@@ -20,7 +20,7 @@ import { stats } from './stats/routes.ts'
 import { serveMedia } from './media.ts'
 import { platforms } from './platforms.ts'
 import { release } from './release.ts'
-import { checkUnfinishedPages, linkPages, postReach, posts } from './posts.ts'
+import { checkUnfinishedPages, linkPages, postReach, posts, searchMissingLinks } from './posts.ts'
 import { sources } from './sources.ts'
 
 const app = new Hono<{ Bindings: Env; Variables: AccessVariables }>()
@@ -63,6 +63,7 @@ app.onError((error, c) => {
 
 async function linksDaily(env: Env) {
   await checkUnfinishedPages(env)
+  await searchMissingLinks(env).catch((error: unknown) => console.log(JSON.stringify({ message: 'Missing links not searched', error: String(error) })))
   const result = await writeLinksRegistry(env).catch((error: unknown) => ({ written: false, reason: String(error) }))
   if (!result.written) console.log(JSON.stringify({ message: 'Links registry not written', reason: result.reason }))
 }
@@ -72,7 +73,7 @@ const LINK_PAGES_CRON = '40 6 * * *'
 
 export default {
   fetch: app.fetch,
-  /** Statistics twice a day; once a day the unfinished HyperFollow pages, then the library's links.json (wrangler.jsonc triggers.crons). */
+  /** Statistics twice a day; once a day the unfinished HyperFollow pages, the songs' missing pages, then the library's links.json (wrangler.jsonc triggers.crons). */
   scheduled(controller, env, ctx) {
     ctx.waitUntil(controller.cron === LINK_PAGES_CRON ? linksDaily(env) : collectStats(env, 'cron'))
   },

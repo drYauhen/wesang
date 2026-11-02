@@ -207,7 +207,55 @@ export async function guessSongLink(db: D1Database, itemId: string, spec: LinkPl
   if (!url) return { url: null, found: 'unknown', reason: `${spec.label} has no address pattern here, or the song has no title.` }
   const page = await pageState(spec, url)
   if (page.state === 'alive') return { url, found: 'yes' }
-  return page.state === 'gone' ? { url, found: 'no', reason: page.reason } : { url, found: 'unknown', reason: page.reason }
+  return page.state === 'gone' ? { url, found: 'no', reason: page.reason } : { url, found: 'unknown', reason: page.reason, ...(page.refused ? { refused: true } : {}) }
+}
+
+const SEARCHES_PER_PASS = 10
+/** When each song was last looked for on each platform (settings key, internal: not a SiteSettings field). */
+const SEARCH_STATE = 'linkSearch'
+
+/**
+ * Once a day (cron, after the unfinished pages): the songs with no page on a link platform yet are looked for by
+ * their title (`guessSongLink`), the never-tried first, then the longest untried; a few a pass, apart; a page found
+ * is added at once (source `search`). A link removed by hand is never looked for again; a refusal stops the pass.
+ */
+export async function searchMissingLinks(env: Env): Promise<void> {
+  const db = env.DB
+  const specs = LINK_PLATFORMS.filter((spec) => spec.songPages)
+  if (specs.length === 0) return
+  const ids = specs.map((spec) => spec.id)
+  const marks = ids.map(() => '?').join(', ')
+  const [{ results: songs }, { results: held }, { results: removed }, state] = await Promise.all([
+    db.prepare(`SELECT id, title FROM items WHERE kind = 'song' AND trim(title) <> ''`).all<{ id: string; title: string }>(),
+    db.prepare(`SELECT DISTINCT item_id, platform FROM posts WHERE platform IN (${marks})`).bind(...ids).all<{ item_id: string; platform: string }>(),
+    db.prepare(`SELECT DISTINCT item_id, platform FROM link_log WHERE action = 'removed' AND platform IN (${marks})`).bind(...ids).all<{ item_id: string; platform: string }>(),
+    db.prepare('SELECT value FROM settings WHERE key = ?').bind(SEARCH_STATE).first<{ value: string }>(),
+  ])
+  const tried = (state ? JSON.parse(state.value) : {}) as Record<string, Record<string, string>>
+  const has = (list: Array<{ item_id: string; platform: string }>, song: string, platform: string) => list.some((row) => row.item_id === song && row.platform === platform)
+  const queue = specs
+    .flatMap((spec) => songs.filter((song) => !has(held, song.id, spec.id) && !has(removed, song.id, spec.id)).map((song) => ({ spec, song, last: tried[spec.id]?.[song.id] ?? '' })))
+    .sort((a, b) => a.last.localeCompare(b.last))
+    .slice(0, SEARCHES_PER_PASS)
+  const found = new Set<string>()
+  let asked = 0
+  for (const { spec, song } of queue) {
+    if (asked > 0) await new Promise((resolve) => setTimeout(resolve, PAUSE_MS))
+    asked++
+    const guess = await guessSongLink(db, song.id, spec).catch(() => null)
+    ;(tried[spec.id] ??= {})[song.id] = new Date().toISOString()
+    if (guess?.refused) break
+    if (guess?.found === 'yes' && guess.url) {
+      await addLinkPost(db, song.id, spec, guess.url, 'search', 'auto-search')
+      found.add(`${spec.id}:${song.id}`)
+    }
+  }
+  // Only songs still waiting for a page are remembered.
+  for (const spec of specs) {
+    for (const song of Object.keys(tried[spec.id] ?? {})) if (found.has(`${spec.id}:${song}`) || !songs.some((row) => row.id === song)) delete tried[spec.id][song]
+  }
+  await db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').bind(SEARCH_STATE, JSON.stringify(tried)).run()
+  console.log(JSON.stringify({ message: 'Missing links searched', asked, found: [...found] }))
 }
 
 posts.get('/:id/links/guess', async (c) => {
