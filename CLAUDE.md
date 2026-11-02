@@ -25,7 +25,7 @@ This file = the core: what the project is, the working rules, the stack. The det
 | [docs/registry.md](docs/registry.md) | The compatibility registry of platform limits and its audit |
 | [docs/google-drive.md](docs/google-drive.md) | The songs' videos on Google Drive: service account, binding, player, publishing from Drive |
 | [media-kit/app/contract.md](media-kit/app/contract.md) | **The contract with the media library** (Drive `WeSang_Media`): the only rules the code relies on — `_` / `.` ignored, where the package is, its fields v1, video names. Synced to Drive as `_WeSang/app/` (`npm run media-kit:sync`); change it together with the code |
-| Drive `WeSang_Media/_WeSang/` (not in the repo) | **The library's own docs**, edited in place on Drive: song folder layout and file names, writing the package, the content guide (description and tags), images, DistroKid, templates, tools, identity images. Locally: `~/Library/CloudStorage/GoogleDrive-*/My Drive/WeSang_Media/_WeSang/README.md`. Read when a task touches the songs' files or texts; write there only when asked. See [development.md](docs/development.md) → Media library |
+| Drive `WeSang_Media/_WeSang/` (not in the repo) | **The library's own docs**, edited in place on Drive: song folder layout and file names, writing the package, the content guide (description and tags), images, DistroKid and HyperFollow, templates, tools, identity images. Locally: `~/Library/CloudStorage/GoogleDrive-*/My Drive/WeSang_Media/_WeSang/README.md`. Read when a task touches the songs' files or texts; write there only when asked. See [development.md](docs/development.md) → Media library |
 | [docs/song-package.md](docs/song-package.md) | The chain package → song (We Sang tab, the master record) → platform drafts: Load from the package, Refresh drafts |
 | [docs/data-model.md](docs/data-model.md) | Tables, link order, settings, migrations history |
 | [docs/development.md](docs/development.md) | Upkeep, duplicates to keep in sync, local dev quirks, backups |
@@ -122,4 +122,5 @@ Where things go:
 7. ✅ Publishing: songs as the core record, a tab per platform (YouTube, TikTok, Instagram, Facebook Page), new song from a platform, checks against the platforms, per-platform settings and templates, the compatibility registry, the songs' videos on Google Drive (binding, player, publishing from Drive)
 8. ✅ Statistics: collection twice a day + the song's Statistics (a line per platform)
 9. ✅ Song package: `<song>.json` → the song (We Sang tab) → platform drafts (Refresh drafts), the content guide
-10. Next candidates: more views, polish; Facebook statistics, next platforms (Vimeo); DistroKid (release-first workflow, stats); the periodic checks in [docs/watchlist.md](docs/watchlist.md)
+10. ✅ Link platforms (Nov 2026): HyperFollow and SoundCloud pages kept, checked and shown (HyperFollow's page read: video, bio, stores); links from the song package; the app writes `_WeSang/links.json` for the library's agents
+11. Next candidates: more views, polish; Facebook statistics, next platforms (Vimeo); DistroKid (release-first workflow, stats); the periodic checks in [docs/watchlist.md](docs/watchlist.md)
