@@ -9,6 +9,7 @@ import { instagram } from './distribute/instagram.ts'
 import { driveRelay } from './distribute/drive-relay.ts'
 import { releases } from './distribute/releases.ts'
 import { tiktok } from './distribute/tiktok.ts'
+import { accessToken } from './drive/google-drive.ts'
 import { drive } from './drive/routes.ts'
 import { driveSongs } from './drive/songs.ts'
 import { frames, hover } from './hover.ts'
@@ -31,7 +32,6 @@ app.get('/media/*', serveMedia)
 app.get('/api/me', (c) => c.json({ email: c.get('email') }))
 // TEMP probe, not to be committed.
 app.get('/api/_probe/links-json', async (c) => {
-  const { accessToken } = await import('./drive/google-drive')
   const id = '1i3SmWr0WAJLuHrMygI_I6bgo6_md9cHe'
   const token = await accessToken(c.env, 'https://www.googleapis.com/auth/drive')
   const meta = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?supportsAllDrives=true&fields=name,size,modifiedTime,owners(emailAddress),capabilities(canEdit,canModifyContent)`, { headers: { authorization: `Bearer ${token}` } })
