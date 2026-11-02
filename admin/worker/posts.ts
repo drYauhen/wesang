@@ -8,6 +8,7 @@ import {
   isLinkSource,
   isPostVisibility,
   LINK_PLATFORMS,
+  guessLink,
   linkPlatform,
   missingStores,
   normalizeLink,
@@ -20,6 +21,7 @@ import {
   type ErrorResponse,
   type LinkLogEntry,
   type LinkAction,
+  type LinkGuess,
   type LinkPage,
   type LinkSource,
   type LinkPlatformSpec,
@@ -192,6 +194,27 @@ posts.post('/:id/posts', async (c) => {
     .bind(postId, id, platform, label, title, description, JSON.stringify(tags), JSON.stringify(options), videoName, videoFileId, clipKind, hook)
     .run()
   return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! }, 201)
+})
+
+/**
+ * The song's page on a link platform guessed from its title (`guessLink`) and asked whether it is there (one request,
+ * as the check asks): `?platform=hyperfollow`. Nothing is stored; the Add link dialog fills it in when found.
+ */
+export async function guessSongLink(db: D1Database, itemId: string, spec: LinkPlatformSpec): Promise<LinkGuess | null> {
+  const song = await db.prepare(`SELECT title FROM items WHERE id = ? AND kind = 'song'`).bind(itemId).first<{ title: string }>()
+  if (!song) return null
+  const url = guessLink(spec, song.title)
+  if (!url) return { url: null, found: 'unknown', reason: `${spec.label} has no address pattern here, or the song has no title.` }
+  const page = await pageState(spec, url)
+  if (page.state === 'alive') return { url, found: 'yes' }
+  return page.state === 'gone' ? { url, found: 'no', reason: page.reason } : { url, found: 'unknown', reason: page.reason }
+}
+
+posts.get('/:id/links/guess', async (c) => {
+  const spec = linkPlatform(c.req.query('platform') ?? '')
+  if (!spec) return fail(422, 'Unknown platform.')
+  const guess = await guessSongLink(c.env.DB, c.req.param('id'), spec)
+  return guess ? c.json<LinkGuess>(guess) : fail(404, 'No such song.')
 })
 
 /** Body: { platform, url }. A link platform's page made elsewhere (by hand, by an agent): published at once, one per song. */

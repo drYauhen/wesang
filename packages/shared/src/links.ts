@@ -19,6 +19,11 @@ export interface LinkPlatformSpec {
    *   page   — the page, redirects not followed: 200 = there, a redirect to the home page or a 404 = gone
    */
   check: 'oembed' | 'page'
+  /**
+   * Where the project's song pages are, so a song's page can be guessed from its title (`songSlug`): the account's
+   * own path on the platform, so a page found there is ours.
+   */
+  songPages?: string
   /** The page is read too (HyperFollow): its embedded video, its bio, its store links — these stores expected. */
   reads?: { stores: StoreSpec[] }
 }
@@ -87,6 +92,7 @@ export const LINK_PLATFORMS: LinkPlatformSpec[] = [
     alias: { hosts: ['distrokid.com', 'www.distrokid.com'], pathPrefix: '/hyperfollow/' },
     pathParts: 2,
     linkExample: 'https://hyperfollow.com/wesang/…',
+    songPages: 'https://hyperfollow.com/wesang/',
     check: 'page',
     reads: { stores: RELEASE_STORES },
   },
@@ -96,12 +102,40 @@ export const LINK_PLATFORMS: LinkPlatformSpec[] = [
     hosts: ['soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com'],
     pathParts: 2,
     linkExample: 'https://soundcloud.com/…/…',
+    songPages: 'https://soundcloud.com/we-sang/',
     check: 'oembed',
   },
 ]
 
 export function linkPlatform(id: string): LinkPlatformSpec | undefined {
   return LINK_PLATFORMS.find((platform) => platform.id === id)
+}
+
+/**
+ * A title as the platforms make it a page's name: no accents, no apostrophes, lower case, every other run of
+ * characters a hyphen (`Mirror, Mirror...` → `mirror-mirror`, `I’m Ready` → `im-ready`). Held for all 19 HyperFollow
+ * release pages and the first SoundCloud track (Nov 2026); a page named otherwise is pasted by hand.
+ */
+export const songSlug = (title: string) =>
+  title
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+
+/** The song's page on the platform as guessed from its title; null = the platform has no pattern, or no title. */
+export function guessLink(spec: LinkPlatformSpec, title: string): string | null {
+  const slug = songSlug(title)
+  return spec.songPages && slug ? `${spec.songPages}${slug}` : null
+}
+
+/** A guessed page, asked: found (there), missing (not there: paste it), unknown (could not tell). */
+export interface LinkGuess {
+  url: string | null
+  found: 'yes' | 'no' | 'unknown'
+  reason?: string
 }
 
 /** A pasted link as stored (no tracking query), or null when it is not a page of that platform. */

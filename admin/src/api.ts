@@ -8,6 +8,7 @@ import type {
   FieldErrors,
   ItemInput,
   LinkLogEntry,
+  LinkGuess,
   LinkPage,
   LinksRegistryResult,
   LinkPreview,
@@ -148,6 +149,7 @@ export const api = {
   updatePost: async (itemId: string, postId: string, input: PostInput) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}/update`, { method: 'POST', body: json(input) })).post,
   /** A link platform's page made elsewhere. */
+  guessLink: (itemId: string, platform: string) => request<LinkGuess>(`/items/${itemId}/links/guess?platform=${encodeURIComponent(platform)}`),
   addLink: async (itemId: string, platform: string, url: string) =>
     (await request<{ post: Post }>(`/items/${itemId}/links`, { method: 'POST', body: json({ platform, url }) })).post,
   changeLink: async (itemId: string, postId: string, url: string) =>

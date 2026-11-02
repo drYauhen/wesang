@@ -317,6 +317,7 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
           title={`Add the ${addingLink.label} link`}
           isOpen
           onOpenChange={(isOpen) => !isOpen && setAddingLink(null)}
+          guess={() => api.guessLink(song.id, addingLink.id)}
           onSave={async (url) => {
             const created = await api.addLink(song.id, addingLink.id, url)
             replacePost(created)

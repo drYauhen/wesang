@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Form, Icon, MenuItem, Modal, MoreMenu, Skeleton, TextField, TruncatedText } from '@wesang/ui'
-import { pageReading, SOURCE_LABELS, type LinkLogEntry, type LinkPlatformSpec, type PageReading, type Post, type PostCheck } from '@wesang/shared'
+import { pageReading, SOURCE_LABELS, type LinkGuess, type LinkLogEntry, type LinkPlatformSpec, type PageReading, type Post, type PostCheck } from '@wesang/shared'
 import { api, ApiError } from './api'
 import { ConfirmModal } from './ConfirmModal'
 
@@ -24,13 +24,36 @@ interface LinkDialogProps {
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
   onSave: (url: string) => Promise<void>
+  /** Add link: the song's page guessed from its title and asked (mounted per opening: asked once). */
+  guess?: () => Promise<LinkGuess>
 }
 
-/** Takes a link platform's page: Add link (+ Platform) and Change link. */
-export function LinkDialog({ spec, title, current = '', isOpen, onOpenChange, onSave }: LinkDialogProps) {
+/** Takes a link platform's page: Add link (+ Platform, the page found by its title when it is there) and Change link. */
+export function LinkDialog({ spec, title, current = '', isOpen, onOpenChange, onSave, guess }: LinkDialogProps) {
   const [url, setUrl] = useState(current)
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setSaving] = useState(false)
+  const [found, setFound] = useState<LinkGuess | { error: string } | null>(null)
+  const [isGuessing, setGuessing] = useState(Boolean(guess))
+  // Asked once per opening (the dialog is mounted per opening), not again when the parent renders.
+  const ask = useRef(guess)
+
+  useEffect(() => {
+    if (!ask.current) return
+    let current = true
+    ask.current()
+      .then((result) => {
+        if (!current) return
+        setFound(result)
+        // Found: filled in, unless something was typed meanwhile.
+        if (result.found === 'yes' && result.url) setUrl((typed) => typed.trim() || result.url!)
+      })
+      .catch((cause: Error) => current && setFound({ error: cause.message }))
+      .finally(() => current && setGuessing(false))
+    return () => {
+      current = false
+    }
+  }, [])
 
   async function save(close: () => void) {
     setSaving(true)
@@ -56,6 +79,19 @@ export function LinkDialog({ spec, title, current = '', isOpen, onOpenChange, on
             void save(close)
           }}
         >
+          {(isGuessing || found) && (
+            <p className="editor-hint" role="status">
+              {isGuessing
+                ? `Looking for the song on ${spec.label} by its title…`
+                : found && 'error' in found
+                  ? `Could not look for it: ${found.error}`
+                  : found?.found === 'yes'
+                    ? `✓ Found on ${spec.label}: Save adds it.`
+                    : found?.found === 'no'
+                      ? `Not at ${found.url}: paste the song's link.`
+                      : `Could not tell${found?.url ? ` whether ${found.url} is there` : ''}${found?.reason ? ` (${found.reason})` : ''}: paste the link.`}
+            </p>
+          )}
           <TextField
             name="url"
             label="Link"
