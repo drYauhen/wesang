@@ -30,7 +30,7 @@ const fail = (status: 404 | 409 | 412 | 422 | 502, error: string) => Response.js
 const driveFail = (error: unknown) =>
   fail(error instanceof DriveNotConfiguredError ? 412 : 502, error instanceof Error ? error.message : String(error))
 
-async function rootId(db: D1Database) {
+export async function rootId(db: D1Database) {
   const { results } = await db.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
   return settingsFromRows(results).driveRootFolder
 }
@@ -271,7 +271,7 @@ driveSongs.delete('/items/:id/videos', async (c) => {
 })
 
 /** The library's service folder in the root (the dictionaries the app reads). */
-const SERVICE_FOLDER = '_WeSang'
+export const SERVICE_FOLDER = '_WeSang'
 
 /** The hook kinds of the library (`_WeSang/hook-kinds.json`): kinds, or why they could not be read. No file = no kinds yet. */
 export async function readHookKinds(env: Env): Promise<{ kinds: HookKind[] | null; error?: string }> {

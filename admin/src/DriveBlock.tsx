@@ -60,6 +60,43 @@ function RootFolderForm({ settings, onSaved, close }: { settings: SiteSettings; 
   )
 }
 
+/**
+ * `_WeSang/links.json`, every song's links for the library's agents: written once a day, or now from here; only when
+ * what it says changed. The one file the service account writes (Editor on it alone).
+ */
+function LinksRegistryRow() {
+  const [state, setState] = useState<string | null>(null)
+  const [isWriting, setWriting] = useState(false)
+
+  async function write() {
+    setWriting(true)
+    try {
+      const result = await api.writeLinksRegistry()
+      setState(result.written ? `✓ Written: ${result.songs} songs.` : (result.reason ?? 'Not written.'))
+    } catch (cause) {
+      setState(`⚠ ${cause instanceof Error ? cause.message : 'Could not write it.'}`)
+    } finally {
+      setWriting(false)
+    }
+  }
+
+  return (
+    <div className="drive-registry">
+      <span className="editor-hint">
+        <code className="package-code">_WeSang/links.json</code>: every song's links for the library's agents, written once a day.
+      </span>
+      <Button variant="secondary" onPress={() => void write()} isDisabled={isWriting}>
+        {isWriting ? 'Writing…' : 'Write now'}
+      </Button>
+      {state && (
+        <span className="editor-hint" role="status">
+          {state}
+        </span>
+      )}
+    </div>
+  )
+}
+
 /** Settings → Google Drive: the songs' video source, read through a service account that sees one folder only. */
 export function DriveBlock({ settings, onSettingsChange }: DriveBlockProps) {
   const [status, setStatus] = useState<DriveStatus | null>(null)
@@ -121,6 +158,7 @@ export function DriveBlock({ settings, onSettingsChange }: DriveBlockProps) {
           )}
         </div>
       )}
+      {status?.root && <LinksRegistryRow />}
     </>
   )
 }

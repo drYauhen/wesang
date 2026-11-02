@@ -9,6 +9,7 @@ import { instagram } from './distribute/instagram.ts'
 import { driveRelay } from './distribute/drive-relay.ts'
 import { releases } from './distribute/releases.ts'
 import { tiktok } from './distribute/tiktok.ts'
+import { writeLinksRegistry } from './drive/links-registry.ts'
 import { drive } from './drive/routes.ts'
 import { driveSongs } from './drive/songs.ts'
 import { frames, hover } from './hover.ts'
@@ -60,13 +61,19 @@ app.onError((error, c) => {
   return c.json<ErrorResponse>({ error: 'Internal error' }, 500)
 })
 
+async function linksDaily(env: Env) {
+  await checkUnfinishedPages(env)
+  const result = await writeLinksRegistry(env).catch((error: unknown) => ({ written: false, reason: String(error) }))
+  if (!result.written) console.log(JSON.stringify({ message: 'Links registry not written', reason: result.reason }))
+}
+
 /** Must match its entry in wrangler.jsonc. */
 const LINK_PAGES_CRON = '40 6 * * *'
 
 export default {
   fetch: app.fetch,
-  /** Statistics twice a day; the unfinished HyperFollow pages once a day (wrangler.jsonc triggers.crons). */
+  /** Statistics twice a day; once a day the unfinished HyperFollow pages, then the library's links.json (wrangler.jsonc triggers.crons). */
   scheduled(controller, env, ctx) {
-    ctx.waitUntil(controller.cron === LINK_PAGES_CRON ? checkUnfinishedPages(env) : collectStats(env, 'cron'))
+    ctx.waitUntil(controller.cron === LINK_PAGES_CRON ? linksDaily(env) : collectStats(env, 'cron'))
   },
 } satisfies ExportedHandler<Env>

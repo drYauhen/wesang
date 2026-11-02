@@ -3,9 +3,12 @@ import type { DriveImage, DriveVideo } from '@wesang/shared'
 // Google Drive as the songs' video source, read through a service account that
 // Eugene shares only the root folder with (Viewer): the admin sees that folder
 // and nothing else of the Drive. Key: the GOOGLE_DRIVE_SERVICE_ACCOUNT secret
-// (the service account's JSON key). Scope: drive.readonly.
+// (the service account's JSON key). Scope: drive.readonly — except one write: `_WeSang/links.json`, the one file
+// Eugene shared with it as Editor (`updateFileText`, scope drive; tested 2026-11-02). A service account has no
+// storage of its own, so it can update that file but not create one.
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.readonly'
+const WRITE_SCOPE = 'https://www.googleapis.com/auth/drive'
 const API = 'https://www.googleapis.com/drive/v3'
 
 export class DriveNotConfiguredError extends Error {}
@@ -40,12 +43,12 @@ function pemToDer(pem: string): Uint8Array {
 }
 
 /** A short-lived access token: a JWT signed with the service account's key, exchanged at Google (OAuth 2.0 JWT bearer). */
-async function accessToken(env: Env): Promise<string> {
+async function accessToken(env: Env, scope = SCOPE): Promise<string> {
   const account = serviceAccount(env)
   if (!account) throw new DriveNotConfiguredError('Add the GOOGLE_DRIVE_SERVICE_ACCOUNT secret (the service account JSON key) to the admin Worker.')
   const now = Math.floor(Date.now() / 1000)
   const unsigned = `${base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64url(
-    JSON.stringify({ iss: account.client_email, scope: SCOPE, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }),
+    JSON.stringify({ iss: account.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }),
   )}`
   const key = await crypto.subtle.importKey('pkcs8', pemToDer(account.private_key), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign'])
   const signature = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned)))
@@ -266,6 +269,20 @@ export async function fileText(env: Env, fileId: string, maxBytes = 256 * 1024):
   if (!res.ok) throw new DriveError(`Google Drive: HTTP ${res.status} reading the file.`)
   if (Number(res.headers.get('content-length') ?? 0) > maxBytes) throw new DriveError('The file is too large for a song package.')
   return res.text()
+}
+
+/** Replaces a text file's content in place (it keeps its id); the file must be one the service account may edit. */
+export async function updateFileText(env: Env, fileId: string, text: string, contentType = 'application/json'): Promise<void> {
+  const token = await accessToken(env, WRITE_SCOPE)
+  const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media&supportsAllDrives=true&fields=id`, {
+    method: 'PATCH',
+    headers: { authorization: `Bearer ${token}`, 'content-type': contentType },
+    body: text,
+  })
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } }
+    throw new DriveError(`Google Drive refused the write: ${data.error?.message ?? `HTTP ${res.status}`}`)
+  }
 }
 
 /** A file or folder of a folder by its exact name (the first, if several); null = none. Names starting with `_` are found too. */

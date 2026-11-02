@@ -7,6 +7,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
 - **Every folder in the root is a song.**
 - **A name starting with `_` or `.` is ignored** — folders and files, at any level (root folders, a song's subfolders, its files). `_WeSang/` is the service folder; `_` parks anything.
 - The app reads one file of the service folder: **`_WeSang/hook-kinds.json`**, the dictionary of hook kinds (see [Hooks](#hooks)).
+- The app writes one file of the service folder: **`_WeSang/links.json`**, every song's links (see [The links registry](#the-links-registry)). Nothing else in the library is written by the app.
 - The app binds a song to its folder by the folder's id: renaming the folder, or anything inside it, keeps the binding. Moving a song folder out of the root breaks the app's access.
 
 ## The package
@@ -71,6 +72,33 @@ Where the song lives that the app does not publish to itself: a page someone mad
 - `addedBy` / `addedAt`: who made the page or found the link, and when (else the package's `updatedBy`).
 - **The app's database is the main copy** of these links. Load from the package in the app shows each: new (added at once when applied), the same, another page than the song's (replaced only when Eugene ticks it), or only in the app (kept: **a link left out of the package is never removed**). Removing a link is done by hand in the app.
 - Platforms the app publishes to itself (YouTube, TikTok, Instagram, Facebook) are not listed here: the app knows their links from publishing.
+
+## The links registry
+
+**`_WeSang/links.json` is written by the app only, from its database; never edit it** (it is overwritten). Read it to find a song's video or page instead of searching the web. To add a link the app does not know, list it in the song's package (`links`, above).
+
+```json
+{
+  "version": 1,
+  "note": "Written by the We Sang app …",
+  "updatedAt": "2026-11-02T06:40:00Z",
+  "songs": [
+    {
+      "title": "Mr. Handyman",
+      "folder": "Mr Handyman",
+      "onSite": true,
+      "links": [
+        { "platform": "youtube", "url": "https://www.youtube.com/watch?v=gKLeXaVaWVM", "label": "Teaser", "visibility": "public", "checkedAt": "2026-11-02T00:10:00Z" },
+        { "platform": "hyperfollow", "url": "https://hyperfollow.com/wesang/mr-handyman", "visibility": "public" }
+      ]
+    }
+  ]
+}
+```
+
+- `songs`: every song in the app, in its list's order; `folder` is the song folder's name here (null = none bound), `onSite` whether the site shows it.
+- `links`: each published post (YouTube, TikTok, Instagram, Facebook, HyperFollow, SoundCloud): `platform`, `url`, `label` (which clip, when there are several), `visibility` as last checked (`public`, `private`, `unlisted`, `gone`…) and when; then the song's other links for the site.
+- Written once a day (after the app checks the HyperFollow pages) and on request in the app, only when something changed.
 
 ## Hooks
 

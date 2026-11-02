@@ -9,6 +9,7 @@ import type {
   ItemInput,
   LinkLogEntry,
   LinkPage,
+  LinksRegistryResult,
   LinkPreview,
   LinkPreviewResponse,
   Platform,
@@ -80,6 +81,7 @@ export const api = {
 
   items: async () => (await request<AdminItemListResponse>('/items')).items,
   item: async (id: string) => (await request<AdminItemResponse>(`/items/${id}`)).item,
+  writeLinksRegistry: () => request<LinksRegistryResult>('/drive/links-registry', { method: 'POST' }),
   createItem: async (input: ItemInput) =>
     (await request<AdminItemResponse>('/items', { method: 'POST', body: json(input) })).item,
   updateItem: async (id: string, input: ItemInput) =>
