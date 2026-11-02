@@ -53,6 +53,7 @@ interface DeezerAlbum {
   link?: string
   cover_medium?: string
   upc?: string
+  label?: string
   tracks?: { data?: Array<{ id: number; title: string }> }
 }
 
@@ -86,6 +87,7 @@ async function findOnDeezer(artist: string, title: string): Promise<ReleaseCandi
         upc: album.upc ?? null,
         coverUrl: album.cover_medium ?? null,
         url: album.link ?? null,
+        copyright: album.label ?? null,
       })
     }
   }

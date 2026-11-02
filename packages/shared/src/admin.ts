@@ -107,6 +107,8 @@ export interface ReleaseCandidate {
   upc: string | null
   coverUrl: string | null
   url: string | null
+  /** The album's label on Deezer (the release's copyright without the ℗ and the year). */
+  copyright: string | null
 }
 
 export interface ReleaseCandidatesResponse {

@@ -29,11 +29,13 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
   const [error, setError] = useState<string | null>(null)
   /** null: not looked for yet. */
   const [candidates, setCandidates] = useState<ReleaseCandidate[] | null>(null)
+  /** The label of the release chosen with Use these, shown until a check brings the stores' own line. */
+  const [pickedCopyright, setPickedCopyright] = useState<string | null>(null)
   const unsaved = (isrc ?? '') !== (item?.isrc ?? '') || (upc ?? '') !== (item?.upc ?? '')
   const check = item?.releaseCheck ?? null
   // One line for the song: every store gets it from DistroKid; Apple's has the ℗ and the year.
   const copyright = (store: ReleaseStore['store']) => check?.stores.find((candidate) => candidate.store === store)?.copyright
-  const songCopyright = copyright('apple') ?? copyright('deezer') ?? ''
+  const songCopyright = copyright('apple') ?? copyright('deezer') ?? pickedCopyright ?? ''
 
   async function run(label: string, action: () => Promise<unknown>) {
     setBusy(label)
@@ -74,7 +76,7 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
       <TextField
         name="copyright"
         label="Copyright"
-        description="As the stores show it: the label the release went out under. Comes with Check the stores."
+        description="As the stores show it: the label the release went out under. Find codes brings Deezer’s label, Check the stores Apple’s full line."
         value={songCopyright}
         isReadOnly
       />
@@ -117,6 +119,7 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
                     <TruncatedText>{[candidate.album, candidate.recordType, candidate.releaseDate].filter(Boolean).join(' · ')}</TruncatedText>
                     <span className="editor-hint">
                       {candidate.title !== candidate.album && `${candidate.title} · `}ISRC {candidate.isrc ?? '—'} · UPC {candidate.upc ?? '—'}
+                      {candidate.copyright && ` · ${candidate.copyright}`}
                     </span>
                   </span>
                   <span className="release-store-actions">
@@ -124,6 +127,7 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
                       variant="secondary"
                       onPress={() => {
                         onChange({ isrc: candidate.isrc, upc: candidate.upc })
+                        setPickedCopyright(candidate.copyright)
                         setCandidates(null)
                       }}
                     >
