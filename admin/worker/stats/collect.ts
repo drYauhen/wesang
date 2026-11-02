@@ -178,8 +178,9 @@ export async function collectStats(env: Env, trigger: 'cron' | 'manual'): Promis
     }
   }
 
-  // Link platforms (HyperFollow, SoundCloud): is the page still there? No numbers: there is no API to ask.
-  for (const post of await linkPosts(db)) {
+  // Link platforms whose page is only asked (SoundCloud): is it still there? No numbers: there is no API to ask.
+  // A read page (HyperFollow) has a pass of its own (checkUnfinishedPages).
+  for (const post of await linkPosts(db, false)) {
     if (budget <= 0) break
     budget--
     await checkAndRecord(env, post).catch((error: unknown) => console.log(JSON.stringify({ message: 'Link not checked', post: post.id, error: message(error) })))

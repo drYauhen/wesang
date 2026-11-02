@@ -8,6 +8,7 @@ import type {
   FieldErrors,
   ItemInput,
   LinkLogEntry,
+  LinkPage,
   LinkPreview,
   LinkPreviewResponse,
   Platform,
@@ -108,6 +109,7 @@ export const api = {
     (await request<AdminItemResponse>(`/items/${id}/preview-video`, { method: 'DELETE' })).item,
   backfillFrames: () => request<{ candidates: number; filled: number }>('/frames/backfill', { method: 'POST' }),
   postReach: async () => (await request<{ posts: PostReach[] }>('/post-reach')).posts,
+  linkPages: async () => (await request<{ pages: LinkPage[] }>('/link-pages')).pages,
   backfillSmallCovers: () => request<{ candidates: number; filled: number }>('/small-covers/backfill', { method: 'POST' }),
   linkPreview: async (url: string) =>
     (await request<LinkPreviewResponse>('/link-preview', { method: 'POST', body: json({ url }) })).preview,

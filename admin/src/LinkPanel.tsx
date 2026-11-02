@@ -230,7 +230,10 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
         </span>
       </div>
 
-      <p className="editor-hint">Made outside the app: kept here, checked with the statistics, shown on the site. There is nothing to publish.</p>
+      <p className="editor-hint">
+        Made outside the app: kept here, shown on the site, checked{' '}
+        {spec.reads ? 'once a day while unfinished (no video or no bio), else only here or with Check pages… on the songs list' : 'with the statistics'}. There is nothing to publish.
+      </p>
 
       <div className="post-check" data-state={check && 'state' in check ? check.state : 'checking'} role="status">
         {check === null ? (

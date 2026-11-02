@@ -18,9 +18,10 @@
 		}
 	},
 	"upload_source_maps": true,
-	// Statistics of the published posts: a snapshot twice a day (UTC).
+	// Statistics of the published posts: a snapshot twice a day (UTC); the unfinished HyperFollow pages once a day
+	// (LINK_PAGES_CRON in worker/index.ts).
 	"triggers": {
-		"crons": ["10 0,12 * * *"]
+		"crons": ["10 0,12 * * *", "40 6 * * *"]
 	},
 	"vars": {
 		// Cloudflare Access: https://<team>.cloudflareaccess.com and the application AUD tag.

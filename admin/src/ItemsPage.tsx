@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BrandIcon, Button, FilterChip, Icon, Link, MenuItem, MenuSection, MenuSeparator, MoreMenu, SortableList, SplitButton, Thumbnail, TruncatedText } from '@wesang/ui'
-import { SONG_SOURCES, youtubeVideoId, type PostReach } from '@wesang/shared'
+import { LINK_PLATFORMS, SONG_SOURCES, youtubeVideoId, type PostReach } from '@wesang/shared'
 import { api, smallCoverUrl, titleOf, type AdminItem } from './api'
 import { ConfirmModal } from './ConfirmModal'
+import { LinkPagesCheck } from './LinkPagesCheck'
 import { NewSongDialog } from './NewSongDialog'
 import { FILTER_PLATFORMS, matchesFilter, whyNotPublic, type ReachFilter } from './songFilters'
 
@@ -29,12 +30,16 @@ export function ItemsPage({ items, filter, onFilterChange, onItemsChange }: Item
   const songs = items.filter((item) => item.kind === 'song')
   // Every post's visibility, for the filters (read again each time the list opens: a song's page may have changed it).
   const [reach, setReach] = useState<PostReach[] | null>(null)
+  const [reachVersion, setReachVersion] = useState(0)
   useEffect(() => {
     api
       .postReach()
       .then(setReach)
       .catch((cause: Error) => setError(`Could not read the posts for the filters: ${cause.message}`))
-  }, [])
+  }, [reachVersion])
+  // Link platforms whose pages are read (HyperFollow), with a page of some song: checked by request from here.
+  const readPlatforms = LINK_PLATFORMS.filter((spec) => spec.reads && reach?.some((post) => post.platform === spec.id))
+  const [checkingPages, setCheckingPages] = useState<string | null>(null)
   const filtering = Object.keys(filter).length > 0
   const visible = filtering ? (reach ? songs.filter((song) => matchesFilter(reach, song.id, filter)) : []) : songs
   const notPublicOn = Object.keys(filter).filter((platform) => filter[platform] === 'is-not')
@@ -137,6 +142,24 @@ export function ItemsPage({ items, filter, onFilterChange, onItemsChange }: Item
             <Button variant="secondary" isDisabled={status?.endsWith('…')} onPress={backfillSmallCovers}>
               Make small covers ({missingSmallCovers})
             </Button>
+          )}
+          {readPlatforms.map((spec) => (
+            <Button key={spec.id} variant="secondary" onPress={() => setCheckingPages(spec.id)}>
+              Check {spec.label} pages…
+            </Button>
+          ))}
+          {readPlatforms.map(
+            (spec) =>
+              checkingPages === spec.id && (
+                <LinkPagesCheck
+                  key={spec.id}
+                  spec={spec}
+                  items={items}
+                  isOpen
+                  onOpenChange={(isOpen) => setCheckingPages(isOpen ? spec.id : null)}
+                  onChecked={() => setReachVersion((version) => version + 1)}
+                />
+              ),
           )}
           {/* From a Drive song folder or empty (the dialog asks), or started from a video already on a platform. */}
           <SplitButton

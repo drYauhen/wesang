@@ -11,7 +11,8 @@ const MAX_PAGE_BYTES = 512 * 1024
 export type PageState =
   | { state: 'alive'; reading?: PageReading }
   | { state: 'gone'; reason: string }
-  | { state: 'unknown'; reason: string }
+  /** refused: the platform turned us away (403, 429) — asking more pages now only gets more refusals. */
+  | { state: 'unknown'; reason: string; refused?: boolean }
 
 export async function pageState(spec: LinkPlatformSpec, url: string): Promise<PageState> {
   // A link stored in another address of the platform is asked at ours.
@@ -38,7 +39,7 @@ export async function pageState(spec: LinkPlatformSpec, url: string): Promise<Pa
     const to = response.headers.get('location') ?? ''
     if (URL.canParse(to, asked) && new URL(to, asked).pathname === '/') return { state: 'gone', reason: `${spec.label} sends it to its home page.` }
   }
-  return { state: 'unknown', reason: `${spec.label} answered ${status}.` }
+  return { state: 'unknown', reason: `${spec.label} answered ${status}.`, refused: status === 403 || status === 429 }
 }
 
 /** The body as text, or null past MAX_PAGE_BYTES (read no further). */

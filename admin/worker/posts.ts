@@ -11,6 +11,7 @@ import {
   linkPlatform,
   missingStores,
   normalizeLink,
+  pageReading,
   postVisibility,
   POST_LABEL_MAX,
   readingOptions,
@@ -19,6 +20,7 @@ import {
   type ErrorResponse,
   type LinkLogEntry,
   type LinkAction,
+  type LinkPage,
   type LinkPlatformSpec,
   type PageReading,
   type OptionValues,
@@ -458,7 +460,7 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
     if (page.state === 'alive' && page.reading) return checkReadPage(env.DB, link, post, page.reading, result)
     if (page.state === 'alive') return { ...result('ok', `The page is there on ${link.label}.`), visibility: 'public' }
     if (page.state === 'gone') return { ...result('missing', `Not on ${link.label} any more: ${page.reason}`), visibility: 'gone' }
-    return result('unchecked', `Could not tell: ${page.reason} The page itself may be fine.`)
+    return { ...result('unchecked', `Could not tell: ${page.reason} The page itself may be fine.`), ...(page.refused ? { refused: true } : {}) }
   }
   const spec = distributionPlatform(post.platform)
   const label = spec?.label ?? post.platform
@@ -673,15 +675,60 @@ export async function sentPosts(db: D1Database): Promise<Post[]> {
   return results.map(toPost)
 }
 
-/** The link platforms' posts the statistics run checks, the longest unchecked first. */
-export async function linkPosts(db: D1Database): Promise<Post[]> {
-  const ids = LINK_PLATFORMS.map(() => '?').join(', ')
+/**
+ * The link platforms' posts, the longest unchecked first: of the platforms whose page is only asked (SoundCloud: the
+ * statistics run checks them) or of those whose page is read (HyperFollow: a pass of its own, or by request).
+ */
+export async function linkPosts(db: D1Database, read: boolean): Promise<Post[]> {
+  const platforms = LINK_PLATFORMS.filter((spec) => Boolean(spec.reads) === read).map((spec) => spec.id)
+  if (platforms.length === 0) return []
   const { results } = await db
-    .prepare(`SELECT * FROM posts WHERE status = 'published' AND platform IN (${ids}) ORDER BY visibility_checked_at IS NOT NULL, visibility_checked_at`)
-    .bind(...LINK_PLATFORMS.map((spec) => spec.id))
+    .prepare(`SELECT * FROM posts WHERE status = 'published' AND platform IN (${platforms.map(() => '?').join(', ')}) ORDER BY visibility_checked_at IS NOT NULL, visibility_checked_at`)
+    .bind(...platforms)
     .all<PostRow>()
   return results.map(toPost)
 }
+
+/** A read page not finished yet (or never read): the daily pass looks at these only. */
+export const isUnfinishedPage = (post: Post) => {
+  const reading = pageReading(post.options)
+  return reading === null || !isCompletePage(reading)
+}
+
+const PAGES_PER_PASS = 7
+const PAUSE_MS = 4000
+
+/**
+ * Once a day (cron, apart from the statistics): the unfinished read pages, a few per pass, oldest checked first,
+ * a pause between them; stops when the platform turns us away. A complete page is checked only by request.
+ */
+export async function checkUnfinishedPages(env: Env): Promise<void> {
+  const unfinished = (await linkPosts(env.DB, true)).filter(isUnfinishedPage).slice(0, PAGES_PER_PASS)
+  let checked = 0
+  for (const post of unfinished) {
+    if (checked > 0) await new Promise((resolve) => setTimeout(resolve, PAUSE_MS))
+    const check = await checkAndRecord(env, post).catch((error: unknown) => {
+      console.log(JSON.stringify({ message: 'Link page not checked', post: post.id, error: String(error) }))
+      return null
+    })
+    checked++
+    if (check?.refused) {
+      console.log(JSON.stringify({ message: 'Link pages: refused, pass stopped', post: post.id, checked }))
+      return
+    }
+  }
+  console.log(JSON.stringify({ message: 'Link pages checked', checked, unfinished: unfinished.length }))
+}
+
+/** The read link pages (HyperFollow) for a check by request, the longest unchecked first: finished or not. */
+export const linkPages = new Hono<{ Bindings: Env; Variables: AccessVariables }>()
+
+linkPages.get('/', async (c) => {
+  const pages = await linkPosts(c.env.DB, true)
+  return c.json<{ pages: LinkPage[] }>({
+    pages: pages.map((post) => ({ itemId: post.itemId, postId: post.id, platform: post.platform, unfinished: isUnfinishedPage(post) })),
+  })
+})
 
 /** Compares the post with the platform (see PostCheck). */
 posts.get('/:id/posts/:postId/check', async (c) => {

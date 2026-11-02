@@ -19,7 +19,7 @@ import { stats } from './stats/routes.ts'
 import { serveMedia } from './media.ts'
 import { platforms } from './platforms.ts'
 import { release } from './release.ts'
-import { postReach, posts } from './posts.ts'
+import { checkUnfinishedPages, linkPages, postReach, posts } from './posts.ts'
 import { sources } from './sources.ts'
 
 const app = new Hono<{ Bindings: Env; Variables: AccessVariables }>()
@@ -34,6 +34,7 @@ app.route('/api/items', covers)
 app.route('/api/items', hover)
 app.route('/api/items', posts)
 app.route('/api/post-reach', postReach)
+app.route('/api/link-pages', linkPages)
 app.route('/api/items', release)
 app.route('/api/frames', frames)
 app.route('/api/small-covers', smallCovers)
@@ -59,10 +60,13 @@ app.onError((error, c) => {
   return c.json<ErrorResponse>({ error: 'Internal error' }, 500)
 })
 
+/** Must match its entry in wrangler.jsonc. */
+const LINK_PAGES_CRON = '40 6 * * *'
+
 export default {
   fetch: app.fetch,
-  /** Statistics twice a day (wrangler.jsonc triggers.crons). */
-  scheduled(_controller, env, ctx) {
-    ctx.waitUntil(collectStats(env, 'cron'))
+  /** Statistics twice a day; the unfinished HyperFollow pages once a day (wrangler.jsonc triggers.crons). */
+  scheduled(controller, env, ctx) {
+    ctx.waitUntil(controller.cron === LINK_PAGES_CRON ? checkUnfinishedPages(env) : collectStats(env, 'cron'))
   },
 } satisfies ExportedHandler<Env>

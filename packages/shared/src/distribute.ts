@@ -553,6 +553,8 @@ export interface PostCheck {
   post?: Post
   /** What the platform said about the post's visibility (stored with the post); absent = it could not tell. */
   visibility?: PostVisibility
+  /** A link platform turned us away (403, 429): a batch of checks stops here. */
+  refused?: boolean
 }
 
 export interface PostInput {

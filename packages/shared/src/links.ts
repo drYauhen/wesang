@@ -122,6 +122,15 @@ export function normalizeLink(spec: LinkPlatformSpec, raw: string): string | nul
   return url.toString()
 }
 
+/** A read link page in the list for a check by request (`GET /api/link-pages`). */
+export interface LinkPage {
+  itemId: string
+  postId: string
+  platform: string
+  /** No video or no bio yet, or never read. */
+  unfinished: boolean
+}
+
 /** How a post's link got here. */
 export type LinkSource = 'api' | 'hand' | 'package'
 

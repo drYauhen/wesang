@@ -1118,3 +1118,33 @@ body {
   display: flex;
   justify-content: flex-end;
 }
+
+.link-pages {
+  display: grid;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+
+.link-pages-list {
+  display: grid;
+  gap: var(--ws-space-2);
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: var(--ws-font-size-sm);
+}
+
+.link-pages-row {
+  display: grid;
+  min-width: 0;
+}
+
+.link-pages-song {
+  font-weight: var(--ws-font-weight-medium);
+}
+
+.link-pages-result {
+  color: var(--ws-text-muted);
+}
