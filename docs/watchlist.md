@@ -8,6 +8,7 @@ Platforms change their rules without notice. This is the list of questions that 
 | --- | --- | --- | --- | --- |
 | [Instagram: can the API attach our released songs?](#instagram-audio-api) | 2 months | 2026-10-27 | 2026-12-27 | No: neither in the search nor readable by id |
 | [Facebook: does a Reel get matched to the released song?](#facebook-reel-audio) | 2 months | 2026-10-27 | 2026-12-27 | No API to attach music; automatic matching unknown |
+| [Posting cadence: has any platform said a number?](#posting-cadence) | 6 months | 2026-11-02 | 2027-05-02 | No platform gives one; third-party data says 3–5 a week; SoundCloud recommends new uploads for 14 days |
 
 Recurring upkeep that has its own place:
 - the platform limits audit: every 6 months, see [registry.md](registry.md);
@@ -48,3 +49,11 @@ Details are in [the brief](briefs/2026-10-26-instagram-attach-song-audio.md).
 3. Try whether a draft sent by the admin can get music in Business Suite: open the draft, then Edit, then Audio.
 
 **If it changed:** note it in [publishing.md](publishing.md). If music can be added to a draft by hand, add that to the Facebook tab's checklist (`appSteps`).
+
+## Posting cadence
+
+**Question.** Has YouTube, Instagram, TikTok, Meta or SoundCloud published how often to post, or said that several posts a day are held back? Has new third-party data (Buffer, Socialinsider, vidIQ) changed the picture? And — once our statistics cover a few months — do our own views per post follow our cadence?
+
+**Last result (2026-11-02).** No platform gives a number; consistency you can keep is all they say. YouTube: breaks do not lower views (Beaupré, VidCon 2026, second-hand). SoundCloud: new uploads recommended for 14 days. Third-party: 3–5 a week on TikTok / Instagram / Shorts. Details and sources in [posting-cadence.md](posting-cadence.md).
+
+**How to check (about 20 minutes):** search each platform's creator help / academy and its leads' recent Q&As (Mosseri, YouTube's Creator Insider) for "how often" and "same day"; look for a newer Buffer frequency study; update the table in [posting-cadence.md](posting-cadence.md) if anything moved.
