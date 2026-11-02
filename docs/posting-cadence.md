@@ -36,7 +36,7 @@ For an account our size (new, small, music, one person). "Gap" = days since the 
 | Facebook | Page Reels | 2–3 a week | 4 days | 2 |
 | YouTube | Shorts | 3–5 a week | 3 days | 2 |
 | YouTube | long videos (a full clip) | when there is one; every 2–4 weeks is plenty | — (no reminder) | 1 |
-| SoundCloud | tracks | every 2 weeks (the 14-day window) | 14 days | 1 |
+| SoundCloud | tracks | the back catalogue at once, then each new release | 14 days; better: a released song not there yet | — |
 | HyperFollow | release pages | Eugene decides: follows the releases | — | — |
 
 Notes on the table:
@@ -44,6 +44,7 @@ Notes on the table:
 - The reminder is a nudge, not a rule: YouTube says a break does not hurt, so the cost of a gap is lost chances, not a penalty. Better a good post a day late than a weak one on time.
 - "Same day" = the platform's own day is unknowable; our local day (Eugene's time zone) is good enough. Two a day is allowed, the warning starts at the third (one for a long video or a SoundCloud track).
 - A reminder should also come **the other way**: the platforms' own stats (views per post) will tell whether more posts mean more views for us, not for Buffer's median account. Re-read this table once a month of statistics exists per platform.
+- **SoundCloud: a catalogue first** (Eugene, 2026-11-02). A profile with one track gives a visitor who liked it nothing to follow; a base of tracks is worth more than spreading the 14-day windows. So the released songs go up together (playlists, the strongest in Spotlight), and from then on each new release keeps the window filled (releases come more often than every two weeks). No same-day warning there. If a reserve is ever wanted: upload as private and make public later — the window counts from going public.
 - Cross-posting the same clip to TikTok, Reels, Facebook and Shorts on one day is fine: each is a different platform's audience. The warning is per platform.
 
 ## For the reminder (when it is built)
