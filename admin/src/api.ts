@@ -10,7 +10,6 @@ import type {
   LinkLogEntry,
   LinkGuess,
   LinkPage,
-  LinksRegistryResult,
   LinkPreview,
   LinkPreviewResponse,
   Platform,
@@ -34,6 +33,7 @@ import type {
   ReleaseInput,
   SongStatsResponse,
   SongPackageResponse,
+  SongsRegistryResult,
 } from '@wesang/shared'
 import { askApple } from './appleRelease'
 import { API_HEADERS, isSessionEnd, sessionEnded } from './session'
@@ -82,7 +82,7 @@ export const api = {
 
   items: async () => (await request<AdminItemListResponse>('/items')).items,
   item: async (id: string) => (await request<AdminItemResponse>(`/items/${id}`)).item,
-  writeLinksRegistry: () => request<LinksRegistryResult>('/drive/links-registry', { method: 'POST' }),
+  writeSongsRegistry: () => request<SongsRegistryResult>('/drive/songs-registry', { method: 'POST' }),
   createItem: async (input: ItemInput) =>
     (await request<AdminItemResponse>('/items', { method: 'POST', body: json(input) })).item,
   updateItem: async (id: string, input: ItemInput) =>

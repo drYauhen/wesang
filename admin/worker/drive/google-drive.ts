@@ -3,7 +3,7 @@ import type { DriveImage, DriveVideo } from '@wesang/shared'
 // Google Drive as the songs' video source, read through a service account that
 // Eugene shares only the root folder with (Viewer): the admin sees that folder
 // and nothing else of the Drive. Key: the GOOGLE_DRIVE_SERVICE_ACCOUNT secret
-// (the service account's JSON key). Scope: drive.readonly — except one write: `_WeSang/links.json`, the one file
+// (the service account's JSON key). Scope: drive.readonly — except one write: `_WeSang/songs.json`, the one file
 // Eugene shared with it as Editor (`updateFileText`, scope drive; tested 2026-11-02). A service account has no
 // storage of its own, so it can update that file but not create one.
 

@@ -72,6 +72,18 @@ export interface ReleaseStore {
   url: string | null
   /** The release's copyright as the store has it: Apple's full line, Deezer's label. Absent in checks made before it was asked for. */
   copyright?: string | null
+  // The release's facts as the store has them (every store gets them from DistroKid). Absent in checks made before
+  // they were kept (Nov 2026); null = the store did not say.
+  /** The release's title there: Apple's "I'm Ready - Single", Deezer's album "I'm Ready". */
+  releaseTitle?: string | null
+  /** 'single', 'ep', 'album' (Deezer). */
+  recordType?: string | null
+  /** YYYY-MM-DD. */
+  releaseDate?: string | null
+  genre?: string | null
+  /** The track's length. */
+  durationMs?: number | null
+  explicit?: boolean | null
   /** The store could not be asked (network, an error): not the same as not found. */
   error?: string
 }

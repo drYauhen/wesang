@@ -122,5 +122,5 @@ Where things go:
 7. ✅ Publishing: songs as the core record, a tab per platform (YouTube, TikTok, Instagram, Facebook Page), new song from a platform, checks against the platforms, per-platform settings and templates, the compatibility registry, the songs' videos on Google Drive (binding, player, publishing from Drive)
 8. ✅ Statistics: collection twice a day + the song's Statistics (a line per platform)
 9. ✅ Song package: `<song>.json` → the song (We Sang tab) → platform drafts (Refresh drafts), the content guide
-10. ✅ Link platforms (Nov 2026): HyperFollow and SoundCloud pages kept, checked and shown (HyperFollow's page read: video, bio, stores); links from the song package; the app writes `_WeSang/links.json` for the library's agents
+10. ✅ Link platforms (Nov 2026): HyperFollow and SoundCloud pages kept, checked and shown (HyperFollow's page read: video, bio, stores); links from the song package; the app writes `_WeSang/songs.json` (release, links, published texts) for the library's agents
 11. Next candidates: more views, polish; Facebook statistics, next platforms (Vimeo); DistroKid (release-first workflow, stats); the periodic checks in [docs/watchlist.md](docs/watchlist.md)

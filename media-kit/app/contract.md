@@ -7,7 +7,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
 - **Every folder in the root is a song.**
 - **A name starting with `_` or `.` is ignored** — folders and files, at any level (root folders, a song's subfolders, its files). `_WeSang/` is the service folder; `_` parks anything.
 - The app reads one file of the service folder: **`_WeSang/hook-kinds.json`**, the dictionary of hook kinds (see [Hooks](#hooks)).
-- The app writes one file of the service folder: **`_WeSang/links.json`**, every song's links (see [The links registry](#the-links-registry)). Nothing else in the library is written by the app.
+- The app writes one file of the service folder: **`_WeSang/songs.json`**, what it knows about every song (see [The songs registry](#the-songs-registry)). Nothing else in the library is written by the app.
 - The app binds a song to its folder by the folder's id: renaming the folder, or anything inside it, keeps the binding. Moving a song folder out of the root breaks the app's access.
 
 ## The package
@@ -73,9 +73,9 @@ Where the song lives that the app does not publish to itself: a page someone mad
 - **The app's database is the main copy** of these links. Load from the package in the app shows each: new (added at once when applied), the same, another page than the song's (replaced only when Eugene ticks it), or only in the app (kept: **a link left out of the package is never removed**). Removing a link is done by hand in the app.
 - Platforms the app publishes to itself (YouTube, TikTok, Instagram, Facebook) are not listed here: the app knows their links from publishing.
 
-## The links registry
+## The songs registry
 
-**`_WeSang/links.json` is written by the app only, from its database; never edit it** (it is overwritten). Read it to find a song's video or page instead of searching the web. To add a link the app does not know, list it in the song's package (`links`, above).
+**`_WeSang/songs.json` is written by the app only, from its database; never edit it** (it is overwritten). It holds what the app knows about each song and the library does not: the release as the stores have it, where the song is published, and the texts exactly as published (assembled from the package by the app's templates). Read it instead of searching the web — for a song's video or page, or to fill in an upload form (SoundCloud's metadata: ISRC, barcode, label, ℗ line, release date, genre…). To add a link the app does not know, list it in the song's package (`links`, above).
 
 ```json
 {
@@ -84,20 +84,47 @@ Where the song lives that the app does not publish to itself: a page someone mad
   "updatedAt": "2026-11-02T06:40:00Z",
   "songs": [
     {
-      "title": "Mr. Handyman",
-      "folder": "Mr Handyman",
+      "title": "I’m Ready",
+      "folder": "I'm Ready",
       "onSite": true,
+      "release": {
+        "isrc": "QTA872617618",
+        "upc": "700200698860",
+        "copyright": "℗ 2026 13601550 Records DK",
+        "label": "13601550 Records DK",
+        "releaseTitle": "I'm Ready - Single",
+        "recordType": "single",
+        "releaseDate": "2026-10-27",
+        "genre": "Pop",
+        "durationMs": 214840,
+        "explicit": false,
+        "stores": [{ "store": "apple", "url": "https://music.apple.com/us/album/…" }, { "store": "deezer", "url": "https://www.deezer.com/track/…" }],
+        "checkedAt": "2026-11-02T18:00:00Z"
+      },
       "links": [
-        { "platform": "youtube", "url": "https://www.youtube.com/watch?v=gKLeXaVaWVM", "label": "Teaser", "visibility": "public", "checkedAt": "2026-11-02T00:10:00Z" },
-        { "platform": "hyperfollow", "url": "https://hyperfollow.com/wesang/mr-handyman", "visibility": "public" }
+        {
+          "platform": "youtube",
+          "url": "https://www.youtube.com/watch?v=…",
+          "label": "Teaser",
+          "visibility": "public",
+          "checkedAt": "2026-11-02T00:10:00Z",
+          "publishedAt": "2026-10-31T18:50:48Z",
+          "title": "I’m Ready — …",
+          "description": "…",
+          "tags": ["…"],
+          "hook": "genre"
+        },
+        { "platform": "hyperfollow", "url": "https://hyperfollow.com/wesang/im-ready", "visibility": "public", "page": { "videoId": "…", "bio": "…", "stores": ["spotify", "applemusic"], "readAt": "…" } }
       ]
     }
   ]
 }
 ```
 
-- `songs`: every song in the app, in its list's order; `folder` is the song folder's name here (null = none bound), `onSite` whether the site shows it.
-- `links`: each published post (YouTube, TikTok, Instagram, Facebook, HyperFollow, SoundCloud): `platform`, `url`, `label` (which clip, when there are several), `visibility` as last checked (`public`, `private`, `unlisted`, `gone`…) and when; then the song's other links for the site.
+- `songs`: every song in the app, in its list's order; `folder` is the song folder's name here (null = none bound), `onSite` whether the site shows it. **Each song's record stands on its own**: read only the song you work on (find it by `folder` or `title`).
+- `release`: null until the song has an ISRC or a UPC. The rest comes from the app's last check of the stores (Apple Music first, then Deezer; every store gets it from DistroKid) — `checkedAt` null = never checked, and any field may be null when no store said it. `copyright` is the full ℗ line, `label` the label alone. The stores' facts are kept, not followed: after a change at DistroKid (a new label) the app checks again on request.
+- `links`: each published post (YouTube, TikTok, Instagram, Facebook, HyperFollow, SoundCloud): `platform`, `url`, `label` (which clip, when there are several), `visibility` as last checked (`public`, `private`, `unlisted`, `gone`…) and when, `publishedAt`; for the platforms the app publishes to, the texts as published — `title` (YouTube's; elsewhere the title is the caption's first line), `description` (the whole caption), `tags`, `hook` (the hook's kind the title uses); for a read page (HyperFollow), `page`: its video, bio and store links when last read. Then the song's other links for the site (`platform`, `url`).
+- A field with nothing to say is left out. New fields may be added (the same `version`); `version` changes only when a field changes its meaning or goes.
 - Written once a day (after the app checks the HyperFollow pages) and on request in the app, only when something changed.
 
 ## Hooks

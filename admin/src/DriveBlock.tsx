@@ -61,17 +61,17 @@ function RootFolderForm({ settings, onSaved, close }: { settings: SiteSettings; 
 }
 
 /**
- * `_WeSang/links.json`, every song's links for the library's agents: written once a day, or now from here; only when
+ * `_WeSang/songs.json`, what the app knows about every song (release, links, published texts) for the library's agents: written once a day, or now from here; only when
  * what it says changed. The one file the service account writes (Editor on it alone).
  */
-function LinksRegistryRow() {
+function SongsRegistryRow() {
   const [state, setState] = useState<string | null>(null)
   const [isWriting, setWriting] = useState(false)
 
   async function write() {
     setWriting(true)
     try {
-      const result = await api.writeLinksRegistry()
+      const result = await api.writeSongsRegistry()
       setState(result.written ? `✓ Written: ${result.songs} songs.` : (result.reason ?? 'Not written.'))
     } catch (cause) {
       setState(`⚠ ${cause instanceof Error ? cause.message : 'Could not write it.'}`)
@@ -83,7 +83,7 @@ function LinksRegistryRow() {
   return (
     <div className="drive-registry">
       <span className="editor-hint">
-        <code className="package-code">_WeSang/links.json</code>: every song's links for the library's agents, written once a day.
+        <code className="package-code">_WeSang/songs.json</code>: every song's release, links and published texts for the library's agents, written once a day.
       </span>
       <Button variant="secondary" onPress={() => void write()} isDisabled={isWriting}>
         {isWriting ? 'Writing…' : 'Write now'}
@@ -158,7 +158,7 @@ export function DriveBlock({ settings, onSettingsChange }: DriveBlockProps) {
           )}
         </div>
       )}
-      {status?.root && <LinksRegistryRow />}
+      {status?.root && <SongsRegistryRow />}
     </>
   )
 }

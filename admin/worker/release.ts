@@ -23,13 +23,18 @@ async function deezer(isrc: string): Promise<ReleaseStore> {
       error?: { code?: number; message?: string }
       title?: string
       link?: string
+      duration?: number
+      explicit_lyrics?: boolean
+      release_date?: string
       artist?: { name?: string }
-      album?: { id?: number; cover_medium?: string; cover_small?: string }
+      album?: { id?: number; title?: string; cover_medium?: string; cover_small?: string }
     }
     // 800: no data — not (or not yet) on Deezer.
     if (data.error) return data.error.code === 800 ? missingStore('deezer', 'isrc') : missingStore('deezer', 'isrc', data.error.message ?? 'error')
-    // The label lives on the album; without it the track is still found.
-    const album = data.album?.id ? await deezerGet<{ label?: string }>(`album/${data.album.id}`).catch(() => null) : null
+    // The label, the type and the genre live on the album; without it the track is still found.
+    const album = data.album?.id
+      ? await deezerGet<{ label?: string; record_type?: string; genres?: { data?: Array<{ name?: string }> } }>(`album/${data.album.id}`).catch(() => null)
+      : null
     return {
       store: 'deezer',
       by: 'isrc',
@@ -39,6 +44,12 @@ async function deezer(isrc: string): Promise<ReleaseStore> {
       coverUrl: data.album?.cover_medium ?? data.album?.cover_small ?? null,
       url: data.link ?? null,
       copyright: album?.label ?? null,
+      releaseTitle: data.album?.title ?? null,
+      recordType: album?.record_type ?? null,
+      releaseDate: data.release_date ?? null,
+      genre: album?.genres?.data?.[0]?.name ?? null,
+      durationMs: data.duration ? data.duration * 1000 : null,
+      explicit: data.explicit_lyrics ?? null,
     }
   } catch (error) {
     return missingStore('deezer', 'isrc', error instanceof Error ? error.message : String(error))

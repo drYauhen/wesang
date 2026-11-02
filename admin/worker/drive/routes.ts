@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { settingsFromRows, type DriveStatus, type ErrorResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
 import { DriveError, DriveNotConfiguredError, rootFolders, serviceAccount } from './google-drive.ts'
-import { writeLinksRegistry } from './links-registry.ts'
+import { writeSongsRegistry } from './songs-registry.ts'
 
 export const drive = new Hono<{ Bindings: Env; Variables: AccessVariables }>()
 
@@ -11,10 +11,10 @@ async function rootId(db: D1Database) {
   return settingsFromRows(results).driveRootFolder
 }
 
-/** Writes `_WeSang/links.json` now (also once a day, after the HyperFollow pages): only when what it says changed. */
-drive.post('/links-registry', async (c) => {
+/** Writes `_WeSang/songs.json` now (also once a day, after the HyperFollow pages): only when what it says changed. */
+drive.post('/songs-registry', async (c) => {
   try {
-    return c.json(await writeLinksRegistry(c.env))
+    return c.json(await writeSongsRegistry(c.env))
   } catch (error) {
     return c.json<ErrorResponse>({ error: error instanceof Error ? error.message : String(error) }, error instanceof DriveNotConfiguredError ? 412 : 502)
   }

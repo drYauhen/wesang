@@ -167,33 +167,6 @@ export interface LinkPage {
   unfinished: boolean
 }
 
-/** The library's registry of every song's links, written by the app only (`_WeSang/links.json`). */
-export const LINKS_REGISTRY_FILE = 'links.json'
-
-export interface LinksRegistry {
-  version: 1
-  /** Who writes it and where to add a link instead. */
-  note: string
-  updatedAt: string
-  /** In the songs list's order. */
-  songs: Array<{
-    title: string
-    /** The song's Drive folder (its name), null = none bound. */
-    folder: string | null
-    /** Shown on the site. */
-    onSite: boolean
-    /** Published posts (their platform, page, clip label, visibility as last checked), then the site links no post holds. */
-    links: Array<{ platform: string; url: string; label?: string; visibility?: string; checkedAt?: string }>
-  }>
-}
-
-export interface LinksRegistryResult {
-  written: boolean
-  /** Why not written. */
-  reason?: string
-  songs?: number
-}
-
 /** How a post's link got here. */
 export type LinkSource = 'api' | 'hand' | 'package' | 'search'
 
