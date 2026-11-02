@@ -1,5 +1,6 @@
 import type {
   AdminItem,
+  CadenceFacts,
   ClipKind,
   HookKind,
   AdminItemListResponse,
@@ -114,6 +115,7 @@ export const api = {
   backfillFrames: () => request<{ candidates: number; filled: number }>('/frames/backfill', { method: 'POST' }),
   postReach: async () => (await request<{ posts: PostReach[] }>('/post-reach')).posts,
   linkPages: async () => (await request<{ pages: LinkPage[] }>('/link-pages')).pages,
+  cadence: () => request<CadenceFacts>('/cadence'),
   backfillSmallCovers: () => request<{ candidates: number; filled: number }>('/small-covers/backfill', { method: 'POST' }),
   linkPreview: async (url: string) =>
     (await request<LinkPreviewResponse>('/link-preview', { method: 'POST', body: json({ url }) })).preview,

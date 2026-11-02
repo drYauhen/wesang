@@ -1,6 +1,7 @@
 // Site settings: edited in the admin, read by the public site without a redeploy.
 
 import type { Validation } from './admin.ts'
+import { cadenceFrom, DEFAULT_CADENCE, type CadenceSettings } from './cadence.ts'
 import { CLIP_KINDS, CLOSING_LINE_MAX, DEFAULT_CLOSING_LINES, type ClipKind } from './clip.ts'
 import { DESCRIPTION_LINK_LINE_DEFAULT } from './description.ts'
 import { TITLE_TEMPLATE_DEFAULT } from './hooks.ts'
@@ -54,6 +55,8 @@ export interface SiteSettings {
   driveRootFolder: string | null
   /** Per platform: the options a new tab starts with (over the platform's own defaults). */
   postDefaults: Record<string, OptionValues>
+  /** The publishing reminder's rules (docs/posting-cadence.md). */
+  cadence: CadenceSettings
 }
 
 /** What the public site may know: only what it uses. */
@@ -108,6 +111,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   postDefaults: {},
   templates: Object.fromEntries(TEMPLATE_KEYS.map((key) => [key, defaultTemplate(key)])),
   closingLines: { ...DEFAULT_CLOSING_LINES },
+  cadence: DEFAULT_CADENCE,
 }
 
 export const DESCRIPTION_TEMPLATE_MAX = 2000
@@ -202,6 +206,7 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
   if (typeof parsed.deezerArtist === 'string') settings.deezerArtist = normalizeDeezerArtist(parsed.deezerArtist)
   if (typeof parsed.driveRootFolder === 'string') settings.driveRootFolder = normalizeDriveFolder(parsed.driveRootFolder)
   settings.postDefaults = postDefaultsFrom(parsed.postDefaults, {})
+  settings.cadence = cadenceFrom(parsed.cadence, {})
   // Before templates per platform there was one for all (descriptionTemplate / descriptionLinkLine). Every settings save
   // wrote it, so only a template that differs from the old defaults was really chosen: then it is the starting point.
   const OLD_DEFAULTS = ['{body}\n\n{links}', '{body}\n\n{links}\n\n{hashtags}', DESCRIPTION_LINK_LINE_DEFAULT]
@@ -281,9 +286,10 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
     else closingLines[kind.id] = line
   }
   const postDefaults = postDefaultsFrom(data.postDefaults, errors)
+  const cadence = cadenceFrom(data.cadence, errors)
   if (Object.keys(errors).length > 0) return { ok: false, errors }
   return {
     ok: true,
-    value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, facebookPage, deezerArtist, templates, closingLines, driveRootFolder, postDefaults },
+    value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, facebookPage, deezerArtist, templates, closingLines, driveRootFolder, postDefaults, cadence },
   }
 }

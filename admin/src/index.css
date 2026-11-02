@@ -1183,3 +1183,45 @@ body {
 .link-pages-result {
   color: var(--ws-text-muted);
 }
+
+/* Settings → Publishing reminders: the rule for all, then a row per platform with its own numbers. */
+.cadence-form {
+  max-width: 720px;
+}
+
+.cadence-defaults {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--ws-space-3);
+}
+
+.cadence-platforms {
+  display: grid;
+  gap: var(--ws-space-2);
+}
+
+.cadence-platform {
+  display: grid;
+  grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--ws-space-3);
+}
+
+.cadence-platform-name {
+  padding-bottom: var(--ws-space-2);
+  font-weight: var(--ws-font-weight-medium);
+}
+
+/* The publishing reminder, under the admin's header. */
+.cadence-bar {
+  margin-block: var(--ws-space-3);
+}
+
+.cadence-bar-list {
+  margin: 0;
+  padding-left: var(--ws-space-4);
+}
+
+.cadence-bar-item {
+  margin: 0;
+}

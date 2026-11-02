@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Select } from '@wesang/ui'
 import { FRAME_SPEEDS, type FrameSpeedId, type SiteSettings } from '@wesang/shared'
 import { api, type Platform } from './api'
+import { CadenceBlock } from './CadenceBlock'
 import { ClosingLinesBlock } from './ClosingLinesBlock'
 import { DriveBlock } from './DriveBlock'
 import { PlatformsBlock } from './PlatformsBlock'
@@ -81,6 +82,8 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
       </p>
 
       <ClosingLinesBlock settings={settings} onSettingsChange={setSettings} />
+
+      <CadenceBlock settings={settings} onSettingsChange={setSettings} />
 
       <DriveBlock settings={settings} onSettingsChange={setSettings} />
 

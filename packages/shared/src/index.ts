@@ -1,5 +1,6 @@
 // Public API of @wesang/shared.
 export * from './admin.ts'
+export * from './cadence.ts'
 export * from './clip.ts'
 export * from './description.ts'
 export * from './distribute.ts'

@@ -3,6 +3,7 @@ import { Outlet, useHref, useLocation, useNavigate, type NavigateOptions } from 
 import { Button, RouterProvider, ToastRegion, ToggleButton, ToggleButtonGroup } from '@wesang/ui'
 import type { AdminData } from './adminData'
 import { api, type AdminItem, type Platform } from './api'
+import { CadenceBar } from './CadenceBar'
 import { SessionEndedDialog } from './SessionEndedDialog'
 import { toasts } from './toasts'
 
@@ -102,6 +103,7 @@ export function App() {
             </Button>
           </div>
         )}
+        {data && <CadenceBar />}
         {data && <Outlet context={data} />}
         <ToastRegion queue={toasts} />
         <SessionEndedDialog />

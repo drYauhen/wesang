@@ -22,7 +22,7 @@ This file = the core: what the project is, the working rules, the stack. The det
 | [docs/admin.md](docs/admin.md) | The admin Worker: Access, routing, items, publish / hide, new song from a platform, covers |
 | [docs/publishing.md](docs/publishing.md) | The song page tabs, posts, YouTube / TikTok / Instagram (OAuth, delivery, checks, updates), templates |
 | [docs/statistics.md](docs/statistics.md) | Collection (Cron, snapshots, YouTube days) and the song's Statistics |
-| [docs/posting-cadence.md](docs/posting-cadence.md) | How often to publish per platform (research, Nov 2026): what the platforms say, the data, our proposed cadence — the ground for a platform reminder (not built) |
+| [docs/posting-cadence.md](docs/posting-cadence.md) | How often to publish per platform (research, Nov 2026): what the platforms say, the data, the publishing reminder built on it (a bar in the admin, rules in Settings) |
 | [docs/registry.md](docs/registry.md) | The compatibility registry of platform limits and its audit |
 | [docs/google-drive.md](docs/google-drive.md) | The songs' videos on Google Drive: service account, binding, player, publishing from Drive |
 | [media-kit/app/contract.md](media-kit/app/contract.md) | **The contract with the media library** (Drive `WeSang_Media`): the only rules the code relies on — `_` / `.` ignored, where the package is, its fields v1, video names. Synced to Drive as `_WeSang/app/` (`npm run media-kit:sync`); change it together with the code |

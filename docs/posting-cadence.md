@@ -1,6 +1,6 @@
 # Posting cadence: how often to publish, per platform
 
-Research, Nov 2026. Nothing built yet: this is the ground for a **platform reminder** (Eugene, 2026-11-02) — across all songs, per platform: "nothing on YouTube for 4 days, publish something" and "4 posts on TikTok today, spread them out". Songs are not the point here; each platform's own rhythm is.
+Research, Nov 2026, and the **publishing reminder** built on it (Eugene, 2026-11-02; [below](#the-reminder-built)) — across all songs, per platform: "nothing on YouTube for 4 days, publish something" and "3 on TikTok today, spread them out". Songs are not the point here; each platform's own rhythm is.
 
 ## What the evidence is worth
 
@@ -25,31 +25,39 @@ What the platforms do say, as far as it can be traced:
 
 No platform says that several posts on one day are penalised, and none was found suppressing it (Instagram fixed Stories clipping each other; Trial Reels have a daily cap; duplicate uploads are suppressed — different things). The argument is softer and still sound: **posts on the same day compete for the same followers' attention and the same test audience**, and a burst followed by silence gives each post less than the same posts spread out. Blogs agree on "spread, don't batch"; it is reasoning, not a measured penalty.
 
-## Proposed cadence (ours to adjust)
+## What the research suggests, per platform
 
-For an account our size (new, small, music, one person). "Gap" = days since the last post on that platform, across all songs.
+For an account our size (new, small, music, one person):
 
-| Platform | What | Aim | Remind after a gap of | Warn above, same day |
-| --- | --- | --- | --- | --- |
-| TikTok | any video | 3–5 a week | 3 days | 2 |
-| Instagram | Reels | 3–5 a week | 3 days | 2 |
-| Facebook | Page Reels | 2–3 a week | 4 days | 2 |
-| YouTube | Shorts | 3–5 a week | 3 days | 2 |
-| YouTube | long videos (a full clip) | when there is one; every 2–4 weeks is plenty | — (no reminder) | 1 |
-| SoundCloud | tracks | the back catalogue at once, then each new release | 14 days; better: a released song not there yet | — |
-| HyperFollow | release pages | Eugene decides: follows the releases | — | — |
+| Platform | Aim | A gap worth a reminder | Too much on one day |
+| --- | --- | --- | --- |
+| TikTok, Instagram Reels, YouTube Shorts | 3–5 a week | 3 days | more than 2 |
+| Facebook Page Reels | 2–3 a week | 3–4 days | more than 2 |
+| YouTube long videos (a full clip) | when there is one; every 2–4 weeks is plenty | — | more than 1 |
+| SoundCloud | the back catalogue at once, then each new release | 14 days (the window) | more than 1 |
+| HyperFollow | follows the releases: Eugene decides | — | — |
 
-Notes on the table:
-- **Shorts and long videos are separate rhythms** on YouTube: a Short is the routine, a long video an event. A long video does not reset the Shorts gap, nor the other way round (a reminder about one says nothing of the other).
 - The reminder is a nudge, not a rule: YouTube says a break does not hurt, so the cost of a gap is lost chances, not a penalty. Better a good post a day late than a weak one on time.
-- "Same day" = the platform's own day is unknowable; our local day (Eugene's time zone) is good enough. Two a day is allowed, the warning starts at the third (one for a long video or a SoundCloud track).
-- A reminder should also come **the other way**: the platforms' own stats (views per post) will tell whether more posts mean more views for us, not for Buffer's median account. Re-read this table once a month of statistics exists per platform.
-- **SoundCloud: a catalogue first** (Eugene, 2026-11-02). A profile with one track gives a visitor who liked it nothing to follow; a base of tracks is worth more than spreading the 14-day windows. So the released songs go up together (playlists, the strongest in Spotlight), and from then on each new release keeps the window filled (releases come more often than every two weeks). No same-day warning there. If a reserve is ever wanted: upload as private and make public later — the window counts from going public.
-- Cross-posting the same clip to TikTok, Reels, Facebook and Shorts on one day is fine: each is a different platform's audience. The warning is per platform.
+- Two a day is fine; the warning starts at the third. Cross-posting the same clip to TikTok, Reels, Facebook and Shorts on one day is fine too: each is another platform's audience.
+- **SoundCloud: a catalogue first** (Eugene, 2026-11-02). A profile with one track gives a visitor who liked it nothing to follow; a base of tracks is worth more than spreading the 14-day windows. So the released songs go up together (playlists, the strongest in Spotlight) — the reminder's warnings are ignored on purpose then —, and from then on each new release keeps the window filled. If a reserve is ever wanted: upload as private and make public later — the window counts from going public.
+- **Our own statistics should overrule all this**: views per post will tell whether more posts mean more views for us, not for Buffer's median account. Re-read the rules once a few months of statistics exist per platform (also on the [watchlist](watchlist.md#posting-cadence)).
 
-## For the reminder (when it is built)
+## The reminder (built)
 
-What it needs, all already in the database: `posts.published_at` and `platform` (published posts; YouTube's Short / long from `clip_kind` or the video's shape), plus scheduled YouTube uploads (`publishAt` in the future counts on its day). Open: where it shows (the admin's songs list header? a push — the Worker cannot push to the phone without a channel: email, Telegram bot, Web Push to an installed admin PWA), how it is silenced (a platform on pause), and whether drafts ready to send should be offered ("Starlight's TikTok is ready"). To decide in a brief.
+**One rule for every platform, an own one only where the rhythm really differs** (Eugene: the research's numbers are close enough not to split them). The rules are settings, not code: **Settings → Publishing reminders** (`CadenceBlock.tsx`; `cadence` in `SiteSettings`, `packages/shared/src/cadence.ts`). Defaults (`DEFAULT_CADENCE`):
+
+| | Remind after (days) | At most a day |
+| --- | --- | --- |
+| Every platform | 3 | 2 |
+| SoundCloud | 14 | 1 |
+| HyperFollow | off | off |
+
+- `0` = off. A platform's empty field follows the rule for all; **Use the defaults** brings these back.
+- **Which platforms:** the ones we publish to and the link platforms (`CADENCE_PLATFORMS`), each only once something was published there — a platform never used says nothing.
+- **What counts:** published posts across all songs (`posts.published_at`; `GET /api/cadence`, `admin/worker/cadence.ts`: per platform the last one and those of the last two days). A gap is whole days since the last one; "today" is the browser's local day. A YouTube upload scheduled ahead counts from its own time: it closes the gap and is not today's until then. A link platform's post counts from when the app got the link (added by hand, from the package or found by the daily search), which can be later than the upload. YouTube's Shorts and long videos count together (one rule for all; the research's separate long-video rhythm was not kept).
+- **Where it shows:** a bar under the admin's header on every page (`CadenceBar.tsx`, `Banner` of `@wesang/ui`), asked again on every page change and when the tab comes back into focus. One notice per line: "Nothing on TikTok for 4 days (last Oct 29)", "3 on Instagram today: 2 a day at most — spread the rest over the next days".
+- **Closing** (×) hides what it said for **Hide when closed (hours)**, 4 by default, in that browser (`localStorage`); a new notice — another platform, or the same-day warning after a gap one — still shows.
+- Not built: a push to the phone (needs a channel: email, a Telegram bot, Web Push to an installed admin), offering drafts ready to send ("Starlight's TikTok is ready").
 
 ## Sources
 
