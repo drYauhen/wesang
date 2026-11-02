@@ -83,6 +83,38 @@
         }
       }
     },
+    "links": {
+      "type": "array",
+      "description": "The song's pages on link platforms, made by hand or by an agent (no API of ours): HyperFollow, SoundCloud. At most one per platform. The app adds a new one to the song, replaces a changed one only when Eugene confirms, and never removes one because the package left it out.",
+      "items": {
+        "type": "object",
+        "required": [
+          "platform",
+          "url"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "platform": {
+            "enum": [
+              "hyperfollow",
+              "soundcloud"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "description": "The song's own page: https://hyperfollow.com/wesang/<song>, https://soundcloud.com/<artist>/<track>. A distrokid.com/hyperfollow/… link is taken as the hyperfollow.com one."
+          },
+          "addedBy": {
+            "type": "string",
+            "description": "Who made the page or found the link: claude-app, eugene…"
+          },
+          "addedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
     "updatedAt": {
       "type": "string",
       "format": "date-time"

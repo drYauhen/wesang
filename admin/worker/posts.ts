@@ -21,6 +21,7 @@ import {
   type LinkLogEntry,
   type LinkAction,
   type LinkPage,
+  type LinkSource,
   type LinkPlatformSpec,
   type PageReading,
   type OptionValues,
@@ -204,16 +205,31 @@ posts.post('/:id/links', async (c) => {
   const url = typeof body.url === 'string' ? normalizeLink(spec, body.url) : null
   if (!url) return fail(422, 'Invalid input', { url: `Paste the ${spec.label} link, like ${spec.linkExample}` })
   if (await db.prepare('SELECT 1 FROM posts WHERE item_id = ? AND platform = ?').bind(id, spec.id).first()) return fail(409, `This song has a ${spec.label} link: use Change link.`)
+  const post = await addLinkPost(db, id, spec, url, 'hand', c.get('email'))
+  console.log(JSON.stringify({ message: 'Link added', item: id, platform: spec.id, by: c.get('email') }))
+  return c.json<{ post: Post }>({ post }, 201)
+})
+
+/** A link platform's page into the song: a published post, and the song's link (site) if there is none. */
+export async function addLinkPost(db: D1Database, itemId: string, spec: LinkPlatformSpec, url: string, source: LinkSource, addedBy: string): Promise<Post> {
   const postId = crypto.randomUUID()
   await db.batch([
     db
-      .prepare(`INSERT INTO posts (id, item_id, platform, status, remote_url, published_at, source, added_by) VALUES (?, ?, ?, 'published', ?, ${NOW}, 'hand', ?)`)
-      .bind(postId, id, spec.id, url, c.get('email')),
-    db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), id, spec.id, url),
+      .prepare(`INSERT INTO posts (id, item_id, platform, status, remote_url, published_at, source, added_by) VALUES (?, ?, ?, 'published', ?, ${NOW}, ?, ?)`)
+      .bind(postId, itemId, spec.id, url, source, addedBy),
+    db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), itemId, spec.id, url),
   ])
-  console.log(JSON.stringify({ message: 'Link added', item: id, platform: spec.id, by: c.get('email') }))
-  return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! }, 201)
-})
+  return (await loadPost(db, itemId, postId))!
+}
+
+/** Another page for a link platform's post: the song's link follows; the old one stays in the log (trigger). */
+export async function changeLinkPost(db: D1Database, post: Post, url: string, source: LinkSource, addedBy: string): Promise<Post> {
+  await db.batch([
+    db.prepare(`UPDATE posts SET remote_url = ?, source = ?, added_by = ?, ${UNSAID}, updated_at = ${NOW} WHERE id = ?`).bind(url, source, addedBy, post.id),
+    db.prepare('UPDATE item_links SET url = ? WHERE item_id = ? AND url = ?').bind(url, post.itemId, post.remoteUrl ?? ''),
+  ])
+  return (await loadPost(db, post.itemId, post.id))!
+}
 
 /** Body: { url }. Another page for a link platform's post: the song's link follows, the old one stays in the log. */
 posts.put('/:id/posts/:postId/link', async (c) => {
@@ -225,12 +241,9 @@ posts.put('/:id/posts/:postId/link', async (c) => {
   const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>
   const url = typeof body.url === 'string' ? normalizeLink(spec, body.url) : null
   if (!url) return fail(422, 'Invalid input', { url: `Paste the ${spec.label} link, like ${spec.linkExample}` })
-  await db.batch([
-    db.prepare(`UPDATE posts SET remote_url = ?, source = 'hand', added_by = ?, ${UNSAID}, updated_at = ${NOW} WHERE id = ?`).bind(url, c.get('email'), post.id),
-    db.prepare('UPDATE item_links SET url = ? WHERE item_id = ? AND url = ?').bind(url, id, post.remoteUrl ?? ''),
-  ])
+  const changed = await changeLinkPost(db, post, url, 'hand', c.get('email'))
   console.log(JSON.stringify({ message: 'Link changed', item: id, platform: spec.id, by: c.get('email') }))
-  return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })
+  return c.json<{ post: Post }>({ post: changed })
 })
 
 /** The changes of a post's link, newest first. */
@@ -685,6 +698,15 @@ export async function linkPosts(db: D1Database, read: boolean): Promise<Post[]> 
   const { results } = await db
     .prepare(`SELECT * FROM posts WHERE status = 'published' AND platform IN (${platforms.map(() => '?').join(', ')}) ORDER BY visibility_checked_at IS NOT NULL, visibility_checked_at`)
     .bind(...platforms)
+    .all<PostRow>()
+  return results.map(toPost)
+}
+
+/** A song's link platforms' posts (one per platform). */
+export async function songLinkPosts(db: D1Database, itemId: string): Promise<Post[]> {
+  const { results } = await db
+    .prepare(`SELECT * FROM posts WHERE item_id = ? AND status = 'published' AND platform IN (${LINK_PLATFORMS.map(() => '?').join(', ')}) ORDER BY created_at`)
+    .bind(itemId, ...LINK_PLATFORMS.map((spec) => spec.id))
     .all<PostRow>()
   return results.map(toPost)
 }

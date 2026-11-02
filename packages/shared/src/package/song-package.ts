@@ -7,6 +7,7 @@
 
 import type { Validation } from '../admin.ts'
 import { hookErrors, type HookKind, type SongHook } from '../hooks.ts'
+import { linkPlatform, normalizeLink } from '../links.ts'
 
 export const SONG_PACKAGE_VERSION = 1
 /** Tags per song (media-kit/app/contract.md; Instagram takes 5 hashtags). */
@@ -24,8 +25,20 @@ export interface SongPackage {
     /** Optional additions to the title, of kinds from _WeSang/hook-kinds.json; the first is a post's default. */
     hooks?: SongHook[]
   }
+  /** Where the song lives beyond our own publishing: link platforms' pages made by hand or by an agent (HyperFollow…). */
+  links?: PackageLink[]
   updatedAt?: string
   updatedBy?: string
+}
+
+/** A song's page on a link platform, as the package lists it: one per platform. */
+export interface PackageLink {
+  /** A link platform's id (LINK_PLATFORMS): `hyperfollow`, `soundcloud`. */
+  platform: string
+  url: string
+  /** Who made the page or found the link (`claude-app`, `eugene`…), when. */
+  addedBy?: string
+  addedAt?: string
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -45,7 +58,7 @@ export function validateSongPackage(raw: unknown, hookKinds?: string[]): Validat
     if (object[key] !== undefined && typeof object[key] !== 'string') errors[`${path}.${key}`] = 'Text expected.'
   }
 
-  allowed(raw, ['$schema', 'version', 'song', 'updatedAt', 'updatedBy'], '')
+  allowed(raw, ['$schema', 'version', 'song', 'links', 'updatedAt', 'updatedBy'], '')
   if (raw.version !== SONG_PACKAGE_VERSION) errors.version = `Version ${SONG_PACKAGE_VERSION} expected.`
   for (const key of ['updatedAt', 'updatedBy']) text(raw, key, '')
 
@@ -60,8 +73,35 @@ export function validateSongPackage(raw: unknown, hookKinds?: string[]): Validat
     if (song.hooks !== undefined) Object.assign(errors, hookErrors(song.hooks, 'song.hooks', hookKinds))
   }
 
+  if (raw.links !== undefined) Object.assign(errors, linkErrors(raw.links))
+
   if (Object.keys(errors).length > 0) return { ok: false, errors }
   return { ok: true, value: raw as unknown as SongPackage }
+}
+
+/** The package's links: each of a link platform, a song's page on it, at most one per platform. */
+function linkErrors(links: unknown): Record<string, string> {
+  if (!Array.isArray(links)) return { links: 'A list expected.' }
+  const errors: Record<string, string> = {}
+  const seen = new Set<string>()
+  links.forEach((link, index) => {
+    const path = `links.${index}`
+    if (!isObject(link)) {
+      errors[path] = 'An object expected: { "platform", "url" }.'
+      return
+    }
+    for (const key of Object.keys(link)) if (!['platform', 'url', 'addedBy', 'addedAt'].includes(key)) errors[`${path}.${key}`] = 'Unknown field.'
+    for (const key of ['addedBy', 'addedAt']) if (link[key] !== undefined && typeof link[key] !== 'string') errors[`${path}.${key}`] = 'Text expected.'
+    const spec = typeof link.platform === 'string' ? linkPlatform(link.platform) : undefined
+    if (!spec) {
+      errors[`${path}.platform`] = 'Not a link platform the app knows (hyperfollow, soundcloud).'
+      return
+    }
+    if (seen.has(spec.id)) errors[`${path}.platform`] = `A second ${spec.label} link: one per platform.`
+    seen.add(spec.id)
+    if (typeof link.url !== 'string' || !normalizeLink(spec, link.url)) errors[`${path}.url`] = `Not a song's ${spec.label} page, like ${spec.linkExample}`
+  })
+  return errors
 }
 
 /** Where a package was read from, and what it says (or why it cannot be used). */
@@ -77,6 +117,40 @@ export interface SongPackageResponse {
   hookKinds: HookKind[] | null
   /** Why the dictionary could not be read, if so. */
   hookKindsError?: string
+  /** The package's links against the song's (a song's package only; New song from a folder leaves it out). */
+  links?: PackageLinkChange[]
+}
+
+/**
+ * A link platform as the package and the song have it:
+ *   new            — in the package, not in the song yet: added
+ *   same           — both, the same page
+ *   changed        — both, another page: the song's is replaced only when confirmed
+ *   not-in-package — in the song only: kept (nothing is removed because a package left it out)
+ */
+export interface PackageLinkChange {
+  platform: string
+  change: 'new' | 'same' | 'changed' | 'not-in-package'
+  /** The package's page (normalized); absent for not-in-package. */
+  url?: string
+  /** The song's page now; absent for new. */
+  current?: string
+}
+
+/** Compares the package's links with the song's (its link platforms' posts). */
+export function packageLinkChanges(links: PackageLink[] | undefined, song: Array<{ platform: string; url: string }>): PackageLinkChange[] {
+  const changes: PackageLinkChange[] = []
+  for (const link of links ?? []) {
+    const spec = linkPlatform(link.platform)
+    const url = spec && normalizeLink(spec, link.url)
+    if (!spec || !url) continue
+    const current = song.find((own) => own.platform === spec.id)?.url
+    // The song's page as stored may be another address of the same page (distrokid.com/hyperfollow/… → hyperfollow.com/…).
+    const same = current !== undefined && (normalizeLink(spec, current) ?? current) === url
+    changes.push(current === undefined ? { platform: spec.id, change: 'new', url } : { platform: spec.id, change: same ? 'same' : 'changed', url, current })
+  }
+  for (const own of song) if (!changes.some((change) => change.platform === own.platform)) changes.push({ platform: own.platform, change: 'not-in-package', current: own.url })
+  return changes
 }
 
 /** The package among a folder's files: the one JSON without a role in brackets (`Mr Handyman.json`). */

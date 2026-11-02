@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
-import { fileRole, HOOK_KINDS_FILE, isPackageFileName, parseHookKinds, settingsFromRows, validateSongPackage, type DriveFolderContents, type HookKind, type SongPackageResponse, type DriveSongFolder, type DriveFolderCoversResponse, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
+import { fileRole, HOOK_KINDS_FILE, isPackageFileName, linkPlatform, packageLinkChanges, parseHookKinds, settingsFromRows, validateSongPackage, type DriveFolderContents, type HookKind, type Post, type SongPackageResponse, type DriveSongFolder, type DriveFolderCoversResponse, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
+import { addLinkPost, changeLinkPost, songLinkPosts } from '../posts.ts'
 import { childByName, DriveError, DriveNotConfiguredError, driveStream, driveThumbnail, folderCoverFiles, fileText, folderImages, folderInfo, folderTextFiles, folderVideos, rootFolders } from './google-drive.ts'
 
 // A song's videos on Drive: the folder it is bound to and the files confirmed
@@ -318,18 +319,59 @@ async function readPackage(env: Env, folder: { id: string; name: string }, check
 /** The pictures of a song folder whose role is `Cover` ("Off Duty [Cover].jpg"), by name. */
 const folderCovers = async (env: Env, folderId: string) => (await folderImages(env, folderId)).filter((image) => fileRole(image.name)?.toLowerCase() === 'cover')
 
+/** The song's package (its bound folder's), with its links against the song's. */
+async function songPackage(env: Env, itemId: string): Promise<SongPackageResponse | null> {
+  const item = await env.DB.prepare(`SELECT drive_folder_id, drive_folder_name FROM items WHERE id = ? AND kind = 'song'`)
+    .bind(itemId)
+    .first<{ drive_folder_id: string | null; drive_folder_name: string | null }>()
+  if (!item) return null
+  if (!item.drive_folder_id) return { folder: null, file: null, package: null, errors: null, hookKinds: null }
+  const read = await readPackage(env, { id: item.drive_folder_id, name: item.drive_folder_name ?? '' }, true)
+  if (!read.package) return read
+  const own = (await songLinkPosts(env.DB, itemId)).flatMap((post) => (post.remoteUrl ? [{ platform: post.platform, url: post.remoteUrl }] : []))
+  return { ...read, links: packageLinkChanges(read.package.links, own) }
+}
+
 /** The song package (`<song>.json`) in the song's bound folder, parsed and checked. */
 driveSongs.get('/items/:id/package', async (c) => {
-  const item = await c.env.DB.prepare(`SELECT drive_folder_id, drive_folder_name FROM items WHERE id = ? AND kind = 'song'`)
-    .bind(c.req.param('id'))
-    .first<{ drive_folder_id: string | null; drive_folder_name: string | null }>()
-  if (!item) return fail(404, 'No such song.')
-  if (!item.drive_folder_id) return c.json<SongPackageResponse>({ folder: null, file: null, package: null, errors: null, hookKinds: null })
   try {
-    return c.json<SongPackageResponse>(await readPackage(c.env, { id: item.drive_folder_id, name: item.drive_folder_name ?? '' }, true))
+    const read = await songPackage(c.env, c.req.param('id'))
+    return read ? c.json<SongPackageResponse>(read) : fail(404, 'No such song.')
   } catch (error) {
     return driveFail(error)
   }
+})
+
+/**
+ * Body: { replace: [platform…] }. The package's links into the song, read again from Drive here (so `source` =
+ * package means it): a new one is added, a changed one replaced only when its platform is in `replace`; none removed.
+ */
+driveSongs.post('/items/:id/package-links', async (c) => {
+  const id = c.req.param('id')
+  const body = ((await c.req.json().catch(() => null)) ?? {}) as { replace?: unknown }
+  const replace = Array.isArray(body.replace) ? body.replace.filter((platform): platform is string => typeof platform === 'string') : []
+  let read: SongPackageResponse | null
+  try {
+    read = await songPackage(c.env, id)
+  } catch (error) {
+    return driveFail(error)
+  }
+  if (!read) return fail(404, 'No such song.')
+  if (!read.package) return fail(422, read.errors ? `${read.file?.name ?? 'The package'} cannot be used.` : 'The song has no package.')
+  const db = c.env.DB
+  const own = await songLinkPosts(db, id)
+  const posts: Post[] = []
+  for (const change of read.links ?? []) {
+    const spec = linkPlatform(change.platform)
+    const link = read.package.links?.find((candidate) => candidate.platform === change.platform)
+    if (!spec || !change.url || !link) continue
+    const addedBy = link.addedBy ?? read.package.updatedBy ?? c.get('email')
+    if (change.change === 'new') posts.push(await addLinkPost(db, id, spec, change.url, 'package', addedBy))
+    const post = own.find((candidate) => candidate.platform === change.platform)
+    if (change.change === 'changed' && post && replace.includes(change.platform)) posts.push(await changeLinkPost(db, post, change.url, 'package', addedBy))
+  }
+  console.log(JSON.stringify({ message: 'Package links applied', item: id, posts: posts.map((post) => post.platform), by: c.get('email') }))
+  return c.json<{ posts: Post[] }>({ posts })
 })
 
 /** All a new song can take from a folder of the root: its package, videos and covers (New song → From a Drive folder). */

@@ -79,6 +79,7 @@ export const api = {
   me: () => request<{ email: string }>('/me'),
 
   items: async () => (await request<AdminItemListResponse>('/items')).items,
+  item: async (id: string) => (await request<AdminItemResponse>(`/items/${id}`)).item,
   createItem: async (input: ItemInput) =>
     (await request<AdminItemResponse>('/items', { method: 'POST', body: json(input) })).item,
   updateItem: async (id: string, input: ItemInput) =>
@@ -202,6 +203,9 @@ export const api = {
   bindSongVideos: (itemId: string, folderId: string, fileIds: string[]) =>
     request<{ ok: true }>(`/items/${itemId}/videos`, { method: 'PUT', body: json({ folderId, fileIds }) }),
   songPackage: (itemId: string) => request<SongPackageResponse>(`/items/${itemId}/package`),
+  /** The package's links into the song (read again from Drive by the server); `replace`: the changed ones confirmed. */
+  applyPackageLinks: async (itemId: string, replace: string[]) =>
+    (await request<{ posts: Post[] }>(`/items/${itemId}/package-links`, { method: 'POST', body: json({ replace }) })).posts,
   driveFolderContents: (folderId: string) => request<DriveFolderContents>(`/drive/folders/${encodeURIComponent(folderId)}/contents`),
   /** A cover picture of the song's bound folder, as a file (to shrink and upload). */
   driveCoverFile: async (itemId: string, cover: { fileId: string; name: string; mimeType: string }) => {

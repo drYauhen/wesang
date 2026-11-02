@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { BrandIcon, Button, Form, MenuItem, MoreMenu, Select, Switch, TextField } from '@wesang/ui'
-import { VIDEO_LANGUAGES, validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, type ItemKind, type LinkInput } from '@wesang/shared'
+import { VIDEO_LANGUAGES, validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, type ItemKind, type LinkInput, type Post } from '@wesang/shared'
 import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview, type Platform } from './api'
 import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
@@ -24,6 +24,8 @@ interface ItemEditorProps {
   showHeading?: boolean
   /** Told whether the form differs from the saved item (a song page marks its tab). */
   onDirtyChange?: (dirty: boolean) => void
+  /** Posts the song got from here (Load from the package → its links): the song page adds them to its tabs. */
+  onPostsChange?: (posts: Post[]) => void
 }
 
 const KIND_OPTIONS = [
@@ -75,7 +77,7 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
       }
 }
 
-export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange, onCancel, showHeading = true, onDirtyChange }: ItemEditorProps) {
+export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange, onCancel, showHeading = true, onDirtyChange, onPostsChange }: ItemEditorProps) {
   const [draft, setDraft] = useState(() => toDraft(item, defaultKind))
   const [tagsText, setTagsText] = useState(() => draft.tags.join(', '))
 
@@ -292,6 +294,7 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
               update({ title: fields.title, description: fields.description, language: fields.language, audioLanguage: fields.audioLanguage, hooks: fields.hooks })
               setTagsText(fields.tags.join(', '))
             }}
+            onLinksApplied={(posts) => onPostsChange?.(posts)}
           />
         </div>
       )}

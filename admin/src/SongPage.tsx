@@ -89,6 +89,15 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
     if (!post) return key
     return `${platformLabel(post.platform)} ${postName(post, byPlatform.get(post.platform)?.indexOf(post) ?? 0)}`
   }
+  /**
+   * The song again after a link platform's page came in (+ Platform, the package's links): the server added the song's
+   * link (site) too, and the We Sang form merges a new link in only from the song it is given — else its Save would drop it.
+   */
+  const refreshSong = () =>
+    api
+      .item(song.id)
+      .then(onSongChange)
+      .catch(() => undefined)
   const replacePost = (next: Post) => setPosts((current) => [...(current ?? []).filter((post) => post.id !== next.id), next].sort((a, b) => a.createdAt.localeCompare(b.createdAt)))
 
   /** A new draft on a platform, filled from the saved song (the master record), as Refresh drafts would. */
@@ -223,6 +232,10 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
               onCancel={onClose}
               onItemChange={onSongChange}
               onDirtyChange={(value) => markDirty(SITE_TAB, value)}
+              onPostsChange={(changed) => {
+                changed.forEach(replacePost)
+                void refreshSong()
+              }}
               onSaved={(saved) => {
                 // Saved: stay on the song (Close leaves); the form starts again from what is saved.
                 markDirty(SITE_TAB, false)
@@ -307,6 +320,7 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
           onSave={async (url) => {
             const created = await api.addLink(song.id, addingLink.id, url)
             replacePost(created)
+            void refreshSong()
             navigate(path(addingLink.id, created.id))
           }}
         />

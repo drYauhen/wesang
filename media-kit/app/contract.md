@@ -30,6 +30,9 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
       { "kind": "story", "text": "she knows the ending before he starts" }
     ]
   },
+  "links": [
+    { "platform": "hyperfollow", "url": "https://hyperfollow.com/wesang/faster-than-light", "addedBy": "eugene" }
+  ],
   "updatedAt": "2026-10-26T12:00:00Z",
   "updatedBy": "claude-app"
 }
@@ -45,6 +48,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
 | `song.language` | | BCP-47 of the title and text (`en`) |
 | `song.audioLanguage` | | BCP-47 of what is sung, if it differs |
 | `song.hooks` | | additions to the title for the platforms, `{ "kind", "text" }`, **the first is the default** — see [Hooks](#hooks) |
+| `links` | | the song's pages on **link platforms** — made by hand or by an agent, outside the app — `{ "platform", "url", "addedBy"?, "addedAt"? }`, at most one per platform — see [Links](#links) |
 | `updatedAt`, `updatedBy` | | when and who (`claude-app`, `claude-code`, `eugene`, or the agent's name) |
 
 ### What the app does with it
@@ -57,6 +61,16 @@ The package fills the song's record in the app; every platform's post is built f
 - tags become `#Hashtags` at the end of the text on every platform — YouTube too, videos and Shorts, where they also fill its tags field: words joined, each capitalised, anything but letters and digits removed (`progressive rock` → `#ProgressiveRock`; `7/8` → `#78`);
 - the languages become YouTube's language and audio language;
 - the platforms' limits (caption length, at most 5 hashtags on Instagram…) are applied by the app.
+
+## Links
+
+Where the song lives that the app does not publish to itself: a page someone made by hand or an agent made (no API of ours). The app keeps these links, checks that the pages are there and shows them on the site; it never edits the pages.
+
+- **`platform`** is one the app knows: `hyperfollow` (the release page, `https://hyperfollow.com/wesang/<song>`; a `distrokid.com/hyperfollow/…` link is taken as that address — record the `hyperfollow.com` one), `soundcloud` (the track, `https://soundcloud.com/<artist>/<track>`). The artist's own page (`hyperfollow.com/wesang`) is no song's. Another platform, a second link for one, or a link that is not a song's page → the package is refused.
+- **`url`**: the song's own page, as it opens; a query (`?utm…`) is dropped.
+- `addedBy` / `addedAt`: who made the page or found the link, and when (else the package's `updatedBy`).
+- **The app's database is the main copy** of these links. Load from the package in the app shows each: new (added at once when applied), the same, another page than the song's (replaced only when Eugene ticks it), or only in the app (kept: **a link left out of the package is never removed**). Removing a link is done by hand in the app.
+- Platforms the app publishes to itself (YouTube, TikTok, Instagram, Facebook) are not listed here: the app knows their links from publishing.
 
 ## Hooks
 
