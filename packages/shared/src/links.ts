@@ -19,7 +19,64 @@ export interface LinkPlatformSpec {
    *   page   — the page, redirects not followed: 200 = there, a redirect to the home page or a 404 = gone
    */
   check: 'oembed' | 'page'
+  /** The page is read too (HyperFollow): its embedded video, its bio, its store links — these stores expected. */
+  reads?: { stores: StoreSpec[] }
 }
+
+export interface StoreSpec {
+  /** The page's own store name, lower case without spaces (`apple&#x20;music`, `applemusic` → `applemusic`). */
+  id: string
+  label: string
+  /** Other names the page uses for it. */
+  aliases?: string[]
+}
+
+/** The agreed release-page stores (Eugene, 2026-10-29): five streaming services + iTunes to buy. */
+const RELEASE_STORES: StoreSpec[] = [
+  { id: 'spotify', label: 'Spotify' },
+  { id: 'applemusic', label: 'Apple Music' },
+  { id: 'youtubemusic', label: 'YouTube Music' },
+  { id: 'deezer', label: 'Deezer' },
+  { id: 'amazonmusic', label: 'Amazon Music', aliases: ['amazon'] },
+  { id: 'itunes', label: 'iTunes' },
+]
+
+/**
+ * What a read page held, kept flat in the post's options (no migration):
+ *   pageReadAt  — when it was read
+ *   pageVideo   — the embedded YouTube video's id, null = none
+ *   pageBio     — the bio's text (cut), null = none
+ *   pageStores  — the stores linked, comma-separated ids (StoreSpec.id, or the page's own name for others)
+ */
+export interface PageReading {
+  readAt: string
+  videoId: string | null
+  bio: string | null
+  stores: string[]
+}
+
+export function pageReading(options: Record<string, unknown>): PageReading | null {
+  if (typeof options.pageReadAt !== 'string') return null
+  return {
+    readAt: options.pageReadAt,
+    videoId: typeof options.pageVideo === 'string' ? options.pageVideo : null,
+    bio: typeof options.pageBio === 'string' ? options.pageBio : null,
+    stores: typeof options.pageStores === 'string' && options.pageStores ? options.pageStores.split(',') : [],
+  }
+}
+
+export const readingOptions = (reading: PageReading) => ({
+  pageReadAt: reading.readAt,
+  pageVideo: reading.videoId,
+  pageBio: reading.bio,
+  pageStores: reading.stores.join(','),
+})
+
+/** Complete = a video and a bio (what Eugene adds by hand); a complete page is checked only on request. */
+export const isCompletePage = (reading: PageReading) => reading.videoId !== null && reading.bio !== null
+
+/** The expected stores the page does not link. */
+export const missingStores = (spec: LinkPlatformSpec, reading: PageReading) => (spec.reads?.stores ?? []).filter((store) => !reading.stores.includes(store.id))
 
 export const LINK_PLATFORMS: LinkPlatformSpec[] = [
   {
@@ -31,6 +88,7 @@ export const LINK_PLATFORMS: LinkPlatformSpec[] = [
     pathParts: 2,
     linkExample: 'https://hyperfollow.com/wesang/…',
     check: 'page',
+    reads: { stores: RELEASE_STORES },
   },
   {
     id: 'soundcloud',

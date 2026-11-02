@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, Form, Icon, MenuItem, Modal, MoreMenu, Skeleton, TextField, TruncatedText } from '@wesang/ui'
-import { SOURCE_LABELS, type LinkLogEntry, type LinkPlatformSpec, type Post, type PostCheck } from '@wesang/shared'
+import { pageReading, SOURCE_LABELS, type LinkLogEntry, type LinkPlatformSpec, type PageReading, type Post, type PostCheck } from '@wesang/shared'
 import { api, ApiError } from './api'
 import { ConfirmModal } from './ConfirmModal'
 
@@ -81,6 +81,54 @@ export function LinkDialog({ spec, title, current = '', isOpen, onOpenChange, on
   )
 }
 
+/** What the page held when last read (HyperFollow): its video, its bio, its stores against the expected ones. */
+function PageSummary({ spec, reading }: { spec: LinkPlatformSpec; reading: PageReading | null }) {
+  const expected = spec.reads?.stores ?? []
+  const others = reading ? reading.stores.filter((id) => !expected.some((store) => store.id === id)) : []
+  return (
+    <div className="link-page">
+      <h3 className="link-log-heading">On the page</h3>
+      {reading === null ? (
+        <p className="editor-hint">Not read yet: Check again reads it.</p>
+      ) : (
+        <dl className="link-page-list">
+          <dt className="link-page-term">Video</dt>
+          <dd className="link-page-value">
+            {reading.videoId ? (
+              <a className="post-status-link" href={`https://www.youtube.com/watch?v=${reading.videoId}`} target="_blank" rel="noreferrer">
+                {reading.videoId} ↗
+              </a>
+            ) : (
+              <span className="link-page-none">None</span>
+            )}
+          </dd>
+          <dt className="link-page-term">Bio</dt>
+          <dd className="link-page-value">{reading.bio ?? <span className="link-page-none">None</span>}</dd>
+          <dt className="link-page-term">Stores</dt>
+          <dd className="link-page-value">
+            <ul className="link-page-stores">
+              {expected.map((store) => {
+                const linked = reading.stores.includes(store.id)
+                return (
+                  <li key={store.id} className="link-page-store" data-missing={linked ? undefined : true}>
+                    {linked ? '✓' : '✕'} {store.label}
+                  </li>
+                )
+              })}
+              {others.map((id) => (
+                <li key={id} className="link-page-store">
+                  + {id}
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </dl>
+      )}
+      {reading && <p className="editor-hint">Read {new Date(reading.readAt).toLocaleString()}</p>}
+    </div>
+  )
+}
+
 interface LinkPanelProps {
   spec: LinkPlatformSpec
   post: Post
@@ -103,6 +151,11 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
   const [logFailed, setLogFailed] = useState(false)
   const [isChanging, setChanging] = useState(false)
   const [isRemoving, setRemoving] = useState(false)
+  // The latest callback, without making the check depend on a function that is new on every render.
+  const postChanged = useRef(onPostChange)
+  useEffect(() => {
+    postChanged.current = onPostChange
+  })
 
   useEffect(() => {
     if (!visited) return
@@ -112,7 +165,10 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
       .checkPost(post.itemId, post.id)
       .then((result) => {
         checkCache.set(checkKey, result)
-        if (current) setCheck(result)
+        if (!current) return
+        setCheck(result)
+        // A read page is kept with the post.
+        if (result.post) postChanged.current(result.post)
       })
       .catch((error: Error) => current && setCheck({ error: error.message }))
     return () => {
@@ -182,10 +238,19 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
         ) : 'error' in check ? (
           <span>Could not check: {check.error}</span>
         ) : (
-          <span>
-            {{ ok: '✓', changed: '≠', missing: '✕', 'other-account': '⚠', waiting: '…', unchecked: '–' }[check.state]} {check.message}{' '}
-            <span className="editor-hint">({new Date(check.checkedAt).toLocaleTimeString()})</span>
-          </span>
+          <>
+            <span>
+              {{ ok: '✓', changed: '≠', missing: '✕', 'other-account': '⚠', waiting: '…', unchecked: '–' }[check.state]} {check.message}{' '}
+              <span className="editor-hint">({new Date(check.checkedAt).toLocaleTimeString()})</span>
+            </span>
+            {check.differences.length > 0 && (
+              <ul className="post-check-list">
+                {check.differences.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
         <Button
           variant="secondary"
@@ -197,6 +262,8 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
           Check again
         </Button>
       </div>
+
+      {spec.reads && <PageSummary spec={spec} reading={pageReading(post.options)} />}
 
       <div className="link-log" aria-busy={log === null && !logFailed}>
         <h3 className="link-log-heading">History</h3>

@@ -4,18 +4,23 @@ import {
   distributionPlatform,
   HOOK_KIND_ID,
   isClipKind,
+  isCompletePage,
   isLinkSource,
   isPostVisibility,
   LINK_PLATFORMS,
   linkPlatform,
+  missingStores,
   normalizeLink,
   postVisibility,
   POST_LABEL_MAX,
+  readingOptions,
   validatePostInput,
   youtubeVideoId,
   type ErrorResponse,
   type LinkLogEntry,
   type LinkAction,
+  type LinkPlatformSpec,
+  type PageReading,
   type OptionValues,
   type Post,
   type PostCheck,
@@ -450,6 +455,7 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
   if (link) {
     if (!post.remoteUrl) return result('unchecked', 'No link stored.')
     const page = await pageState(link, post.remoteUrl)
+    if (page.state === 'alive' && page.reading) return checkReadPage(env.DB, link, post, page.reading, result)
     if (page.state === 'alive') return { ...result('ok', `The page is there on ${link.label}.`), visibility: 'public' }
     if (page.state === 'gone') return { ...result('missing', `Not on ${link.label} any more: ${page.reason}`), visibility: 'gone' }
     return result('unchecked', `Could not tell: ${page.reason} The page itself may be fine.`)
@@ -559,6 +565,38 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
     }
   }
   return result('unchecked', `Checking ${label} is not built.`)
+}
+
+/**
+ * A read link page (HyperFollow): kept with the post, then told apart — complete and showing the song's own video (ok),
+ * not finished yet: no video or no bio (waiting), or showing a video that is not the song's public one (changed).
+ * The song's YouTube video is known from its post, whose visibility the statistics follow: no request to YouTube.
+ */
+async function checkReadPage(
+  db: D1Database,
+  spec: LinkPlatformSpec,
+  post: Post,
+  reading: PageReading,
+  result: (state: PostCheck['state'], message: string, differences?: string[]) => PostCheck,
+): Promise<PostCheck> {
+  await db.prepare('UPDATE posts SET options = json_patch(options, ?) WHERE id = ?').bind(JSON.stringify(readingOptions(reading)), post.id).run()
+  const saved = (await loadPost(db, post.itemId, post.id))!
+  const { results: videos } = await db
+    .prepare(`SELECT remote_id, visibility FROM posts WHERE item_id = ? AND platform = 'youtube' AND status = 'published' AND remote_id IS NOT NULL`)
+    .bind(post.itemId)
+    .all<{ remote_id: string; visibility: PostVisibility | null }>()
+  const stores = missingStores(spec, reading)
+  const differences = stores.length > 0 ? [`No link to ${stores.map((store) => store.label).join(', ')}.`] : []
+  const done = (state: PostCheck['state'], message: string): PostCheck => ({ ...result(state, message, differences), visibility: 'public', post: saved })
+
+  if (!isCompletePage(reading)) {
+    const lacks = [reading.videoId === null && 'no video', reading.bio === null && 'no bio'].filter(Boolean).join(' and ')
+    return done('waiting', `The page is there on ${spec.label}, not finished yet: ${lacks}.`)
+  }
+  const own = videos.find((video) => video.remote_id === reading.videoId)
+  if (!own && videos.length > 0) return done('changed', `The page shows a video that is not the song’s on YouTube (${reading.videoId}).`)
+  if (own && own.visibility && own.visibility !== 'public') return done('changed', `The page shows the song’s video, but it is ${own.visibility} on YouTube: visitors cannot watch it.`)
+  return done('ok', own ? `The page is there on ${spec.label}, with the song’s video and a bio.` : `The page is there on ${spec.label}, with a video and a bio (the song has no YouTube video here to compare).`)
 }
 
 const tiktokVideoId = (post: Post) => /\/video\/(\d+)/.exec(post.remoteUrl ?? '')?.[1] ?? (post.remoteId && /^\d+$/.test(post.remoteId) ? post.remoteId : null)
