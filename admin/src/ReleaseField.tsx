@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, TextField, TruncatedText } from '@wesang/ui'
-import type { ReleaseCandidate, ReleaseStore } from '@wesang/shared'
+import type { AttentionNotice, ReleaseCandidate, ReleaseStore } from '@wesang/shared'
 import { api, type AdminItem } from './api'
 import { storeCoverAtSize } from './coverImage'
 
@@ -31,7 +31,21 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
   const [candidates, setCandidates] = useState<ReleaseCandidate[] | null>(null)
   /** The label of the release chosen with Use these, shown until a check brings the stores' own line. */
   const [pickedCopyright, setPickedCopyright] = useState<string | null>(null)
+  const [notices, setNotices] = useState<AttentionNotice[]>([])
   const unsaved = (isrc ?? '') !== (item?.isrc ?? '') || (upc ?? '') !== (item?.upc ?? '')
+
+  // The song's own Attention notices (the bar at the top lists every song's), asked again after a check of the stores.
+  useEffect(() => {
+    if (!item) return
+    let current = true
+    api
+      .attention()
+      .then((response) => current && setNotices(response.notices.filter((notice) => notice.songId === item.id)))
+      .catch(() => undefined)
+    return () => {
+      current = false
+    }
+  }, [item])
   const check = item?.releaseCheck ?? null
   // One line for the song: every store gets it from DistroKid; Apple's has the ℗ and the year.
   const copyright = (store: ReleaseStore['store']) => check?.stores.find((candidate) => candidate.store === store)?.copyright
@@ -88,6 +102,15 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
         placeholder="Not in the package"
         isReadOnly
       />
+      {notices.length > 0 && (
+        <ul className="release-attention" aria-label="Attention">
+          {notices.map((notice) => (
+            <li key={notice.keys.join(' ')} className="release-attention-item" data-kind={notice.kind}>
+              {notice.message}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="editor-actions">
         <Button variant="secondary" onPress={() => void findCodes()} isDisabled={!item || busy !== null}>
           {busy === 'Looking…' ? busy : 'Find codes'}

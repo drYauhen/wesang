@@ -48,6 +48,7 @@ A work in progress: steps are added as they come up. A step not listed here: ask
 
 ## Reading what is still open (`songs.json`)
 
+- `attention`: what should have happened by now and did not, as the app's Attention bar shows it — a store late after the release was submitted (`store-late`), a store's link missing on the HyperFollow page (`page-link`), the page missing or unfinished (`page-late`), a page gone (`page-gone`), no submission day to count from (`no-date`). Each `message` says what; tell Eugene, or fix what is yours to fix (a missing link on a page, a `release.submittedOn` to write). A line Eugene marked known is left out.
 - `release: null`: the codes are not in the app (see A release out).
 - A HyperFollow link whose `page` has no video or no bio, or is missing a store: the page is not finished, or was not read since it changed.
 - No `soundcloud` / `hyperfollow` link for a released song: not uploaded, or not picked up yet (see above).

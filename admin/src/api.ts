@@ -1,5 +1,6 @@
 import type {
   AdminItem,
+  AttentionResponse,
   CadenceFacts,
   ClipKind,
   HookKind,
@@ -119,6 +120,10 @@ export const api = {
   findPost: async (itemId: string, postId: string) => (await request<{ candidates: PostCandidate[] }>(`/items/${itemId}/posts/${postId}/find`)).candidates,
   linkPages: async () => (await request<{ pages: LinkPage[] }>('/link-pages')).pages,
   cadence: () => request<CadenceFacts>('/cadence'),
+  /** What should have happened by now and did not (the rules: attention.ts of @wesang/shared). */
+  attention: () => request<AttentionResponse>('/attention'),
+  /** Marks a notice's keys known: it is not shown again. */
+  markAttentionKnown: (keys: string[]) => request<AttentionResponse>('/attention/known', { method: 'POST', body: json({ keys }) }),
   backfillSmallCovers: () => request<{ candidates: number; filled: number }>('/small-covers/backfill', { method: 'POST' }),
   linkPreview: async (url: string) =>
     (await request<LinkPreviewResponse>('/link-preview', { method: 'POST', body: json({ url }) })).preview,

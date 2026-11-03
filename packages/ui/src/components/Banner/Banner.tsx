@@ -8,8 +8,8 @@ export interface BannerProps {
   title: ReactNode
   /** More lines (a list of points, a hint). */
   children?: ReactNode
-  /** `warning` marks it with the accent; `info` is quiet. */
-  variant?: 'info' | 'warning'
+  /** `critical` marks something broken (danger colour); `warning` a nudge (the accent); `info` is quiet. */
+  variant?: 'info' | 'warning' | 'critical'
   /** Given: a × in the top right corner calls it. The owner decides what closing means (hide it, for how long). */
   onClose?: () => void
   closeLabel?: string

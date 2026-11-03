@@ -15,6 +15,10 @@
   &[data-variant='warning'] {
     border-left-color: var(--ws-accent-default);
   }
+
+  &[data-variant='critical'] {
+    border-left-color: var(--ws-text-danger);
+  }
 }
 
 .ws-banner-content {

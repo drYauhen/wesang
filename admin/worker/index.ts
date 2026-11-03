@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { ErrorResponse } from '@wesang/shared'
 import { requireAdmin, type AccessVariables } from './access.ts'
+import { attention } from './attention.ts'
 import { cadence } from './cadence.ts'
 import { covers, previews, smallCovers } from './covers.ts'
 import { connections } from './distribute/connections.ts'
@@ -39,6 +40,7 @@ app.route('/api/items', posts)
 app.route('/api/post-reach', postReach)
 app.route('/api/link-pages', linkPages)
 app.route('/api/cadence', cadence)
+app.route('/api/attention', attention)
 app.route('/api/items', release)
 app.route('/api/frames', frames)
 app.route('/api/small-covers', smallCovers)

@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
-import { askApple, missingStore, sameTitle, settingsFromRows, type AdminItemResponse, type ErrorResponse, type ReleaseCandidate, type ReleaseCandidatesResponse, type ReleaseCheck, type ReleaseStore, withFirstSeen } from '@wesang/shared'
+import { askApple, isOverdue, missingStore, sameTitle, settingsFromRows, type AdminItemResponse, type ErrorResponse, type ReleaseCandidate, type ReleaseCandidatesResponse, type ReleaseCheck, type ReleaseStore, withFirstSeen } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
+import { attentionSettings } from './attention.ts'
 import { loadItem } from './items.ts'
 
 // A song's audio release (DistroKid): is it live in the stores? Asked of two public
@@ -149,22 +150,28 @@ release.post('/:id/release-check', async (c) => {
 
 /** How long a release found in every store it was asked of waits before it is asked again. */
 const FOUND_DAYS = 30
+/** Past the grace period (Attention), a store still missing is asked about this often: daily asking found nothing. */
+const OVERDUE_DAYS = 7
 
 /**
  * Once a day (cron): the songs with codes, asked of the stores while a store has not got the release yet (DistroKid
- * delivers over days), then once a month. Apple from the Worker may be refused: its last answer is kept then.
+ * delivers over days), then once a month; weekly once the store is late (past Attention's grace period). Apple from
+ * the Worker may be refused: its last answer is kept then.
  */
 export async function checkReleases(env: Env): Promise<void> {
   const { results } = await env.DB
-    .prepare(`SELECT id, isrc, upc, release_check FROM items WHERE kind = 'song' AND (COALESCE(isrc, '') <> '' OR COALESCE(upc, '') <> '')`)
-    .all<{ id: string; isrc: string | null; upc: string | null; release_check: string | null }>()
+    .prepare(`SELECT id, isrc, upc, release_check, release_submitted_on FROM items WHERE kind = 'song' AND (COALESCE(isrc, '') <> '' OR COALESCE(upc, '') <> '')`)
+    .all<{ id: string; isrc: string | null; upc: string | null; release_check: string | null; release_submitted_on: string | null }>()
+  const settings = await attentionSettings(env.DB)
   const now = Date.now()
   let checked = 0
   for (const row of results) {
     const last = row.release_check ? (JSON.parse(row.release_check) as ReleaseCheck) : null
     const lastOf = (store: ReleaseStore['store']) => last?.stores.find((entry) => entry.store === store)
     const allFound = (!row.isrc || lastOf('deezer')?.found) && (!row.upc || lastOf('apple')?.found)
-    if (last && allFound && now - Date.parse(last.checkedAt) < FOUND_DAYS * 86_400_000) continue
+    const age = last ? now - Date.parse(last.checkedAt) : Infinity
+    if (allFound && age < FOUND_DAYS * 86_400_000) continue
+    if (!allFound && age < OVERDUE_DAYS * 86_400_000 && isOverdue({ submittedOn: row.release_submitted_on, releaseCheck: last }, settings, new Date(now))) continue
     const apple = row.upc ? await askApple(row.upc) : null
     const stores = [row.isrc ? await deezer(row.isrc) : null, apple && !apple.found && apple.error ? (lastOf('apple') ?? apple) : apple]
     const check = newCheck(row.release_check, stores)

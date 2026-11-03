@@ -54,6 +54,8 @@ export interface RegistrySong {
   release: RegistryRelease | null
   /** Published posts, then the site links no post holds. */
   links: RegistryLink[]
+  /** What should have happened by now and did not (a late store, a page missing or gone); absent = nothing. */
+  attention?: Array<{ kind: string; message: string }>
 }
 
 export interface SongsRegistry {

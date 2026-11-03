@@ -23,6 +23,15 @@ export const Warning: Story = {
   },
 }
 
+/** Something broken that stays until fixed: the danger colour. */
+export const Critical: Story = {
+  args: {
+    variant: 'critical',
+    title: 'Attention',
+    children: 'Mr. Handyman: 7 days since it was submitted: not on YouTube Music, Deezer.',
+  },
+}
+
 function ClosableBanner(args: BannerProps) {
   const [isOpen, setOpen] = useState(true)
   return isOpen ? <Banner {...args} onClose={() => setOpen(false)} /> : <Button variant="secondary" onPress={() => setOpen(true)}>Show</Button>

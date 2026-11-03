@@ -1,0 +1,80 @@
+import { Hono } from 'hono'
+import {
+  ATTENTION_PLATFORMS,
+  attentionNotices,
+  pageReading,
+  settingsFromRows,
+  type AttentionNotice,
+  type AttentionResponse,
+  type AttentionSettings,
+  type AttentionSong,
+  type ErrorResponse,
+  type ReleaseCheck,
+} from '@wesang/shared'
+import type { AccessVariables } from './access.ts'
+
+// Attention (docs/admin.md → Attention): the rules live in @wesang/shared (attention.ts); this gathers what they read,
+// keeps what Eugene marked known, and serves the admin's bar. songs.json and song_status use currentAttention too.
+
+/** The keys marked known (settings key, internal: not a SiteSettings field): key → when. */
+const KNOWN = 'attentionKnown'
+
+export async function attentionSongs(db: D1Database): Promise<AttentionSong[]> {
+  const marks = ATTENTION_PLATFORMS.map(() => '?').join(', ')
+  const [{ results: songs }, { results: posts }] = (await db.batch([
+    db.prepare(`SELECT id, title, isrc, upc, release_check, release_submitted_on FROM items WHERE kind = 'song' ORDER BY sort_order, created_at`),
+    db.prepare(`SELECT item_id, platform, visibility, visibility_checked_at, options FROM posts WHERE status = 'published' AND platform IN (${marks})`).bind(...ATTENTION_PLATFORMS),
+  ])) as [
+    D1Result<{ id: string; title: string; isrc: string | null; upc: string | null; release_check: string | null; release_submitted_on: string | null }>,
+    D1Result<{ item_id: string; platform: string; visibility: string | null; visibility_checked_at: string | null; options: string }>,
+  ]
+  return songs.map((song) => ({
+    id: song.id,
+    title: song.title,
+    isrc: song.isrc,
+    upc: song.upc,
+    submittedOn: song.release_submitted_on,
+    releaseCheck: song.release_check ? (JSON.parse(song.release_check) as ReleaseCheck) : null,
+    links: posts
+      .filter((post) => post.item_id === song.id)
+      .map((post) => ({ platform: post.platform, visibility: post.visibility, checkedAt: post.visibility_checked_at, reading: pageReading(JSON.parse(post.options) as Record<string, unknown>) })),
+  }))
+}
+
+async function known(db: D1Database): Promise<Record<string, string>> {
+  const row = await db.prepare('SELECT value FROM settings WHERE key = ?').bind(KNOWN).first<{ value: string }>()
+  return row ? (JSON.parse(row.value) as Record<string, string>) : {}
+}
+
+export async function attentionSettings(db: D1Database): Promise<AttentionSettings> {
+  const { results } = await db.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
+  return settingsFromRows(results).attention
+}
+
+/** Every notice as of now, the known ones left out. */
+export async function currentAttention(db: D1Database): Promise<AttentionNotice[]> {
+  const [songs, settings, marked] = await Promise.all([attentionSongs(db), attentionSettings(db), known(db)])
+  return attentionNotices(songs, settings, new Set(Object.keys(marked)), new Date())
+}
+
+export const attention = new Hono<{ Bindings: Env; Variables: AccessVariables }>()
+
+attention.get('/', async (c) => {
+  const db = c.env.DB
+  const [notices, settings] = await Promise.all([currentAttention(db), attentionSettings(db)])
+  return c.json<AttentionResponse>({ notices, graceDays: settings.graceDays })
+})
+
+/** Body: { keys: [...] } — marked known: their notices are not shown again (until the key is unmarked by hand). */
+attention.post('/known', async (c) => {
+  const body = ((await c.req.json().catch(() => null)) ?? {}) as { keys?: unknown }
+  const keys = Array.isArray(body.keys) ? body.keys.filter((key): key is string => typeof key === 'string' && /^[a-z-]+:[^:]+:[^:]+$/.test(key)) : []
+  if (keys.length === 0) return c.json<ErrorResponse>({ error: 'No keys.' }, 422)
+  const db = c.env.DB
+  const marked = await known(db)
+  const at = new Date().toISOString()
+  for (const key of keys) marked[key] = at
+  await db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').bind(KNOWN, JSON.stringify(marked)).run()
+  console.log(JSON.stringify({ message: 'Attention marked known', keys, by: c.get('email') }))
+  return c.json<AttentionResponse>({ notices: await currentAttention(db), graceDays: (await attentionSettings(db)).graceDays })
+})

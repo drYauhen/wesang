@@ -64,7 +64,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
     'song_status',
     {
       description:
-        "What the app knows about one song, as in _WeSang/songs.json but as of now: its release (null = no ISRC/UPC in the app yet), its published posts and link pages (a HyperFollow page's video, bio, stores as last read). Read what is still open from it (see _WeSang/app/workflow.md).",
+        "What the app knows about one song, as in _WeSang/songs.json but as of now: its release (null = no ISRC/UPC in the app yet), its published posts and link pages (a HyperFollow page's video, bio, stores as last read), and attention: what should have happened by now and did not (a late store, a page missing or gone). Read what is still open from it (see _WeSang/app/workflow.md).",
       inputSchema: { song: z.string().describe("The song's title (case and punctuation do not matter)") },
       annotations: { readOnlyHint: true },
     },

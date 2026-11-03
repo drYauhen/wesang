@@ -1202,6 +1202,83 @@ body {
   margin: 0;
 }
 
+.attention-bar {
+  margin-block: var(--ws-space-3);
+}
+
+.attention-bar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+}
+
+.attention-bar-chevron {
+  transition: transform var(--ws-duration-fast);
+
+  &[data-folded] {
+    transform: rotate(-90deg);
+  }
+}
+
+/* A song's own notices under its Release fields (the same text as the bar's). */
+.release-attention {
+  display: grid;
+  gap: var(--ws-space-1);
+  margin: 0;
+  padding: var(--ws-space-2) var(--ws-space-3);
+  border-left: 3px solid var(--ws-text-danger);
+  list-style: none;
+  font-size: var(--ws-font-size-sm);
+}
+
+.release-attention-item {
+  margin: 0;
+
+  &[data-kind='no-date'] {
+    color: var(--ws-text-muted);
+  }
+}
+
+/* One line per problem: the song, what is wrong, ⋯. Container-sized: the bar may sit in a narrow column. */
+.attention-bar-list {
+  display: grid;
+  gap: var(--ws-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
+}
+
+.attention-bar-item {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ws-space-3);
+  min-width: 0;
+  color: var(--ws-text-primary);
+
+  @container (width < 32rem) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    & .attention-bar-message {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+}
+
+.attention-bar-song {
+  min-width: 0;
+}
+
+.attention-bar-message {
+  min-width: 0;
+}
+
+.attention-bar-quiet {
+  margin: 0;
+}
+
 /* Settings → Google Drive → Write now…: the question, the statistics run, the write. */
 .registry-dialog {
   display: grid;

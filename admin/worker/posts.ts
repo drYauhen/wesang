@@ -6,6 +6,7 @@ import {
   isClipKind,
   isCompletePage,
   isLinkSource,
+  isOverdue,
   isPostVisibility,
   LINK_PLATFORMS,
   guessLink,
@@ -34,8 +35,10 @@ import {
   type PostStatus,
   type PostReach,
   type PostVisibility,
+  type ReleaseCheck,
 } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
+import { attentionSettings } from './attention.ts'
 import { connectedAccount } from './distribute/accounts.ts'
 import { facebookUrl, facebookVideo, reelState } from './distribute/facebook.ts'
 import { instagramMedia } from './distribute/instagram.ts'
@@ -823,16 +826,35 @@ const PAUSE_MS = 4000
 
 /** How long a complete page with every expected store waits before it is read again. */
 const COMPLETE_DAYS = 30
+/** Past the grace period (Attention), a page still unfinished or missing a store is read this often. */
+const OVERDUE_DAYS = 7
 
 /**
- * A read page the daily pass reads: unfinished or missing a store (DistroKid's stores come in over days) every day,
- * a complete one once a month.
+ * A read page the daily pass reads: unfinished or missing a store (DistroKid's stores come in over days) every day —
+ * weekly once its song is past the grace period (daily reading found nothing; Attention shows it) —, a complete one
+ * once a month.
  */
-const isDuePage = (post: Post, now: number) => {
-  if (isUnfinishedPage(post)) return true
-  const reading = pageReading(post.options)!
+const isDuePage = (post: Post, now: number, overdue: boolean) => {
+  const reading = pageReading(post.options)
+  const age = reading ? now - Date.parse(reading.readAt) : Infinity
   const spec = linkPlatform(post.platform)
-  return Boolean(spec && missingStores(spec, reading).length > 0) || now - Date.parse(reading.readAt) > COMPLETE_DAYS * 86_400_000
+  const open = !reading || !isCompletePage(reading) || Boolean(spec && missingStores(spec, reading).length > 0)
+  if (open) return !overdue || age > OVERDUE_DAYS * 86_400_000
+  return age > COMPLETE_DAYS * 86_400_000
+}
+
+/** The songs past Attention's grace period. */
+async function overdueSongs(db: D1Database): Promise<Set<string>> {
+  const [{ results }, settings] = await Promise.all([
+    db.prepare(`SELECT id, release_submitted_on, release_check FROM items WHERE kind = 'song'`).all<{ id: string; release_submitted_on: string | null; release_check: string | null }>(),
+    attentionSettings(db),
+  ])
+  const now = new Date()
+  return new Set(
+    results
+      .filter((row) => isOverdue({ submittedOn: row.release_submitted_on, releaseCheck: row.release_check ? (JSON.parse(row.release_check) as ReleaseCheck) : null }, settings, now))
+      .map((row) => row.id),
+  )
 }
 
 /**
@@ -841,7 +863,8 @@ const isDuePage = (post: Post, now: number) => {
  */
 export async function checkUnfinishedPages(env: Env): Promise<void> {
   const now = Date.now()
-  const due = (await linkPosts(env.DB, true)).filter((post) => isDuePage(post, now)).slice(0, PAGES_PER_PASS)
+  const overdue = await overdueSongs(env.DB)
+  const due = (await linkPosts(env.DB, true)).filter((post) => isDuePage(post, now, overdue.has(post.itemId))).slice(0, PAGES_PER_PASS)
   let checked = 0
   for (const post of due) {
     if (checked > 0) await new Promise((resolve) => setTimeout(resolve, PAUSE_MS))

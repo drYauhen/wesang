@@ -1,5 +1,6 @@
-import { pageReading, SONGS_REGISTRY_FILE, type RegistryLink, type RegistryRelease, type ReleaseCheck, type ReleaseStore, type SongsRegistry, type SongsRegistryResult } from '@wesang/shared'
+import { pageReading, SONGS_REGISTRY_FILE, type RegistryLink, type RegistryRelease, type ReleaseCheck, type ReleaseStore, type AttentionNotice, type SongsRegistry, type SongsRegistryResult } from '@wesang/shared'
 import { childByName, fileText, updateFileText } from './google-drive.ts'
+import { currentAttention } from '../attention.ts'
 import { rootId, SERVICE_FOLDER } from './songs.ts'
 
 // `_WeSang/songs.json`: what the app knows about every song — its release, where it is published and what it says
@@ -79,6 +80,11 @@ function link(post: PostRow): RegistryLink {
   }
 }
 
+const attentionOf = (notices: AttentionNotice[], songId: string) => {
+  const own = notices.filter((notice) => notice.songId === songId).map((notice) => ({ kind: notice.kind, message: notice.message }))
+  return own.length > 0 ? { attention: own } : {}
+}
+
 /** What the file says now, from the database. */
 export async function songsRegistry(db: D1Database): Promise<SongsRegistry> {
   const [{ results: songs }, { results: posts }, { results: links }] = (await db.batch([
@@ -89,6 +95,7 @@ export async function songsRegistry(db: D1Database): Promise<SongsRegistry> {
     ),
     db.prepare('SELECT item_id, platform, url FROM item_links ORDER BY sort_order'),
   ])) as [D1Result<SongRow>, D1Result<PostRow>, D1Result<{ item_id: string; platform: string; url: string }>]
+  const notices = await currentAttention(db)
   return {
     version: 1,
     note: NOTE,
@@ -105,6 +112,7 @@ export async function songsRegistry(db: D1Database): Promise<SongsRegistry> {
           // The song's links for the site that no post holds (added by hand in the We Sang tab).
           ...links.filter((row) => row.item_id === song.id && !own.some((post) => post.remote_url === row.url)).map((row) => ({ platform: row.platform, url: row.url })),
         ],
+        ...attentionOf(notices, song.id),
       }
     }),
   }

@@ -1,0 +1,137 @@
+// Attention: what should have happened by now and did not (docs/briefs/2026-11-03-something-wrong.md). Unlike the
+// publishing reminder (a nudge), each notice is something broken: a store late after the release was submitted, a
+// HyperFollow page still missing or unfinished, a link page gone. Computed here from what the app knows, so the
+// admin's bar, songs.json and the agents' song_status say the same. A notice goes by itself once fixed, or when
+// Eugene marks it known (by its keys, kept on the server).
+
+import type { ReleaseCheck } from './admin.ts'
+import { LINK_PLATFORMS, linkPlatform, isCompletePage, type PageReading } from './links.ts'
+
+export interface AttentionSettings {
+  /** Days after the release was submitted before a missing store or page is a problem. */
+  graceDays: number
+}
+
+export const DEFAULT_ATTENTION: AttentionSettings = { graceDays: 5 }
+export const ATTENTION_GRACE_MAX = 90
+
+/** Stored or sent values checked; a bad one is an error at `attention.<field>`. */
+export function attentionFrom(raw: unknown, errors: Record<string, string>): AttentionSettings {
+  const given = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<Record<keyof AttentionSettings, unknown>>
+  const days = given.graceDays
+  if (days === undefined) return { ...DEFAULT_ATTENTION }
+  if (typeof days === 'number' && Number.isInteger(days) && days >= 1 && days <= ATTENTION_GRACE_MAX) return { graceDays: days }
+  errors['attention.graceDays'] = `A whole number from 1 to ${ATTENTION_GRACE_MAX}.`
+  return { ...DEFAULT_ATTENTION }
+}
+
+/** What the rules need to know of a song. */
+export interface AttentionSong {
+  id: string
+  title: string
+  isrc: string | null
+  upc: string | null
+  /** release.submittedOn from its package (YYYY-MM-DD). */
+  submittedOn: string | null
+  releaseCheck: ReleaseCheck | null
+  /** Its link platforms' published posts. */
+  links: Array<{ platform: string; visibility: string | null; checkedAt: string | null; reading: PageReading | null }>
+}
+
+export type AttentionKind = 'store-late' | 'page-link' | 'page-late' | 'page-gone' | 'no-date'
+
+export interface AttentionNotice {
+  kind: AttentionKind
+  songId: string
+  title: string
+  message: string
+  /** What it is about, one key a store or page (`store-late:<song>:deezer`): Known marks these. */
+  keys: string[]
+}
+
+/** Where the clock starts: the day the release was submitted, else the earliest release date a store reports. */
+export function releaseStart(song: Pick<AttentionSong, 'submittedOn' | 'releaseCheck'>): { day: string; from: 'package' | 'stores' } | null {
+  if (song.submittedOn) return { day: song.submittedOn, from: 'package' }
+  const dates = (song.releaseCheck?.stores ?? []).flatMap((store) => (store.found && store.releaseDate ? [store.releaseDate] : [])).sort()
+  return dates.length > 0 ? { day: dates[0], from: 'stores' } : null
+}
+
+/** Whole days from a YYYY-MM-DD day to now's (UTC) day. */
+export function daysSince(day: string, now: Date): number {
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  return Math.floor((today - Date.parse(day)) / 86_400_000)
+}
+
+/** Past the grace period: waiting is over, a missing store or page is a problem (and is asked about less often). */
+export function isOverdue(song: Pick<AttentionSong, 'submittedOn' | 'releaseCheck'>, settings: AttentionSettings, now: Date): boolean {
+  const start = releaseStart(song)
+  return start !== null && daysSince(start.day, now) > settings.graceDays
+}
+
+const HYPERFOLLOW = 'hyperfollow'
+/** The release stores the code check asks, by the HyperFollow page's store ids. */
+const CHECKED_STORES: Record<string, 'deezer' | 'apple'> = { deezer: 'deezer', applemusic: 'apple' }
+
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const list = (labels: string[]) => labels.join(', ')
+
+/** A song's notices, the known keys left out (a notice whose keys are all known goes). */
+export function songAttention(song: AttentionSong, settings: AttentionSettings, known: ReadonlySet<string>, now: Date): AttentionNotice[] {
+  const notices: AttentionNotice[] = []
+  const add = (kind: AttentionKind, message: (labels: string[]) => string, parts: Array<{ key: string; label: string }>) => {
+    const open = parts.filter((part) => !known.has(part.key))
+    if (open.length > 0) notices.push({ kind, songId: song.id, title: song.title, message: message(open.map((part) => part.label)), keys: open.map((part) => part.key) })
+  }
+  const key = (kind: AttentionKind, part: string) => `${kind}:${song.id}:${part}`
+
+  // A page gone: at once, no grace.
+  for (const link of song.links) {
+    if (link.visibility !== 'gone') continue
+    const label = linkPlatform(link.platform)?.label ?? link.platform
+    add('page-gone', () => `The ${label} page is gone${link.checkedAt ? ` (checked ${day(link.checkedAt)})` : ''}.`, [{ key: key('page-gone', link.platform), label }])
+  }
+
+  const start = releaseStart(song)
+  const hyperfollow = song.links.find((link) => link.platform === HYPERFOLLOW)
+  if (!start) {
+    // Released (codes, or a page) but no day to count from: a quiet note, not a problem.
+    if (song.isrc || song.upc || hyperfollow) add('no-date', () => 'No submission day: write release.submittedOn in the package.', [{ key: key('no-date', 'day'), label: '' }])
+    return notices
+  }
+  const days = daysSince(start.day, now)
+  if (days <= settings.graceDays) return notices
+  const since = `${days} days since ${start.from === 'package' ? 'it was submitted' : 'the release date'}`
+
+  const reading = hyperfollow && hyperfollow.visibility !== 'gone' ? hyperfollow.reading : null
+  if (!hyperfollow) add('page-late', () => `${since}: no HyperFollow page.`, [{ key: key('page-late', 'page'), label: '' }])
+  else if (hyperfollow.visibility !== 'gone' && (!reading || !isCompletePage(reading))) {
+    const lacks = !reading ? 'never read' : [reading.videoId === null && 'no video', reading.bio === null && 'no bio'].filter(Boolean).join(' and ')
+    add('page-late', () => `${since}: the HyperFollow page is not finished (${lacks}).`, [{ key: key('page-late', 'page'), label: '' }])
+  }
+
+  // Each expected store: the code check's answer where it asks (Deezer, Apple), else the page's links.
+  const expected = linkPlatform(HYPERFOLLOW)?.reads?.stores ?? []
+  const missing: Array<{ key: string; label: string }> = []
+  const unlinked: Array<{ key: string; label: string }> = []
+  for (const store of expected) {
+    const asked = CHECKED_STORES[store.id] ? song.releaseCheck?.stores.find((entry) => entry.store === CHECKED_STORES[store.id] && !entry.error) : undefined
+    const onPage = reading ? reading.stores.includes(store.id) : null
+    if (asked ? !asked.found : onPage === false) missing.push({ key: key('store-late', store.id), label: store.label })
+    else if (asked?.found && onPage === false) unlinked.push({ key: key('page-link', store.id), label: store.label })
+  }
+  add('store-late', (labels) => `${since}: not on ${list(labels)}.`, missing)
+  add('page-link', (labels) => `The HyperFollow page has no link to ${list(labels)}, though the store has the release.`, unlinked)
+  return notices
+}
+
+export function attentionNotices(songs: AttentionSong[], settings: AttentionSettings, known: ReadonlySet<string>, now: Date): AttentionNotice[] {
+  return songs.flatMap((song) => songAttention(song, settings, known, now))
+}
+
+/** The link platforms whose posts the rules read. */
+export const ATTENTION_PLATFORMS = LINK_PLATFORMS.map((spec) => spec.id)
+
+export interface AttentionResponse {
+  notices: AttentionNotice[]
+  graceDays: number
+}

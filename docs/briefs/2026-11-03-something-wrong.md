@@ -1,6 +1,6 @@
 # Something is wrong: the admin says so
 
-Status: **agreed** (2026-11-03, Claude Code with Eugene)
+Status: **done** (2026-11-03, Claude Code with Eugene; built the same day — how it works now: [admin.md](../admin.md) → Attention)
 
 ## The problem
 
@@ -37,5 +37,5 @@ Each rule stands on its own; more come later.
 
 1. ✅ `release.submittedOn` in the package: schema, validator, contract, the blank `Song.json`; stored on the song (migration), taken by Load from the package and by the daily pass; `DistroKid.md` (library) and workflow.md.
 2. ✅ First seen per store.
-3. The rules (`@wesang/shared`), the Attention bar, Settings → grace period, `songs.json` / `song_status`.
-4. Known, do not show; weekly asking after the grace period.
+3. ✅ The rules (`@wesang/shared`), the Attention bar, Settings → grace period, `songs.json` / `song_status`.
+4. ✅ Known, do not show; weekly asking after the grace period.
