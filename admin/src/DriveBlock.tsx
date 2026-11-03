@@ -3,6 +3,7 @@ import { Button, DialogTrigger, Form, IconButton, Modal, TextField } from '@wesa
 import type { DriveStatus, SiteSettings } from '@wesang/shared'
 import { api } from './api'
 import { CopyButton } from './platformFields'
+import { WriteRegistryDialog } from './WriteRegistryDialog'
 
 interface DriveBlockProps {
   settings: SiteSettings | null
@@ -61,38 +62,27 @@ function RootFolderForm({ settings, onSaved, close }: { settings: SiteSettings; 
 }
 
 /**
- * `_WeSang/songs.json`, what the app knows about every song (release, links, published texts) for the library's agents: written once a day, or now from here; only when
- * what it says changed. The one file the service account writes (Editor on it alone).
+ * `_WeSang/songs.json`, what the app knows about every song (release, links, published texts) for the library's agents: written once a day, or now from here
+ * (after a fresh statistics run if wanted: WriteRegistryDialog); only when what it says changed. The one file the service account writes (Editor on it alone).
  */
 function SongsRegistryRow() {
   const [state, setState] = useState<string | null>(null)
-  const [isWriting, setWriting] = useState(false)
-
-  async function write() {
-    setWriting(true)
-    try {
-      const result = await api.writeSongsRegistry()
-      setState(result.written ? `✓ Written: ${result.songs} songs.` : (result.reason ?? 'Not written.'))
-    } catch (cause) {
-      setState(`⚠ ${cause instanceof Error ? cause.message : 'Could not write it.'}`)
-    } finally {
-      setWriting(false)
-    }
-  }
+  const [isOpen, setOpen] = useState(false)
 
   return (
     <div className="drive-registry">
       <span className="editor-hint">
         <code className="package-code">_WeSang/songs.json</code>: every song's release, links and published texts for the library's agents, written once a day.
       </span>
-      <Button variant="secondary" onPress={() => void write()} isDisabled={isWriting}>
-        {isWriting ? 'Writing…' : 'Write now'}
+      <Button variant="secondary" onPress={() => setOpen(true)}>
+        Write now…
       </Button>
       {state && (
         <span className="editor-hint" role="status">
           {state}
         </span>
       )}
+      {isOpen && <WriteRegistryDialog onOpenChange={setOpen} onDone={setState} />}
     </div>
   )
 }

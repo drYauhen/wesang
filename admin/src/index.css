@@ -1225,3 +1225,14 @@ body {
 .cadence-bar-item {
   margin: 0;
 }
+
+/* Settings → Google Drive → Write now…: the question, the statistics run, the write. */
+.registry-dialog {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
+.registry-dialog-summary {
+  display: grid;
+  gap: var(--ws-space-1);
+}
