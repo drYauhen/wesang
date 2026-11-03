@@ -8,7 +8,7 @@ What has to happen in the We Sang app after something is done outside it (by Eug
 
 Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `check_link_page`, `load_package_links`) does what its tools can instead of asking Eugene to press it; the tools that change something write `songs.json` at once. **If the server is not available or a call fails, do not skip the step and do not work around it:** tell Eugene what failed (the error as given), so the connection can be fixed; until then the step stays his, in the app. To see what is still open, read `_WeSang/songs.json` (see the end).
 
-The app's daily pass runs at 06:40 UTC: the unfinished HyperFollow pages are read, the songs' missing pages are searched, then `songs.json` is written. So whatever the pass picks up is in `songs.json` the same morning.
+The app's daily pass runs at 06:40 UTC: the due HyperFollow pages are read, new songs' packages are read for the day their release was submitted, the stores are asked about the releases, the songs' missing pages are searched, then `songs.json` is written. So whatever the pass picks up is in `songs.json` the same morning.
 
 A work in progress: steps are added as they come up. A step not listed here: ask Eugene, then add it.
 
@@ -34,6 +34,11 @@ A work in progress: steps are added as they come up. A step not listed here: ask
 ## The song's package written or changed (texts, hooks, links)
 
 - **Required:** **Load from the package** on the song's page (texts into the We Sang tab, links under Links), then **Refresh drafts** for the platform drafts. The app never reads a package by itself.
+
+## A release submitted to DistroKid
+
+- **Required:** the day it was submitted goes into the song's package: `"release": { "submittedOn": "YYYY-MM-DD" }` (Eugene's time zone), the day Eugene pressed submit. The agent preparing the form writes it then ([DistroKid.md](../docs/publishing/DistroKid.md)); a release submitted without an agent: Eugene, or an agent asked afterwards, writes it. It starts the clock for the stores: the app warns when a store is late.
+- **By itself:** the daily pass reads the packages of new songs (not in any store yet) and keeps the day; any read of the package (Load from the package, `load_package_links`) keeps it too. The song's We Sang tab shows it under Release.
 
 ## A release out (ISRC and UPC exist)
 

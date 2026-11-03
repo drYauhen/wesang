@@ -115,6 +115,18 @@
         }
       }
     },
+    "release": {
+      "type": "object",
+      "description": "The song's audio release (DistroKid).",
+      "additionalProperties": false,
+      "properties": {
+        "submittedOn": {
+          "type": "string",
+          "format": "date",
+          "description": "The day the release was submitted to DistroKid (YYYY-MM-DD, Eugene's time zone): written by the agent preparing the form, or by hand. The app counts from it how long the stores take, and warns when one is late."
+        }
+      }
+    },
     "updatedAt": {
       "type": "string",
       "format": "date-time"

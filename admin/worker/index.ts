@@ -12,7 +12,7 @@ import { releases } from './distribute/releases.ts'
 import { tiktok } from './distribute/tiktok.ts'
 import { writeSongsRegistry } from './drive/songs-registry.ts'
 import { drive } from './drive/routes.ts'
-import { driveSongs } from './drive/songs.ts'
+import { driveSongs, readSubmissionDays } from './drive/songs.ts'
 import { frames, hover } from './hover.ts'
 import { items } from './items.ts'
 import { mcp } from './mcp.ts'
@@ -68,6 +68,7 @@ app.onError((error, c) => {
 
 async function linksDaily(env: Env) {
   await checkUnfinishedPages(env)
+  await readSubmissionDays(env).catch((error: unknown) => console.log(JSON.stringify({ message: 'Submission days not read', error: String(error) })))
   await checkReleases(env).catch((error: unknown) => console.log(JSON.stringify({ message: 'Releases not checked', error: String(error) })))
   await searchMissingLinks(env).catch((error: unknown) => console.log(JSON.stringify({ message: 'Missing links not searched', error: String(error) })))
   const result = await writeSongsRegistry(env).catch((error: unknown) => ({ written: false, reason: String(error) }))

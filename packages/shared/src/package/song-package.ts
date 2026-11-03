@@ -27,6 +27,11 @@ export interface SongPackage {
   }
   /** Where the song lives beyond our own publishing: link platforms' pages made by hand or by an agent (HyperFollow…). */
   links?: PackageLink[]
+  /** The audio release (DistroKid). */
+  release?: {
+    /** The day it was submitted (YYYY-MM-DD): the start of the clock for "it should be in the stores by now". */
+    submittedOn?: string
+  }
   updatedAt?: string
   updatedBy?: string
 }
@@ -42,6 +47,9 @@ export interface PackageLink {
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+/** A real calendar day as YYYY-MM-DD. */
+const isDay = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value)
 const isTextList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string' && item.trim() !== '')
 
 /**
@@ -58,7 +66,7 @@ export function validateSongPackage(raw: unknown, hookKinds?: string[]): Validat
     if (object[key] !== undefined && typeof object[key] !== 'string') errors[`${path}.${key}`] = 'Text expected.'
   }
 
-  allowed(raw, ['$schema', 'version', 'song', 'links', 'updatedAt', 'updatedBy'], '')
+  allowed(raw, ['$schema', 'version', 'song', 'links', 'release', 'updatedAt', 'updatedBy'], '')
   if (raw.version !== SONG_PACKAGE_VERSION) errors.version = `Version ${SONG_PACKAGE_VERSION} expected.`
   for (const key of ['updatedAt', 'updatedBy']) text(raw, key, '')
 
@@ -74,6 +82,15 @@ export function validateSongPackage(raw: unknown, hookKinds?: string[]): Validat
   }
 
   if (raw.links !== undefined) Object.assign(errors, linkErrors(raw.links))
+
+  const release = raw.release
+  if (release !== undefined) {
+    if (!isObject(release)) errors.release = 'An object expected.'
+    else {
+      allowed(release, ['submittedOn'], 'release')
+      if (release.submittedOn !== undefined && !isDay(release.submittedOn)) errors['release.submittedOn'] = 'A date expected: YYYY-MM-DD.'
+    }
+  }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }
   return { ok: true, value: raw as unknown as SongPackage }

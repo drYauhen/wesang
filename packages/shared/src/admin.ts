@@ -54,6 +54,8 @@ export interface AdminItem extends ItemInput {
   previewVideoKey: string | null
   /** Where the release was found last time (null: never checked). */
   releaseCheck: ReleaseCheck | null
+  /** The day the release was submitted to DistroKid (YYYY-MM-DD), from the song's package; null: not known. */
+  releaseSubmittedOn: string | null
   sortOrder: number
   createdAt: string
   updatedAt: string

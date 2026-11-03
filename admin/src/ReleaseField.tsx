@@ -80,6 +80,14 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
         value={songCopyright}
         isReadOnly
       />
+      <TextField
+        name="submittedOn"
+        label="Submitted to DistroKid"
+        description="From the song's package (release.submittedOn), taken whenever the app reads it. The stores are expected within days of it."
+        value={item?.releaseSubmittedOn ?? ''}
+        placeholder="Not in the package"
+        isReadOnly
+      />
       <div className="editor-actions">
         <Button variant="secondary" onPress={() => void findCodes()} isDisabled={!item || busy !== null}>
           {busy === 'Looking…' ? busy : 'Find codes'}

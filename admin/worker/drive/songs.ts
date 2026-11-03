@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { fileRole, HOOK_KINDS_FILE, isPackageFileName, linkPlatform, packageLinkChanges, parseHookKinds, settingsFromRows, validateSongPackage, type DriveFolderContents, type HookKind, type Post, type SongPackageResponse, type DriveSongFolder, type DriveFolderCoversResponse, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
+import { fileRole, HOOK_KINDS_FILE, isPackageFileName, linkPlatform, packageLinkChanges, parseHookKinds, settingsFromRows, validateSongPackage, type DriveFolderContents, type HookKind, type Post, type SongPackage, type SongPackageResponse, type DriveSongFolder, type DriveFolderCoversResponse, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
 import { addLinkPost, changeLinkPost, songLinkPosts } from '../posts.ts'
 import { childByName, DriveError, DriveNotConfiguredError, driveStream, driveThumbnail, folderCoverFiles, fileText, folderImages, folderInfo, folderTextFiles, folderVideos, rootFolders } from './google-drive.ts'
@@ -319,17 +319,53 @@ async function readPackage(env: Env, folder: { id: string; name: string }, check
 /** The pictures of a song folder whose role is `Cover` ("Off Duty [Cover].jpg"), by name. */
 const folderCovers = async (env: Env, folderId: string) => (await folderImages(env, folderId)).filter((image) => fileRole(image.name)?.toLowerCase() === 'cover')
 
-/** The song's package (its bound folder's), with its links against the song's. */
+/** The package's submission day kept on the song when it says another (it is a fact, not a text to load: no button). */
+async function keepSubmittedOn(db: D1Database, itemId: string, pkg: SongPackage, current: string | null) {
+  const day = pkg.release?.submittedOn ?? null
+  if (day === null || day === current) return
+  await db.prepare(`UPDATE items SET release_submitted_on = ?, updated_at = ${NOW} WHERE id = ?`).bind(day, itemId).run()
+  console.log(JSON.stringify({ message: 'Release submission day taken from the package', item: itemId, day }))
+}
+
+/**
+ * The song's package (its bound folder's), with its links against the song's. Whenever the app reads it, it keeps
+ * its submission day (release.submittedOn).
+ */
 async function songPackage(env: Env, itemId: string): Promise<SongPackageResponse | null> {
-  const item = await env.DB.prepare(`SELECT drive_folder_id, drive_folder_name FROM items WHERE id = ? AND kind = 'song'`)
+  const item = await env.DB.prepare(`SELECT drive_folder_id, drive_folder_name, release_submitted_on FROM items WHERE id = ? AND kind = 'song'`)
     .bind(itemId)
-    .first<{ drive_folder_id: string | null; drive_folder_name: string | null }>()
+    .first<{ drive_folder_id: string | null; drive_folder_name: string | null; release_submitted_on: string | null }>()
   if (!item) return null
   if (!item.drive_folder_id) return { folder: null, file: null, package: null, errors: null, hookKinds: null }
   const read = await readPackage(env, { id: item.drive_folder_id, name: item.drive_folder_name ?? '' }, true)
   if (!read.package) return read
+  await keepSubmittedOn(env.DB, itemId, read.package, item.release_submitted_on)
   const own = (await songLinkPosts(env.DB, itemId)).flatMap((post) => (post.remoteUrl ? [{ platform: post.platform, url: post.remoteUrl }] : []))
   return { ...read, links: packageLinkChanges(read.package.links, own) }
+}
+
+const SUBMISSIONS_PER_PASS = 10
+
+/**
+ * Once a day (cron): the packages of the songs with no submission day and not in any store yet (a new release), for
+ * their release.submittedOn — so a day written by an agent needs no button. Older songs fall back to the stores' date.
+ */
+export async function readSubmissionDays(env: Env): Promise<void> {
+  const { results } = await env.DB.prepare(
+    `SELECT id, drive_folder_id, drive_folder_name FROM items
+     WHERE kind = 'song' AND drive_folder_id IS NOT NULL AND release_submitted_on IS NULL
+       AND NOT EXISTS (SELECT 1 FROM json_each(COALESCE(json_extract(release_check, '$.stores'), '[]')) WHERE json_extract(value, '$.found') = 1)
+     ORDER BY created_at DESC LIMIT ?`,
+  )
+    .bind(SUBMISSIONS_PER_PASS)
+    .all<{ id: string; drive_folder_id: string; drive_folder_name: string | null }>()
+  let found = 0
+  for (const row of results) {
+    const read = await readPackage(env, { id: row.drive_folder_id, name: row.drive_folder_name ?? '' })
+    if (read.package?.release?.submittedOn) found++
+    if (read.package) await keepSubmittedOn(env.DB, row.id, read.package, null)
+  }
+  console.log(JSON.stringify({ message: 'Release submission days read', songs: results.length, found }))
 }
 
 /** The song package (`<song>.json`) in the song's bound folder, parsed and checked. */

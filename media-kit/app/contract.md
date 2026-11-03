@@ -34,6 +34,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
   "links": [
     { "platform": "hyperfollow", "url": "https://hyperfollow.com/wesang/faster-than-light", "addedBy": "eugene" }
   ],
+  "release": { "submittedOn": "2026-10-24" },
   "updatedAt": "2026-10-26T12:00:00Z",
   "updatedBy": "claude-app"
 }
@@ -50,6 +51,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
 | `song.audioLanguage` | | BCP-47 of what is sung, if it differs |
 | `song.hooks` | | additions to the title for the platforms, `{ "kind", "text" }`, **the first is the default** — see [Hooks](#hooks) |
 | `links` | | the song's pages on **link platforms** — made by hand or by an agent, outside the app — `{ "platform", "url", "addedBy"?, "addedAt"? }`, at most one per platform — see [Links](#links) |
+| `release.submittedOn` | | the day the release was **submitted to DistroKid** (`YYYY-MM-DD`, Eugene's time zone) — not the stores' release date. Written when it is submitted (by the agent preparing the form, or by hand); the app takes it by itself and counts from it how long the stores take — see [workflow.md](workflow.md) → A release submitted |
 | `updatedAt`, `updatedBy` | | when and who (`claude-app`, `claude-code`, `eugene`, or the agent's name) |
 
 ### What the app does with it
