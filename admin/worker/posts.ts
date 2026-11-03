@@ -16,6 +16,7 @@ import {
   postVisibility,
   POST_LABEL_MAX,
   readingOptions,
+  withStoresSeen,
   validatePostInput,
   youtubeVideoId,
   type ErrorResponse,
@@ -690,9 +691,10 @@ async function checkReadPage(
   db: D1Database,
   spec: LinkPlatformSpec,
   post: Post,
-  reading: PageReading,
+  read: PageReading,
   result: (state: PostCheck['state'], message: string, differences?: string[]) => PostCheck,
 ): Promise<PostCheck> {
+  const reading = withStoresSeen(pageReading(post.options), read)
   await db.prepare('UPDATE posts SET options = json_patch(options, ?) WHERE id = ?').bind(JSON.stringify(readingOptions(reading)), post.id).run()
   const saved = (await loadPost(db, post.itemId, post.id))!
   const { results: videos } = await db

@@ -20,7 +20,7 @@ export interface RegistryRelease {
   durationMs: number | null
   explicit: boolean | null
   /** The stores that have it, with the release's page there. */
-  stores: Array<{ store: string; url: string | null }>
+  stores: Array<{ store: string; url: string | null; firstSeenAt?: string }>
   /** When the stores were asked; null = never (only the codes are known). */
   checkedAt: string | null
 }
@@ -41,7 +41,7 @@ export interface RegistryLink {
   /** The hook's kind the title uses. */
   hook?: string
   /** A read link page (HyperFollow): what it held. */
-  page?: { videoId: string | null; bio: string | null; stores: string[]; readAt: string }
+  page?: { videoId: string | null; bio: string | null; stores: string[]; storesSeen?: Record<string, string>; readAt: string }
 }
 
 export interface RegistrySong {

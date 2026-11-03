@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { askApple, missingStore, sameTitle, settingsFromRows, type AdminItemResponse, type ErrorResponse, type ReleaseCandidate, type ReleaseCandidatesResponse, type ReleaseCheck, type ReleaseStore } from '@wesang/shared'
+import { askApple, missingStore, sameTitle, settingsFromRows, type AdminItemResponse, type ErrorResponse, type ReleaseCandidate, type ReleaseCandidatesResponse, type ReleaseCheck, type ReleaseStore, withFirstSeen } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
 import { loadItem } from './items.ts'
 
@@ -105,6 +105,13 @@ async function findOnDeezer(artist: string, title: string): Promise<ReleaseCandi
   return candidates
 }
 
+/** The stores' answers as the song's new check, with the days each store first had it. */
+function newCheck(last: string | null, stores: Array<ReleaseStore | null>): ReleaseCheck {
+  const checkedAt = new Date().toISOString()
+  const asked = stores.filter((store): store is ReleaseStore => store !== null)
+  return { checkedAt, stores: withFirstSeen(last ? (JSON.parse(last) as ReleaseCheck) : null, asked, checkedAt) }
+}
+
 export const release = new Hono<AdminEnv>()
 
 /** The song among our artist's releases on Deezer (Settings → Stores): candidates with their codes, nothing saved. */
@@ -127,12 +134,15 @@ release.post('/:id/release-find', async (c) => {
 release.post('/:id/release-check', async (c) => {
   const id = c.req.param('id')
   const db = c.env.DB
-  const row = await db.prepare(`SELECT isrc, upc FROM items WHERE id = ? AND kind = 'song'`).bind(id).first<{ isrc: string | null; upc: string | null }>()
+  const row = await db
+    .prepare(`SELECT isrc, upc, release_check FROM items WHERE id = ? AND kind = 'song'`)
+    .bind(id)
+    .first<{ isrc: string | null; upc: string | null; release_check: string | null }>()
   if (!row) return c.json<ErrorResponse>({ error: 'No such song.' }, 404)
   if (!row.isrc && !row.upc) return c.json<ErrorResponse>({ error: 'Save the song’s ISRC or UPC first.' }, 409)
   const { apple } = ((await c.req.json().catch(() => null)) ?? {}) as { apple?: ReleaseStore }
   const stores = [row.isrc ? await deezer(row.isrc) : null, row.upc ? (apple ?? missingStore('apple', 'upc', 'The browser sent no answer.')) : null]
-  const check: ReleaseCheck = { checkedAt: new Date().toISOString(), stores: stores.filter((store): store is ReleaseStore => store !== null) }
+  const check = newCheck(row.release_check, stores)
   await db.prepare(`UPDATE items SET release_check = ?, updated_at = ${NOW} WHERE id = ?`).bind(JSON.stringify(check), id).run()
   return c.json<AdminItemResponse>({ item: (await loadItem(db, id))! })
 })
@@ -157,7 +167,7 @@ export async function checkReleases(env: Env): Promise<void> {
     if (last && allFound && now - Date.parse(last.checkedAt) < FOUND_DAYS * 86_400_000) continue
     const apple = row.upc ? await askApple(row.upc) : null
     const stores = [row.isrc ? await deezer(row.isrc) : null, apple && !apple.found && apple.error ? (lastOf('apple') ?? apple) : apple]
-    const check: ReleaseCheck = { checkedAt: new Date().toISOString(), stores: stores.filter((store): store is ReleaseStore => store !== null) }
+    const check = newCheck(row.release_check, stores)
     await env.DB.prepare(`UPDATE items SET release_check = ?, updated_at = ${NOW} WHERE id = ?`).bind(JSON.stringify(check), row.id).run()
     checked++
   }

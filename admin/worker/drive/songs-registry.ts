@@ -54,7 +54,7 @@ function release(song: SongRow): RegistryRelease | null {
     genre: first('genre') as string | null,
     durationMs: first('durationMs') as number | null,
     explicit: first('explicit') as boolean | null,
-    stores: found.map((store) => ({ store: store.store, url: store.url })),
+    stores: found.map((store) => ({ store: store.store, url: store.url, ...(store.firstSeenAt ? { firstSeenAt: store.firstSeenAt } : {}) })),
     checkedAt: check?.checkedAt ?? null,
   }
 }
@@ -73,7 +73,9 @@ function link(post: PostRow): RegistryLink {
     ...(post.description ? { description: post.description } : {}),
     ...(tags.length > 0 ? { tags } : {}),
     ...(post.hook ? { hook: post.hook } : {}),
-    ...(reading ? { page: { videoId: reading.videoId, bio: reading.bio, stores: reading.stores, readAt: reading.readAt } } : {}),
+    ...(reading
+      ? { page: { videoId: reading.videoId, bio: reading.bio, stores: reading.stores, ...(Object.keys(reading.storesSeen).length > 0 ? { storesSeen: reading.storesSeen } : {}), readAt: reading.readAt } }
+      : {}),
   }
 }
 

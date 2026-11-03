@@ -36,6 +36,6 @@ Each rule stands on its own; more come later.
 ## Steps
 
 1. ✅ `release.submittedOn` in the package: schema, validator, contract, the blank `Song.json`; stored on the song (migration), taken by Load from the package and by the daily pass; `DistroKid.md` (library) and workflow.md.
-2. First seen per store.
+2. ✅ First seen per store.
 3. The rules (`@wesang/shared`), the Attention bar, Settings → grace period, `songs.json` / `song_status`.
 4. Known, do not show; weekly asking after the grace period.

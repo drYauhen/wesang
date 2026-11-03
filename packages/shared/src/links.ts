@@ -52,12 +52,16 @@ const RELEASE_STORES: StoreSpec[] = [
  *   pageVideo   — the embedded YouTube video's id, null = none
  *   pageBio     — the bio's text (cut), null = none
  *   pageStores  — the stores linked, comma-separated ids (StoreSpec.id, or the page's own name for others)
+ *   pageStoresSeen — when a store's link first turned up, after an earlier reading lacked it: `id=ISO time`,
+ *                 comma-separated (a store there at the first reading has none: when it came is not known)
  */
 export interface PageReading {
   readAt: string
   videoId: string | null
   bio: string | null
   stores: string[]
+  /** Store id → when its link first turned up (see above). */
+  storesSeen: Record<string, string>
 }
 
 export function pageReading(options: Record<string, unknown>): PageReading | null {
@@ -67,7 +71,18 @@ export function pageReading(options: Record<string, unknown>): PageReading | nul
     videoId: typeof options.pageVideo === 'string' ? options.pageVideo : null,
     bio: typeof options.pageBio === 'string' ? options.pageBio : null,
     stores: typeof options.pageStores === 'string' && options.pageStores ? options.pageStores.split(',') : [],
+    storesSeen: Object.fromEntries(
+      (typeof options.pageStoresSeen === 'string' && options.pageStoresSeen ? options.pageStoresSeen.split(',') : []).map((entry) => entry.split('=') as [string, string]),
+    ),
   }
+}
+
+/** A new reading with its stores' first-seen times: carried over from the last one, now for a store it lacked. */
+export function withStoresSeen(last: PageReading | null, reading: PageReading): PageReading {
+  if (!last) return reading
+  const seen = Object.fromEntries(Object.entries(last.storesSeen).filter(([store]) => reading.stores.includes(store)))
+  for (const store of reading.stores) if (!last.stores.includes(store) && !seen[store]) seen[store] = reading.readAt
+  return { ...reading, storesSeen: seen }
 }
 
 export const readingOptions = (reading: PageReading) => ({
@@ -75,6 +90,7 @@ export const readingOptions = (reading: PageReading) => ({
   pageVideo: reading.videoId,
   pageBio: reading.bio,
   pageStores: reading.stores.join(','),
+  pageStoresSeen: Object.entries(reading.storesSeen).map(([store, at]) => `${store}=${at}`).join(','),
 })
 
 /** Complete = a video and a bio (what Eugene adds by hand); a complete page is checked only on request. */

@@ -97,5 +97,6 @@ export function readPage(spec: LinkPlatformSpec, html: string): PageReading | nu
     videoId,
     bio: bioText ? (bioText.length > BIO_CHARS ? `${bioText.slice(0, BIO_CHARS - 1)}…` : bioText) : null,
     stores: [...stores],
+    storesSeen: {},
   }
 }

@@ -100,7 +100,7 @@ Where the song lives that the app does not publish to itself: a page someone mad
         "genre": "Pop",
         "durationMs": 214840,
         "explicit": false,
-        "stores": [{ "store": "apple", "url": "https://music.apple.com/us/album/…" }, { "store": "deezer", "url": "https://www.deezer.com/track/…" }],
+        "stores": [{ "store": "apple", "url": "https://music.apple.com/us/album/…", "firstSeenAt": "2026-10-28T06:40:12Z" }, { "store": "deezer", "url": "https://www.deezer.com/track/…" }],
         "checkedAt": "2026-11-02T18:00:00Z"
       },
       "links": [
@@ -116,7 +116,7 @@ Where the song lives that the app does not publish to itself: a page someone mad
           "tags": ["…"],
           "hook": "genre"
         },
-        { "platform": "hyperfollow", "url": "https://hyperfollow.com/wesang/im-ready", "visibility": "public", "page": { "videoId": "…", "bio": "…", "stores": ["spotify", "applemusic"], "readAt": "…" } }
+        { "platform": "hyperfollow", "url": "https://hyperfollow.com/wesang/im-ready", "visibility": "public", "page": { "videoId": "…", "bio": "…", "stores": ["spotify", "applemusic"], "storesSeen": { "applemusic": "…" }, "readAt": "…" } }
       ]
     }
   ]
@@ -124,10 +124,10 @@ Where the song lives that the app does not publish to itself: a page someone mad
 ```
 
 - `songs`: every song in the app, in its list's order; `folder` is the song folder's name here (null = none bound), `onSite` whether the site shows it. **Each song's record stands on its own**: read only the song you work on (find it by `folder` or `title`).
-- `release`: null until the song has an ISRC or a UPC. The rest comes from the app's last check of the stores (Apple Music first, then Deezer; every store gets it from DistroKid) — `checkedAt` null = never checked, and any field may be null when no store said it. `copyright` is the full ℗ line, `label` the label alone. The stores' facts are kept, not followed: after a change at DistroKid (a new label) the app checks again on request.
-- `links`: each published post (YouTube, TikTok, Instagram, Facebook, HyperFollow, SoundCloud): `platform`, `url`, `label` (which clip, when there are several), `visibility` as last checked (`public`, `private`, `unlisted`, `gone`…) and when, `publishedAt`; for the platforms the app publishes to, the texts as published — `title` (YouTube's; elsewhere the title is the caption's first line), `description` (the whole caption), `tags`, `hook` (the hook's kind the title uses); for a read page (HyperFollow), `page`: its video, bio and store links when last read. Then the song's other links for the site (`platform`, `url`).
+- `release`: null until the song has an ISRC or a UPC. The rest comes from the app's last check of the stores (Apple Music first, then Deezer; every store gets it from DistroKid) — `checkedAt` null = never checked, and any field may be null when no store said it. `copyright` is the full ℗ line, `label` the label alone. The app asks the stores every day until the release is in each, then once a month. A store's `firstSeenAt`: when the app first found it there after an earlier check had not (absent = it was there at the first check).
+- `links`: each published post (YouTube, TikTok, Instagram, Facebook, HyperFollow, SoundCloud): `platform`, `url`, `label` (which clip, when there are several), `visibility` as last checked (`public`, `private`, `unlisted`, `gone`…) and when, `publishedAt`; for the platforms the app publishes to, the texts as published — `title` (YouTube's; elsewhere the title is the caption's first line), `description` (the whole caption), `tags`, `hook` (the hook's kind the title uses); for a read page (HyperFollow), `page`: its video, bio and store links when last read, and `storesSeen`: when a store's link first turned up after an earlier reading lacked it. Then the song's other links for the site (`platform`, `url`).
 - A field with nothing to say is left out. New fields may be added (the same `version`); `version` changes only when a field changes its meaning or goes.
-- Written once a day (after the app checks the HyperFollow pages) and on request in the app, only when something changed.
+- Written once a day (after the app's daily pass: the HyperFollow pages, the stores) and on request in the app or by an agent's tool, only when something changed.
 
 ## Hooks
 

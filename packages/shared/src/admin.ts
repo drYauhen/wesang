@@ -88,6 +88,11 @@ export interface ReleaseStore {
   explicit?: boolean | null
   /** The store could not be asked (network, an error): not the same as not found. */
   error?: string
+  /**
+   * When a check first found it, after an earlier one had not (absent: found at the first check, so when it came is
+   * not known). Our own delivery times: compared with the song's submission day.
+   */
+  firstSeenAt?: string
 }
 
 /** A store's answer when it does not have the release, or (with an error) could not be asked. */
@@ -105,6 +110,16 @@ export const missingStore = (store: ReleaseStore['store'], by: ReleaseStore['by'
 export interface ReleaseCheck {
   checkedAt: string
   stores: ReleaseStore[]
+}
+
+/** A new check's stores with their first-seen days: carried over from the last check, or now when a store turned up. */
+export function withFirstSeen(last: ReleaseCheck | null, stores: ReleaseStore[], now: string): ReleaseStore[] {
+  return stores.map((store) => {
+    const before = last?.stores.find((entry) => entry.store === store.store)
+    if (!store.found || !before) return store
+    if (before.found) return before.firstSeenAt ? { ...store, firstSeenAt: before.firstSeenAt } : store
+    return { ...store, firstSeenAt: now }
+  })
 }
 
 /** A release of our artist on Deezer that may be the song's (Find codes): its codes to fill in. */
