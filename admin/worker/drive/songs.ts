@@ -343,35 +343,49 @@ driveSongs.get('/items/:id/package', async (c) => {
 })
 
 /**
- * Body: { replace: [platform…] }. The package's links into the song, read again from Drive here (so `source` =
- * package means it): a new one is added, a changed one replaced only when its platform is in `replace`; none removed.
+ * The package's links into the song, read again from Drive here (so `source` = package means it): a new one is added,
+ * a changed one replaced only when its platform is in `replace`; none removed. `by`: who, when the link does not say.
+ * The route below and the agents' tool (mcp.ts, which never replaces: that stays Eugene's choice).
  */
-driveSongs.post('/items/:id/package-links', async (c) => {
-  const id = c.req.param('id')
-  const body = ((await c.req.json().catch(() => null)) ?? {}) as { replace?: unknown }
-  const replace = Array.isArray(body.replace) ? body.replace.filter((platform): platform is string => typeof platform === 'string') : []
-  let read: SongPackageResponse | null
-  try {
-    read = await songPackage(c.env, id)
-  } catch (error) {
-    return driveFail(error)
-  }
-  if (!read) return fail(404, 'No such song.')
-  if (!read.package) return fail(422, read.errors ? `${read.file?.name ?? 'The package'} cannot be used.` : 'The song has no package.')
-  const db = c.env.DB
+export async function applyPackageLinks(
+  env: Env,
+  id: string,
+  replace: string[],
+  by: string,
+): Promise<{ ok: true; posts: Post[]; changed: string[] } | { ok: false; status: 404 | 422; error: string }> {
+  const read = await songPackage(env, id)
+  if (!read) return { ok: false, status: 404, error: 'No such song.' }
+  if (!read.package) return { ok: false, status: 422, error: read.errors ? `${read.file?.name ?? 'The package'} cannot be used.` : 'The song has no package.' }
+  const db = env.DB
   const own = await songLinkPosts(db, id)
   const posts: Post[] = []
+  const changed: string[] = []
   for (const change of read.links ?? []) {
     const spec = linkPlatform(change.platform)
     const link = read.package.links?.find((candidate) => candidate.platform === change.platform)
     if (!spec || !change.url || !link) continue
-    const addedBy = link.addedBy ?? read.package.updatedBy ?? c.get('email')
+    const addedBy = link.addedBy ?? read.package.updatedBy ?? by
     if (change.change === 'new') posts.push(await addLinkPost(db, id, spec, change.url, 'package', addedBy))
     const post = own.find((candidate) => candidate.platform === change.platform)
-    if (change.change === 'changed' && post && replace.includes(change.platform)) posts.push(await changeLinkPost(db, post, change.url, 'package', addedBy))
+    if (change.change === 'changed' && post) {
+      if (replace.includes(change.platform)) posts.push(await changeLinkPost(db, post, change.url, 'package', addedBy))
+      else changed.push(change.platform)
+    }
   }
-  console.log(JSON.stringify({ message: 'Package links applied', item: id, posts: posts.map((post) => post.platform), by: c.get('email') }))
-  return c.json<{ posts: Post[] }>({ posts })
+  console.log(JSON.stringify({ message: 'Package links applied', item: id, posts: posts.map((post) => post.platform), by }))
+  return { ok: true, posts, changed }
+}
+
+/** Body: { replace: [platform…] }. See applyPackageLinks. */
+driveSongs.post('/items/:id/package-links', async (c) => {
+  const body = ((await c.req.json().catch(() => null)) ?? {}) as { replace?: unknown }
+  const replace = Array.isArray(body.replace) ? body.replace.filter((platform): platform is string => typeof platform === 'string') : []
+  try {
+    const result = await applyPackageLinks(c.env, c.req.param('id'), replace, c.get('email'))
+    return result.ok ? c.json<{ posts: Post[] }>({ posts: result.posts }) : fail(result.status, result.error)
+  } catch (error) {
+    return driveFail(error)
+  }
 })
 
 /** All a new song can take from a folder of the root: its package, videos and covers (New song → From a Drive folder). */

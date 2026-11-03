@@ -6,7 +6,7 @@ What has to happen in the We Sang app after something is done outside it (by Eug
 - **By itself**: the app picks it up; how long it takes.
 - **Good practice**: not needed, but closes it sooner or more surely.
 
-Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `check_link_page`) does what its tools can instead of asking Eugene to press it. To see what is still open, read `_WeSang/songs.json` (see the end).
+Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `check_link_page`, `load_package_links`) does what its tools can instead of asking Eugene to press it; the tools that change something write `songs.json` at once. To see what is still open, read `_WeSang/songs.json` (see the end).
 
 The app's daily pass runs at 06:40 UTC: the unfinished HyperFollow pages are read, the songs' missing pages are searched, then `songs.json` is written. So whatever the pass picks up is in `songs.json` the same morning.
 
@@ -17,18 +17,19 @@ A work in progress: steps are added as they come up. A step not listed here: ask
 - **Required:** nothing, when the track's address is `soundcloud.com/we-sang/<slug>` and the slug is the song's title as the app has it (lower case, no accents or apostrophes, other characters → `-`).
 - **By itself:** the daily pass finds the page by the song's title and adds the link (at most 10 songs a pass, so a bigger batch takes more days).
 - **Good practice:** add the link to the song's package (`links`), as [SoundCloud.md](../docs/publishing/SoundCloud.md) says. Then it does not depend on the title matching. **Load from the package → Links** in the app brings it in at once.
+- **An agent connected to the app:** after writing the package, `load_package_links` brings the link in at once.
 - **Then required:** the slug differs from the title, the song is not in the app yet (the pass only looks for songs that exist there), or its SoundCloud link was once removed by hand (never looked for again). Then the link goes in by **Load from the package → Links** or **+ Platform → SoundCloud**.
 
 ## A HyperFollow page made (DistroKid makes it with the release)
 
 - **Required:** nothing, when the address is `hyperfollow.com/wesang/<slug>` with the slug made from the song's title as above.
 - **By itself:** the daily pass finds the page and adds the link. Then, while the page has no video or no bio, it is read every day (at most 7 pages a pass) until it has both.
-- **Good practice:** the link in the package (`links`), as for SoundCloud.
+- **Good practice:** the link in the package (`links`), as for SoundCloud. **An agent connected to the app** then finishes it at once: `load_package_links` adds the link and reads the page.
 
 ## A HyperFollow page updated (video, bio, stores)
 
 - **By itself:** if the page was unfinished (no video or no bio), the daily pass reads it the next morning. If it is complete but missing a store (DistroKid's stores come in late), the pass reads it again once a week until every expected store is there.
-- **Required:** if the page was already complete and nothing is missing (a new video, a new bio): such a page is never read again by itself. Open the song's HyperFollow tab (it reads the page), or **Check HyperFollow pages… → All** on the songs list for many. **An agent connected to the app (MCP `we-sang`) does it itself:** `check_link_page` with the song's title.
+- **Required:** if the page was already complete and nothing is missing (a new video, a new bio): such a page is never read again by itself. Open the song's HyperFollow tab (it reads the page), or **Check HyperFollow pages… → All** on the songs list for many. **An agent connected to the app (MCP `we-sang`) does it itself:** `check_link_page` with the song's title (it also writes `songs.json`). So an agent that changed a page ends with that call, and the step is closed.
 
 ## The song's package written or changed (texts, hooks, links)
 
