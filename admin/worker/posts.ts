@@ -28,6 +28,7 @@ import {
   type PageReading,
   type OptionValues,
   type Post,
+  type PostCandidate,
   type PostCheck,
   type PostStatus,
   type PostReach,
@@ -41,6 +42,7 @@ import { NotConnectedError } from './distribute/google.ts'
 import { tiktokDraftStatus, tiktokVideos } from './distribute/tiktok.ts'
 import { deleteYoutubeVideo, updateYoutubeVideo, youtubeOptions, youtubeShape, youtubeVideo } from './distribute/youtube-upload.ts'
 import { pageState } from './links.ts'
+import { tiktokCandidates } from './sources.ts'
 
 // Posts: a song on one platform (its own text, options and state). The song
 // editor shows one tab per post. A published post on a platform whose posts
@@ -318,6 +320,21 @@ posts.put('/:id/posts/:postId/link', async (c) => {
 })
 
 /** The changes of a post's link, newest first. */
+/** A draft or sent post published on the platform by hand: the account's videos that may be it (TikTok so far). Nothing saved. */
+posts.get('/:id/posts/:postId/find', async (c) => {
+  const { id, postId } = c.req.param()
+  const post = await loadPost(c.env.DB, id, postId)
+  if (!post) return fail(404, 'No such post.')
+  if (post.status === 'published') return fail(409, 'This post is published already.')
+  if (post.platform !== 'tiktok') return fail(501, 'Finding a post is built for TikTok only so far.')
+  const song = await c.env.DB.prepare('SELECT title FROM items WHERE id = ?').bind(id).first<{ title: string }>()
+  try {
+    return c.json<{ candidates: PostCandidate[] }>({ candidates: await tiktokCandidates(c.env, post, song?.title ?? '') })
+  } catch (error) {
+    return upstreamFail(error)
+  }
+})
+
 posts.get('/:id/posts/:postId/link-log', async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT id, action, old_url AS oldUrl, new_url AS newUrl, source, added_by AS addedBy, at FROM link_log WHERE item_id = ? AND post_id = ? ORDER BY at DESC, id`,
@@ -329,7 +346,8 @@ posts.get('/:id/posts/:postId/link-log', async (c) => {
 
 /**
  * Body: PostInput (saves a draft: text, options, label, video, kind of clip), { label } or
- * { clipKind } / { hook } (any post: ours), { remoteUrl } for a sent post (a TikTok draft posted in the app: its public link),
+ * { clipKind } / { hook } (any post: ours), { remoteUrl, remoteId?, caption? } for a sent post (a TikTok draft posted in the app: its public link)
+ * or a draft published on the platform by hand (by its link, or found there: Find on the platform),
  * or { status: 'draft' } for a sent post, or a published one gone from the platform (back to a draft, to publish it again).
  */
 posts.put('/:id/posts/:postId', async (c) => {
@@ -343,7 +361,8 @@ posts.put('/:id/posts/:postId', async (c) => {
   const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>
 
   if (typeof body.remoteUrl === 'string') {
-    if (existing.status !== 'sent') return fail(409, 'Only a post sent to the platform takes a link.')
+    // A sent post posted in the app, or a draft published there by hand (by its link, or found: then its id too).
+    if (existing.status === 'published') return fail(409, 'This post is published already: Change link is for that.')
     let url: URL
     try {
       url = new URL(body.remoteUrl.trim())
@@ -352,8 +371,17 @@ posts.put('/:id/posts/:postId', async (c) => {
     }
     await db.batch([
       db
-        .prepare(`UPDATE posts SET status = 'published', remote_url = ?, published_at = ${NOW}, ${UNSAID}, updated_at = ${NOW} WHERE id = ?`)
-        .bind(url.toString(), existing.id),
+        .prepare(
+          `UPDATE posts SET status = 'published', remote_url = ?, remote_id = COALESCE(?, remote_id), source = ?, description = ?, published_at = ${NOW}, ${UNSAID}, updated_at = ${NOW} WHERE id = ?`,
+        )
+        .bind(
+          url.toString(),
+          typeof body.remoteId === 'string' ? body.remoteId : null,
+          existing.status === 'draft' ? 'hand' : existing.source,
+          // A found video's caption is what went out; the tab's text stays when the words are the same (its line breaks: TikTok drops them).
+          typeof body.caption === 'string' && words(body.caption) !== words(existing.description) ? body.caption : existing.description,
+          existing.id,
+        ),
       db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), id, platform, url.toString()),
     ])
     return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! })

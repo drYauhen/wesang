@@ -28,6 +28,7 @@ import type {
   SongVideosResponse,
   Connection,
   Post,
+  PostCandidate,
   PostCheck,
   PostInput,
   Release,
@@ -114,6 +115,8 @@ export const api = {
     (await request<AdminItemResponse>(`/items/${id}/preview-video`, { method: 'DELETE' })).item,
   backfillFrames: () => request<{ candidates: number; filled: number }>('/frames/backfill', { method: 'POST' }),
   postReach: async () => (await request<{ posts: PostReach[] }>('/post-reach')).posts,
+  /** The platform's videos that may be this draft or sent post, published there by hand. */
+  findPost: async (itemId: string, postId: string) => (await request<{ candidates: PostCandidate[] }>(`/items/${itemId}/posts/${postId}/find`)).candidates,
   linkPages: async () => (await request<{ pages: LinkPage[] }>('/link-pages')).pages,
   cadence: () => request<CadenceFacts>('/cadence'),
   backfillSmallCovers: () => request<{ candidates: number; filled: number }>('/small-covers/backfill', { method: 'POST' }),
@@ -127,7 +130,7 @@ export const api = {
   /** A new draft of the song on a platform (one more, if there are posts there already). */
   createPost: async (itemId: string, platform: string, input: PostInput) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts`, { method: 'POST', body: json({ ...input, platform }) })).post,
-  savePost: async (itemId: string, postId: string, input: PostInput | { remoteUrl: string } | { label: string } | { status: 'draft' } | { clipKind?: ClipKind | null; hook?: string | null }) =>
+  savePost: async (itemId: string, postId: string, input: PostInput | { remoteUrl: string; remoteId?: string; caption?: string } | { label: string } | { status: 'draft' } | { clipKind?: ClipKind | null; hook?: string | null }) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}`, { method: 'PUT', body: json(input) })).post,
   /** Deletes the published post's video on the platform (YouTube) for good; the post comes back a draft. */
   deleteRemotePost: async (itemId: string, postId: string) =>

@@ -661,3 +661,16 @@ export function validateRelease(raw: unknown): Validation<ReleaseInput> {
   if (Object.keys(errors).length > 0) return { ok: false, errors }
   return { ok: true, value: { title, description, tags, targets, itemId, posts } }
 }
+
+/** A video on the platform that may be a post published there by hand (Find on the platform, a draft or sent tab). */
+export interface PostCandidate {
+  remoteId: string
+  url: string
+  caption: string
+  /** ISO. */
+  publishedAt: string | null
+  thumbnailUrl: string | null
+  durationSeconds: number | null
+  /** Its caption has the song's title (else it is only new since the tab). */
+  byTitle: boolean
+}

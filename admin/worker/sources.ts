@@ -2,12 +2,14 @@ import { Hono, type Context } from 'hono'
 import {
   LIMITS,
   settingsFromRows,
+  songSlug,
   validateItemInput,
   youtubeVideoId,
   type AdminItemResponse,
   type ErrorResponse,
   type LinkInput,
   type OptionValues,
+  type PostCandidate,
   type SourceListResponse,
   type SourceVideo,
 } from '@wesang/shared'
@@ -123,6 +125,36 @@ const tiktokSource = (video: TiktokVideo, itemId: string | null): SourceVideo =>
     url: video.share_url ? video.share_url.split('?')[0] : '',
     itemId,
   }
+}
+
+/** Letters and digits only, lower case, single spaces: a title and a caption compared as words. */
+const words = (text: string) => ` ${songSlug(text).replaceAll('-', ' ')} `
+
+/**
+ * The account's public TikTok videos that may be this post, published in the app by hand: newer than the tab (an hour's
+ * margin for clocks), on no song yet; those whose caption has the song's title first. The list holds public posts only:
+ * a private one or a draft is not there.
+ */
+export async function tiktokCandidates(env: Env, post: { createdAt: string }, title: string): Promise<PostCandidate[]> {
+  const known = await knownVideos(env.DB, 'tiktok')
+  const since = Date.parse(post.createdAt) - 60 * 60 * 1000
+  const name = words(title)
+  return (await tiktokOwnVideos(env, 40))
+    .filter((video) => !known.has(video.id) && (video.create_time ?? 0) * 1000 >= since)
+    .map((video) => {
+      const source = tiktokSource(video, null)
+      return {
+        remoteId: video.id,
+        url: source.url,
+        caption: source.description,
+        publishedAt: video.create_time ? new Date(video.create_time * 1000).toISOString() : null,
+        thumbnailUrl: source.thumbnailUrl,
+        durationSeconds: source.durationSeconds,
+        byTitle: name.trim() !== '' && words(`${video.title ?? ''} ${source.description}`).includes(name),
+      }
+    })
+    .filter((candidate) => candidate.url)
+    .sort((a, b) => Number(b.byTitle) - Number(a.byTitle))
 }
 
 /** Creates the song and its published post; returns the song id. */

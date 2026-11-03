@@ -31,6 +31,7 @@ import { hookLabel, useHookKinds } from './hookKinds'
 import { CopyButton, PlatformField } from './platformFields'
 import { optionDefaults, optionSummary } from './postOptions'
 import { ReleaseHistory } from './ReleaseHistory'
+import { PostFinder } from './PostFinder'
 import { INFO_TIMEOUT, toasts } from './toasts'
 import { VideoSourcePicker } from './VideoSourcePicker'
 import { labelFromVideo, postVideo, problemsFor, sourceIsShort, sourceName, sourceProblems } from './videoFacts'
@@ -415,7 +416,13 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     setHistoryVersion((version) => version + 1)
   }
 
-  async function saveLink() {
+  /** A sent post posted in the app, or a draft published by hand: its link (pasted, or a found video's with its id). */
+  async function saveLink(found?: { url: string; remoteId: string; caption: string }) {
+    if (found) {
+      onPostChange(await api.savePost(song.id, post.id, { remoteUrl: found.url, remoteId: found.remoteId, caption: found.caption }))
+      await refreshSong()
+      return
+    }
     try {
       onPostChange(await api.savePost(song.id, post.id, { remoteUrl }))
       const freshSong = (await api.items().catch(() => [])).find((candidate) => candidate.id === song.id)
@@ -818,18 +825,26 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
 
       {spec.appSteps && (isDraft || post.status === 'sent') && <AppSteps platform={spec.label} steps={spec.appSteps} />}
 
-      {post.status === 'sent' && (
+      {visited && post.platform === 'tiktok' && (isDraft || post.status === 'sent') && (
+        <PostFinder post={post} label={spec.label} onTake={(candidate) => saveLink(candidate)} />
+      )}
+
+      {(isDraft || post.status === 'sent') && (
         <div className="editor-field-with-action">
           <TextField
             name="remoteUrl"
             label={`${spec.label} link`}
-            description="Posted it in the app? Paste the link: the song links to it on the site."
+            description={
+              isDraft
+                ? `Published it on ${spec.label} yourself? Paste the link: the tab becomes published, the song links to it on the site.`
+                : 'Posted it in the app? Paste the link: the song links to it on the site.'
+            }
             placeholder={spec.sent?.linkExample}
             value={remoteUrl}
             onChange={setRemoteUrl}
           />
           <div className="editor-actions">
-            <Button variant="secondary" isDisabled={!remoteUrl.trim()} onPress={saveLink}>
+            <Button variant="secondary" isDisabled={!remoteUrl.trim()} onPress={() => void saveLink()}>
               Save link
             </Button>
           </div>

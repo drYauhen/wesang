@@ -1236,3 +1236,45 @@ body {
   display: grid;
   gap: var(--ws-space-1);
 }
+
+/* A draft or sent TikTok tab: the account's new videos that may be it (PostFinder). */
+.post-found {
+  display: grid;
+  gap: var(--ws-space-2);
+  justify-items: start;
+  container-type: inline-size;
+}
+
+.post-found-skeleton {
+  width: 100%;
+}
+
+.post-found-list {
+  display: grid;
+  gap: var(--ws-space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.post-found-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ws-space-3);
+}
+
+.post-found-cover {
+  display: block;
+  width: 42px;
+  height: 56px;
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-bg-raised);
+  object-fit: cover;
+}
+
+.post-found-text {
+  display: grid;
+  min-width: 0;
+}
