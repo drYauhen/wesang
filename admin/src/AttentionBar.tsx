@@ -3,12 +3,14 @@ import { useLocation } from 'react-router'
 import { Banner, IconButton, Link, MenuItem, MoreMenu, TruncatedText } from '@wesang/ui'
 import type { AttentionNotice } from '@wesang/shared'
 import { api } from './api'
+import { setAttention, useAttention } from './attentionStore'
 import { ConfirmModal } from './ConfirmModal'
 
 // Attention (docs/admin.md → Attention): what should have happened by now and did not — a late store, a HyperFollow
 // page missing or unfinished, a page gone. Unlike the publishing reminder it has no ×: it stays until fixed (the line
 // goes by itself) or marked known (⋯, kept on the server, so agents see it too). It can be folded to its title, in
-// this browser. Asked again on every page change and when the tab comes back into focus.
+// this browser. Asked again on every page change, when the tab comes back into focus, and whenever a song's page asks
+// (attentionStore.ts: one copy for both).
 
 const FOLDED_KEY = 'ws-admin:attention-folded'
 
@@ -30,23 +32,11 @@ function writeFolded(folded: boolean) {
 
 export function AttentionBar() {
   const { pathname } = useLocation()
-  const [notices, setNotices] = useState<AttentionNotice[] | null>(null)
   const [version, setVersion] = useState(0)
+  const notices = useAttention([pathname, version])
   const [folded, setFolded] = useState(readFolded)
   const [marking, setMarking] = useState<AttentionNotice | null>(null)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let current = true
-    api
-      .attention()
-      .then((response) => current && setNotices(response.notices))
-      // What cannot be computed is just not shown.
-      .catch(() => undefined)
-    return () => {
-      current = false
-    }
-  }, [pathname, version])
 
   useEffect(() => {
     const again = () => document.visibilityState === 'visible' && setVersion((value) => value + 1)
@@ -66,7 +56,7 @@ export function AttentionBar() {
   async function markKnown(notice: AttentionNotice) {
     setError(null)
     try {
-      setNotices((await api.markAttentionKnown(notice.keys)).notices)
+      setAttention((await api.markAttentionKnown(notice.keys)).notices)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not mark it known.')
     }

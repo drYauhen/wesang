@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button, TextField, TruncatedText } from '@wesang/ui'
 import type { AttentionNotice, ReleaseCandidate, ReleaseStore } from '@wesang/shared'
 import { api, type AdminItem } from './api'
+import { useAttention } from './attentionStore'
 import { storeCoverAtSize } from './coverImage'
 
 const STORE_NAMES: Record<ReleaseStore['store'], string> = { deezer: 'Deezer', apple: 'Apple Music' }
@@ -31,21 +32,10 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
   const [candidates, setCandidates] = useState<ReleaseCandidate[] | null>(null)
   /** The label of the release chosen with Use these, shown until a check brings the stores' own line. */
   const [pickedCopyright, setPickedCopyright] = useState<string | null>(null)
-  const [notices, setNotices] = useState<AttentionNotice[]>([])
   const unsaved = (isrc ?? '') !== (item?.isrc ?? '') || (upc ?? '') !== (item?.upc ?? '')
-
-  // The song's own Attention notices (the bar at the top lists every song's), asked again after a check of the stores.
-  useEffect(() => {
-    if (!item) return
-    let current = true
-    api
-      .attention()
-      .then((response) => current && setNotices(response.notices.filter((notice) => notice.songId === item.id)))
-      .catch(() => undefined)
-    return () => {
-      current = false
-    }
-  }, [item])
+  // The song's own Attention notices, asked again whenever the song changes (saved, its stores checked): the bar at
+  // the top reads the same copy, so both update at once.
+  const notices: AttentionNotice[] = (useAttention([item]) ?? []).filter((notice) => notice.songId === item?.id)
   const check = item?.releaseCheck ?? null
   // One line for the song: every store gets it from DistroKid; Apple's has the ℗ and the year.
   const copyright = (store: ReleaseStore['store']) => check?.stores.find((candidate) => candidate.store === store)?.copyright
