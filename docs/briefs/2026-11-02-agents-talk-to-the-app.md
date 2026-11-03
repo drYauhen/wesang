@@ -48,4 +48,5 @@ Rules for the tools:
 2. ✅ `access.ts`: on `/mcp`, accept a service token's JWT (`common_name` = its client id, in the secret `ADMIN_SERVICE_TOKENS`).
 3. ✅ `/mcp` on the admin Worker with `list_songs`, `song_status` and `check_link_page`; Claude Code connects through `.mcp.json` (the token from the environment). Works on production (2026-11-02: the token through Access, `list_songs` answered; Claude Code shows `we-sang`, 3 tools). Gotcha: a policy added to the Access application is not in force until the application is saved.
 4. ✅ The HyperFollow step closed by the agent itself: `load_package_links` (the package's new links in, their pages read), and both tools write `songs.json` after.
-5. Then Codex and Antigravity with the same token; then decide on the Claude app (OAuth) and the next tools.
+5. ✅ (2026-11-03) A new song from its folder: `check_song_folder`, `create_song_from_folder` — the agent that prepared the folder and the release creates the song itself.
+6. Then Codex and Antigravity with the same token; the Claude app (OAuth); the next tools (Find codes, Check the stores).

@@ -6,11 +6,24 @@ What has to happen in the We Sang app after something is done outside it (by Eug
 - **By itself**: the app picks it up; how long it takes.
 - **Good practice**: not needed, but closes it sooner or more surely.
 
-Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `check_link_page`, `load_package_links`) does what its tools can instead of asking Eugene to press it; the tools that change something write `songs.json` at once. **If the server is not available or a call fails, do not skip the step and do not work around it:** tell Eugene what failed (the error as given), so the connection can be fixed; until then the step stays his, in the app. To see what is still open, read `_WeSang/songs.json` (see the end).
+Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `check_link_page`, `load_package_links`, `check_song_folder`, `create_song_from_folder`) does what its tools can instead of asking Eugene to press it; the tools that change something write `songs.json` at once. **If the server is not available or a call fails, do not skip the step and do not work around it:** tell Eugene what failed (the error as given), so the connection can be fixed; until then the step stays his, in the app. To see what is still open, read `_WeSang/songs.json` (see the end).
 
 The app's daily pass runs at 06:40 UTC: the due HyperFollow pages are read, new songs' packages are read for the day their release was submitted, the stores are asked about the releases, the songs' missing pages are searched, then `songs.json` is written. So whatever the pass picks up is in `songs.json` the same morning.
 
 A work in progress: steps are added as they come up. A step not listed here: ask Eugene, then add it.
+
+## The usual order for a new song
+
+1. **The song's folder in the library**: the package (description, tags, hooks), at least one video, the `[Cover]` ([song-folder.md](../docs/song-folder.md), [song-package.md](../docs/song-package.md)).
+2. **The release submitted to DistroKid**, and its day written into the package (below).
+3. **The song created in the app** from its folder (below): from then on the app follows it by itself — its HyperFollow and SoundCloud pages, the stores, Attention when something is late — and `songs.json` has it.
+
+## A song's folder ready (package, video, cover)
+
+- **Required:** the song is created in the app: **New song → From a Drive folder** in the admin, or **an agent connected to the app:** `create_song_from_folder` with the folder's name. Hidden from the site, nothing published; it takes the package, binds all the folder's videos, takes the `[Cover]`, the package's links. Until the song exists, the app knows nothing of it: no page is looked for, no store is asked, no clock runs, and `songs.json` does not list it.
+- **Good practice:** finish the folder first — a description and tags in the package, a cover, at least one video (hooks are optional). **An agent calls `check_song_folder` first** and tells Eugene what its `missing` lists before creating; it is not a condition: if Eugene says go, the song is created as it is and filled later (Load from the package, Edit files…, Cover).
+- **By itself:** nothing; the app does not create songs on its own.
+- **Refused:** a song with that title or that folder already in the app (no duplicates), or a package that cannot be used (fix it first: the error says where).
 
 ## A track uploaded to SoundCloud
 
