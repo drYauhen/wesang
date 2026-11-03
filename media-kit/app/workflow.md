@@ -1,0 +1,47 @@
+# Workflow: what follows a step
+
+What has to happen in the We Sang app after something is done outside it (by Eugene or by an agent), so nothing is left hanging. For each step:
+
+- **Required**: Eugene presses something in the app (the app cannot see it, or will not do it by itself).
+- **By itself**: the app picks it up; how long it takes.
+- **Good practice**: not needed, but closes it sooner or more surely.
+
+Asked "what now?" after one of these steps, answer from here. To see what is still open, read `_WeSang/songs.json` (see the end).
+
+The app's daily pass runs at 06:40 UTC: the unfinished HyperFollow pages are read, the songs' missing pages are searched, then `songs.json` is written. So whatever the pass picks up is in `songs.json` the same morning.
+
+A work in progress: steps are added as they come up. A step not listed here: ask Eugene, then add it.
+
+## A track uploaded to SoundCloud
+
+- **Required:** nothing, when the track's address is `soundcloud.com/we-sang/<slug>` and the slug is the song's title as the app has it (lower case, no accents or apostrophes, other characters → `-`).
+- **By itself:** the daily pass finds the page by the song's title and adds the link (at most 10 songs a pass, so a bigger batch takes more days).
+- **Good practice:** add the link to the song's package (`links`), as [SoundCloud.md](../docs/publishing/SoundCloud.md) says. Then it does not depend on the title matching. **Load from the package → Links** in the app brings it in at once.
+- **Then required:** the slug differs from the title, the song is not in the app yet (the pass only looks for songs that exist there), or its SoundCloud link was once removed by hand (never looked for again). Then the link goes in by **Load from the package → Links** or **+ Platform → SoundCloud**.
+
+## A HyperFollow page made (DistroKid makes it with the release)
+
+- **Required:** nothing, when the address is `hyperfollow.com/wesang/<slug>` with the slug made from the song's title as above.
+- **By itself:** the daily pass finds the page and adds the link. Then, while the page has no video or no bio, it is read every day (at most 7 pages a pass) until it has both.
+- **Good practice:** the link in the package (`links`), as for SoundCloud.
+
+## A HyperFollow page updated (video, bio, stores)
+
+- **Required:** if the page was already complete (a video and a bio) when it changed: a new video, a new bio, stores that appeared later. A complete page is never read again by itself. Open the song's HyperFollow tab (it reads the page), or **Check HyperFollow pages… → All** on the songs list for many.
+- **By itself:** if the page was unfinished (no video or no bio), the daily pass reads it and sees the change.
+- Missing stores do not make a page unfinished: stores that appear after DistroKid's delay are not seen until the page is read on request.
+
+## The song's package written or changed (texts, hooks, links)
+
+- **Required:** **Load from the package** on the song's page (texts into the We Sang tab, links under Links), then **Refresh drafts** for the platform drafts. The app never reads a package by itself.
+
+## A release out (ISRC and UPC exist)
+
+- **Required:** on the song's We Sang tab: **Find codes → Use these → Save**, then **Check the stores**. Until then the song's `release` in `songs.json` is `null`, and nothing filled in from it (SoundCloud's form) has the store facts.
+
+## Reading what is still open (`songs.json`)
+
+- `release: null`: the codes are not in the app (see A release out).
+- A HyperFollow link whose `page` has no video or no bio, or is missing a store: the page is not finished, or was not read since it changed.
+- No `soundcloud` / `hyperfollow` link for a released song: not uploaded, or not picked up yet (see above).
+- `visibility: gone`: the platform no longer has it. Tell Eugene; the app never removes a link by itself.
