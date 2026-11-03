@@ -27,9 +27,8 @@ A work in progress: steps are added as they come up. A step not listed here: ask
 
 ## A HyperFollow page updated (video, bio, stores)
 
-- **Required:** if the page was already complete (a video and a bio) when it changed: a new video, a new bio, stores that appeared later. A complete page is never read again by itself. Open the song's HyperFollow tab (it reads the page), or **Check HyperFollow pages… → All** on the songs list for many.
-- **By itself:** if the page was unfinished (no video or no bio), the daily pass reads it and sees the change.
-- Missing stores do not make a page unfinished: stores that appear after DistroKid's delay are not seen until the page is read on request.
+- **By itself:** if the page was unfinished (no video or no bio), the daily pass reads it the next morning. If it is complete but missing a store (DistroKid's stores come in late), the pass reads it again once a week until every expected store is there.
+- **Required:** if the page was already complete and nothing is missing (a new video, a new bio): such a page is never read again by itself. Open the song's HyperFollow tab (it reads the page), or **Check HyperFollow pages… → All** on the songs list for many.
 
 ## The song's package written or changed (texts, hooks, links)
 

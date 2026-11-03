@@ -819,14 +819,27 @@ export const isUnfinishedPage = (post: Post) => {
 const PAGES_PER_PASS = 7
 const PAUSE_MS = 4000
 
+/** How long a complete page missing a store (DistroKid's stores come in late) waits before it is read again. */
+const MISSING_STORES_DAYS = 7
+
+/** A read page the daily pass reads: unfinished, or complete but missing a store and not read for a week. */
+const isDuePage = (post: Post, now: number) => {
+  if (isUnfinishedPage(post)) return true
+  const reading = pageReading(post.options)!
+  const spec = linkPlatform(post.platform)
+  return Boolean(spec && missingStores(spec, reading).length > 0) && now - Date.parse(reading.readAt) > MISSING_STORES_DAYS * 86_400_000
+}
+
 /**
- * Once a day (cron, apart from the statistics): the unfinished read pages, a few per pass, oldest checked first,
- * a pause between them; stops when the platform turns us away. A complete page is checked only by request.
+ * Once a day (cron, apart from the statistics): the unfinished read pages, and the complete ones still missing a store
+ * once a week, a few per pass, oldest checked first, a pause between them; stops when the platform turns us away.
+ * Any other complete page is checked only by request.
  */
 export async function checkUnfinishedPages(env: Env): Promise<void> {
-  const unfinished = (await linkPosts(env.DB, true)).filter(isUnfinishedPage).slice(0, PAGES_PER_PASS)
+  const now = Date.now()
+  const due = (await linkPosts(env.DB, true)).filter((post) => isDuePage(post, now)).slice(0, PAGES_PER_PASS)
   let checked = 0
-  for (const post of unfinished) {
+  for (const post of due) {
     if (checked > 0) await new Promise((resolve) => setTimeout(resolve, PAUSE_MS))
     const check = await checkAndRecord(env, post).catch((error: unknown) => {
       console.log(JSON.stringify({ message: 'Link page not checked', post: post.id, error: String(error) }))
@@ -838,7 +851,7 @@ export async function checkUnfinishedPages(env: Env): Promise<void> {
       return
     }
   }
-  console.log(JSON.stringify({ message: 'Link pages checked', checked, unfinished: unfinished.length }))
+  console.log(JSON.stringify({ message: 'Link pages checked', checked, due: due.length }))
 }
 
 /** The read link pages (HyperFollow) for a check by request, the longest unchecked first: finished or not. */

@@ -1,6 +1,6 @@
 # Agents talk to the app
 
-Status: **draft** (2026-11-02, Claude Code with Eugene)
+Status: **agreed** (2026-11-02, Claude Code with Eugene)
 
 ## The problem
 
@@ -35,8 +35,16 @@ Rules for the tools:
 - Every write is logged with who did it (`added_by` = the agent; `link_log` already does this for links).
 - The tools reuse the routes' code, so the button and the tool cannot drift apart.
 
-## Open questions
+## Decided (2026-11-02)
 
-- Which agents first: Claude Code only (service token, simplest), or the Claude app too (OAuth)?
-- Which first tool: the HyperFollow re-read (the case that started this)?
-- Level 1 for HyperFollow (a weekly re-read of complete pages with missing stores): do it anyway, independent of MCP?
+- **For all of Eugene's agents in the end:** Claude (Code and the app), Codex (ChatGPT), Antigravity. **Start with one** (Claude Code) and check it works, then connect the others.
+  - The way in for the first one is an Access service token sent as headers. Codex and Antigravity can be configured with headers too, so the same token should work for them (to check per client). The Claude app needs OAuth: later.
+- **The first tool:** re-read a song's HyperFollow page.
+- **Level 1 for HyperFollow, done at once:** the daily pass reads again, once a week, the complete pages still missing an expected store (`isDuePage` in `admin/worker/posts.ts`).
+
+## Next steps
+
+1. Eugene: in Cloudflare Zero Trust, create a service token for the agents and allow it (a Service Auth policy) on the admin's `/mcp` path only. The secret never goes through the chat.
+2. `access.ts`: on `/mcp`, accept a service token's JWT (`common_name` = its client id, in an allowlist var next to `ADMIN_EMAILS`).
+3. `/mcp` on the admin Worker with `song_status` and `check_link_page`; connect Claude Code (`.mcp.json`, the token from the environment), try it.
+4. Then Codex and Antigravity with the same token; then decide on the Claude app (OAuth) and the next tools.
