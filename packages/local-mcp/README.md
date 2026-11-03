@@ -16,13 +16,13 @@ A local MCP server that runs on Eugene's Mac. It gives agents the media library 
 ## Setup (once)
 
 1. Install Upscayl: `brew install --cask upscayl`.
-2. Find node 24: `cd ~/Projects/wesang && nvm use && which node`. The desktop app does not load your shell's PATH, so the config needs the full path.
+2. Find node 24: `cd ~/Projects/wesang && nvm use && which node`. The desktop app does not load your shell's PATH, so the config needs full paths (`<you>`: your macOS user name; `~` is not expanded there).
 3. Add the server to the Claude desktop app config (`~/Library/Application Support/Claude/claude_desktop_config.json`), under `mcpServers`, next to the Figma ones:
 
    ```json
    "wesang-local": {
-     "command": "/Users/eugenegoncharov/.nvm/versions/node/v24.x.x/bin/node",
-     "args": ["/Users/eugenegoncharov/Projects/wesang/packages/local-mcp/server.ts"]
+     "command": "/Users/<you>/.nvm/versions/node/v24.x.x/bin/node",
+     "args": ["/Users/<you>/Projects/wesang/packages/local-mcp/server.ts"]
    }
    ```
 
