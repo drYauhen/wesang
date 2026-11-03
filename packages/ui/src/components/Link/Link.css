@@ -1,9 +1,11 @@
 /*
  * Two kinds (see Link.tsx): `standalone` — a name a list, a row or a heading presents as a link — looks like its text
  * and is underlined on hover; `inline` — a link inside a sentence — is underlined always (WCAG 1.4.1: not told apart
- * by colour alone): dotted at rest, solid on hover. Both: a pointer and a visible focus ring.
+ * by colour alone): dotted at rest, solid on hover. Both: a pointer and a visible focus ring. External (another
+ * site, a new tab): an ↗ after the text.
  */
-.ws-link {
+/* The base at no specificity (:where): an app's class on the link (its colour, its layout) wins whatever the CSS order. */
+:where(.ws-link) {
   display: inline-flex;
   align-items: center;
   gap: var(--ws-space-2);
@@ -15,19 +17,32 @@
   text-underline-offset: 0.2em;
   cursor: pointer;
   outline: none;
+}
 
+:where(.ws-link[data-variant='inline']) {
+  display: inline;
+}
+
+.ws-link {
   &[data-hovered] {
     text-decoration-line: underline;
   }
 
   &[data-variant='inline'] {
-    display: inline;
     text-decoration-line: underline;
     text-decoration-style: dotted;
 
     &[data-hovered] {
       text-decoration-style: solid;
     }
+  }
+
+  /* Another site, new tab: the mark after the text (Link.tsx says it to screen readers too). */
+  & .ws-link-external {
+    display: inline-block;
+    margin-inline-start: 0.15em;
+    font-size: 0.85em;
+    text-decoration: none;
   }
 
   &[data-focus-visible] {

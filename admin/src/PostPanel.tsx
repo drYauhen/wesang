@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BrandIcon, Button, Checkbox, Form, Icon, MenuItem, MenuSeparator, Modal, MoreMenu, ProgressBar, Select, TextField } from '@wesang/ui'
+import { BrandIcon, Button, Checkbox, Form, Icon, Link, MenuItem, MenuSeparator, Modal, MoreMenu, ProgressBar, Select, TextField } from '@wesang/ui'
 import {
   assemblePost,
   CLIP_KINDS,
@@ -566,9 +566,9 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
             {post.remoteUrl && (
               <>
                 {' · '}
-                <a className="post-status-link" href={post.remoteUrl} target="_blank" rel="noreferrer">
-                  Open on {spec.label} ↗
-                </a>
+                <Link variant="inline" className="post-status-link" href={post.remoteUrl}>
+                  Open on {spec.label}
+                </Link>
               </>
             )}
           </span>
@@ -867,9 +867,9 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
             isIndeterminate={progress.state === 'waiting'}
           />
           {progress.url && (
-            <a className="distribute-progress-link" href={progress.url} target="_blank" rel="noreferrer">
-              Open on {spec.label} ↗
-            </a>
+            <Link variant="inline" className="distribute-progress-link" href={progress.url}>
+              Open on {spec.label}
+            </Link>
           )}
         </div>
       )}

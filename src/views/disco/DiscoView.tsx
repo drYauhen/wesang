@@ -1,7 +1,7 @@
 import { Environment, Lightformer } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
-import { Popover, ToggleButton, Tooltip, VisuallyHidden } from '@wesang/ui'
+import { Link, Popover, ToggleButton, Tooltip, VisuallyHidden } from '@wesang/ui'
 import { BackSide } from 'three'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Item } from '@wesang/shared'
@@ -185,9 +185,9 @@ export default function DiscoView({ items }: ViewProps) {
             <li key={item.id}>
               {item.title}:{' '}
               {item.links.map((link) => (
-                <a key={link.platform} className="disco-links-link" href={link.url} target="_blank" rel="noreferrer">
+                <Link key={link.platform} className="disco-links-link" href={link.url} externalMark={false}>
                   {link.label}
-                </a>
+                </Link>
               ))}
             </li>
           ))}

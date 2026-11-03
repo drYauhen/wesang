@@ -1,4 +1,4 @@
-import { BrandIcon } from '@wesang/ui'
+import { BrandIcon, Link } from '@wesang/ui'
 import type { Release } from '@wesang/shared'
 
 /** Uploads of a song, newest first, with the status per platform. */
@@ -17,9 +17,9 @@ export function ReleaseHistory({ releases }: { releases: Release[] }) {
               <span key={target.id} className="row-badge" title={target.error ?? undefined}>
                 <BrandIcon brand={target.platform} />{' '}
                 {target.remoteUrl ? (
-                  <a className="row-badge-link" href={target.remoteUrl} target="_blank" rel="noreferrer">
+                  <Link className="row-badge-link" href={target.remoteUrl}>
                     {target.status}
-                  </a>
+                  </Link>
                 ) : (
                   target.status
                 )}

@@ -14,6 +14,11 @@ type Story = StoryObj<typeof meta>
 /** Standalone: a name a list or a row presents as a link; underlined on hover. */
 export const Default: Story = {}
 
+/** Another site: opens in a new tab, says so (↗, and to screen readers). Automatic for an absolute http(s) href. */
+export const External: Story = {
+  args: { href: 'https://www.youtube.com/', children: 'Open on YouTube', variant: 'inline' },
+}
+
 /** Inline: inside a sentence, underlined always. */
 export const Inline: Story = {
   render: (args) => (

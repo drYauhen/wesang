@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { VisuallyHidden } from '@wesang/ui'
+import { Link, Tooltip, TooltipTrigger, VisuallyHidden } from '@wesang/ui'
 import {
   formatBytes,
   formatSeconds,
@@ -28,9 +28,10 @@ function Value({ children, entry, platform }: { children: ReactNode; entry: Requ
       <span>
         {children}
         {source && (
-          <a className="requirement-source" href={source.url} target="_blank" rel="noreferrer" title={source.title} aria-label={`Source: ${source.title}`}>
-            ↗
-          </a>
+          <TooltipTrigger delay={200}>
+            <Link className="requirement-source" href={source.url} aria-label={`Source: ${source.title}`} />
+            <Tooltip>{source.title}</Tooltip>
+          </TooltipTrigger>
         )}
       </span>
       {entry.note && <span className="requirement-note">{entry.note}</span>}

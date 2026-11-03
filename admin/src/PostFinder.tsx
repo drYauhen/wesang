@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Skeleton, TruncatedText } from '@wesang/ui'
+import { Button, Link, Skeleton, TruncatedText } from '@wesang/ui'
 import type { Post, PostCandidate } from '@wesang/shared'
 import { api } from './api'
 
@@ -85,9 +85,9 @@ export function PostFinder({ post, label, onTake }: PostFinderProps) {
                     {when(candidate.publishedAt)}
                     {candidate.durationSeconds ? ` · ${candidate.durationSeconds} s` : ''}
                     {candidate.byTitle ? ' · has the song’s title' : ''} ·{' '}
-                    <a className="post-status-link" href={candidate.url} target="_blank" rel="noreferrer">
-                      Open ↗
-                    </a>
+                    <Link variant="inline" className="post-status-link" href={candidate.url}>
+                      Open
+                    </Link>
                   </span>
                 </span>
                 <Button variant={candidate.byTitle ? 'primary' : 'secondary'} onPress={() => void take(candidate)} isDisabled={taking !== null}>

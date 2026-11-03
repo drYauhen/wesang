@@ -1,3 +1,4 @@
+import { Link } from '@wesang/ui'
 const REPO_URL = 'https://github.com/drYauhen/wesang'
 
 export function BuildInfo({ isDemo = false }: { isDemo?: boolean }) {
@@ -8,9 +9,9 @@ export function BuildInfo({ isDemo = false }: { isDemo?: boolean }) {
   return (
     <footer className="build-info">
       {hasCommit ? (
-        <a className="build-info-link" href={`${REPO_URL}/commit/${sha}`} target="_blank" rel="noreferrer">
+        <Link variant="inline" className="build-info-link" href={`${REPO_URL}/commit/${sha}`}>
           {shortSha}
-        </a>
+        </Link>
       ) : (
         shortSha
       )}

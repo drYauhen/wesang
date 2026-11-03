@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Form, Icon, MenuItem, Modal, MoreMenu, Skeleton, TextField, TruncatedText } from '@wesang/ui'
+import { Button, Form, Icon, Link, MenuItem, Modal, MoreMenu, Skeleton, TextField, TruncatedText } from '@wesang/ui'
 import { pageReading, SOURCE_LABELS, type LinkGuess, type LinkLogEntry, type LinkPlatformSpec, type PageReading, type Post, type PostCheck } from '@wesang/shared'
 import { api, ApiError } from './api'
 import { ConfirmModal } from './ConfirmModal'
@@ -131,9 +131,9 @@ function PageSummary({ spec, reading }: { spec: LinkPlatformSpec; reading: PageR
           <dt className="link-page-term">Video</dt>
           <dd className="link-page-value">
             {reading.videoId ? (
-              <a className="post-status-link" href={`https://www.youtube.com/watch?v=${reading.videoId}`} target="_blank" rel="noreferrer">
-                {reading.videoId} ↗
-              </a>
+              <Link variant="inline" className="post-status-link" href={`https://www.youtube.com/watch?v=${reading.videoId}`}>
+                {reading.videoId}
+              </Link>
             ) : (
               <span className="link-page-none">None</span>
             )}
@@ -241,9 +241,9 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
           {post.remoteUrl && (
             <>
               {' · '}
-              <a className="post-status-link" href={post.remoteUrl} target="_blank" rel="noreferrer">
-                Open on {spec.label} ↗
-              </a>
+              <Link variant="inline" className="post-status-link" href={post.remoteUrl}>
+                Open on {spec.label}
+              </Link>
             </>
           )}
         </span>

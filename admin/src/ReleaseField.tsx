@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, TextField, TruncatedText } from '@wesang/ui'
+import { Button, Link, TextField, TruncatedText } from '@wesang/ui'
 import type { AttentionNotice, ReleaseCandidate, ReleaseStore } from '@wesang/shared'
 import { api, type AdminItem } from './api'
 import { useAttention } from './attentionStore'
@@ -186,9 +186,9 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
                   </Button>
                 )}
                 {store.url && (
-                  <a className="post-status-link" href={store.url} target="_blank" rel="noreferrer">
-                    Open ↗
-                  </a>
+                  <Link variant="inline" className="post-status-link" href={store.url}>
+                    Open
+                  </Link>
                 )}
               </span>
             </li>
