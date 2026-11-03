@@ -7,10 +7,13 @@
  * - under 280 px: no tail (a plain "…" at the end).
  * So there is one ellipsis, no letter is ever cut in two, and nothing is measured.
  */
+/* Room under the line inside the clip (padding, given back by the margin): an underline (a link's, on hover) is not cut off. */
 .ws-truncate {
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
+  margin-block-end: -0.3em;
+  padding-block-end: 0.3em;
   overflow: hidden;
   white-space: pre;
   vertical-align: bottom;
@@ -19,6 +22,8 @@
 .ws-truncate-head {
   flex: 0 1 auto;
   min-width: 1.5em;
+  margin-block-end: -0.3em;
+  padding-block-end: 0.3em;
   overflow: hidden;
   text-overflow: ellipsis;
 }

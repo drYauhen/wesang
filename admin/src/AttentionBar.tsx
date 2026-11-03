@@ -101,7 +101,7 @@ export function AttentionBar() {
                 {undated.map((notice, index) => (
                   <span key={notice.songId}>
                     {index > 0 && ', '}
-                    <Link href={`/items/${notice.songId}`} className="attention-bar-quiet-song">
+                    <Link variant="inline" href={`/items/${notice.songId}`} className="attention-bar-quiet-song">
                       {notice.title || '(untitled)'}
                     </Link>
                   </span>
