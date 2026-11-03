@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "we-sang": {
+      "type": "http",
+      "url": "https://admin.wesang.workers.dev/mcp",
+      "headers": {
+        "CF-Access-Client-Id": "${WESANG_ACCESS_CLIENT_ID}",
+        "CF-Access-Client-Secret": "${WESANG_ACCESS_CLIENT_SECRET}"
+      }
+    }
+  }
+}

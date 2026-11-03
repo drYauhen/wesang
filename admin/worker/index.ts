@@ -15,6 +15,7 @@ import { drive } from './drive/routes.ts'
 import { driveSongs } from './drive/songs.ts'
 import { frames, hover } from './hover.ts'
 import { items } from './items.ts'
+import { mcp } from './mcp.ts'
 import { settings } from './settings.ts'
 import { collectStats } from './stats/collect.ts'
 import { stats } from './stats/routes.ts'
@@ -55,6 +56,8 @@ app.route('/api/oauth/instagram', instagram)
 app.route('/api/oauth/facebook', facebook)
 app.route('/api/releases', releases)
 app.route('/api/releases', driveRelay)
+// The agents' endpoint (an Access service token or the admin): docs/briefs/2026-11-02-agents-talk-to-the-app.md.
+app.route('/mcp', mcp)
 
 app.notFound((c) => c.json<ErrorResponse>({ error: 'Not found' }, 404))
 

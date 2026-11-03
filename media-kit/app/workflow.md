@@ -6,7 +6,7 @@ What has to happen in the We Sang app after something is done outside it (by Eug
 - **By itself**: the app picks it up; how long it takes.
 - **Good practice**: not needed, but closes it sooner or more surely.
 
-Asked "what now?" after one of these steps, answer from here. To see what is still open, read `_WeSang/songs.json` (see the end).
+Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `check_link_page`) does what its tools can instead of asking Eugene to press it. To see what is still open, read `_WeSang/songs.json` (see the end).
 
 The app's daily pass runs at 06:40 UTC: the unfinished HyperFollow pages are read, the songs' missing pages are searched, then `songs.json` is written. So whatever the pass picks up is in `songs.json` the same morning.
 
@@ -28,7 +28,7 @@ A work in progress: steps are added as they come up. A step not listed here: ask
 ## A HyperFollow page updated (video, bio, stores)
 
 - **By itself:** if the page was unfinished (no video or no bio), the daily pass reads it the next morning. If it is complete but missing a store (DistroKid's stores come in late), the pass reads it again once a week until every expected store is there.
-- **Required:** if the page was already complete and nothing is missing (a new video, a new bio): such a page is never read again by itself. Open the song's HyperFollow tab (it reads the page), or **Check HyperFollow pages… → All** on the songs list for many.
+- **Required:** if the page was already complete and nothing is missing (a new video, a new bio): such a page is never read again by itself. Open the song's HyperFollow tab (it reads the page), or **Check HyperFollow pages… → All** on the songs list for many. **An agent connected to the app (MCP `we-sang`) does it itself:** `check_link_page` with the song's title.
 
 ## The song's package written or changed (texts, hooks, links)
 

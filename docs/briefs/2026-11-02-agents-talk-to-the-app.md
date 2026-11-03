@@ -44,7 +44,7 @@ Rules for the tools:
 
 ## Next steps
 
-1. Eugene: in Cloudflare Zero Trust, create a service token for the agents and allow it (a Service Auth policy) on the admin's `/mcp` path only. The secret never goes through the chat.
-2. `access.ts`: on `/mcp`, accept a service token's JWT (`common_name` = its client id, in an allowlist var next to `ADMIN_EMAILS`).
-3. `/mcp` on the admin Worker with `song_status` and `check_link_page`; connect Claude Code (`.mcp.json`, the token from the environment), try it.
+1. ✅ Eugene: in Cloudflare Zero Trust, create a service token for the agents and allow it (a Service Auth policy) on the admin's `/mcp` path only. The secret never goes through the chat.
+2. ✅ `access.ts`: on `/mcp`, accept a service token's JWT (`common_name` = its client id, in the secret `ADMIN_SERVICE_TOKENS`).
+3. ✅ `/mcp` on the admin Worker with `list_songs`, `song_status` and `check_link_page`; Claude Code connects through `.mcp.json` (the token from the environment). Left: try it on production.
 4. Then Codex and Antigravity with the same token; then decide on the Claude app (OAuth) and the next tools.
