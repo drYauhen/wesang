@@ -10,6 +10,7 @@ import { postName } from './postOptions'
 import { RefreshDraftsButton } from './RefreshDrafts'
 import { UnsavedGuard } from './UnsavedGuard'
 import { SongStatsButton } from './SongStatsDialog'
+import { SongSummary } from './SongSummary'
 
 /** Tab of the song's own record: how it shows on the We Sang site. */
 const SITE_TAB = 'site'
@@ -144,14 +145,13 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
             }
             aria-label={`${titleOf(song)}: switch to another song`}
             className="song-switch"
+            popoverClassName="song-switch-menu"
             disabledKeys={[song.id]}
             onAction={(key) => navigate(`/items/${String(key)}`)}
           >
             {songs.map((other) => (
-              <MenuItem key={other.id} id={other.id} textValue={titleOf(other)}>
-                <Thumbnail src={smallCoverUrl(other)} size="sm" />
-                <TruncatedText>{titleOf(other)}</TruncatedText>
-                {!other.isPublished && <span className="song-switch-hidden"> · hidden</span>}
+              <MenuItem key={other.id} id={other.id} textValue={titleOf(other)} className="song-switch-item">
+                <SongSummary song={other} />
               </MenuItem>
             ))}
           </MenuButton>

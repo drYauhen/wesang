@@ -59,15 +59,6 @@ body {
   white-space: nowrap;
 }
 
-.row-open {
-  min-width: 0;
-}
-
-/* On the site (a hidden item shows nothing; its title is muted). */
-.row-visible {
-  color: var(--ws-text-muted);
-}
-
 /* Why viewers cannot see the song on a platform (the list filtered by "not public"). */
 .row-reason {
   display: inline-flex;
@@ -94,13 +85,6 @@ body {
 }
 
 /* Pushed to the end: the title and its marks stay together on the left. */
-.row-links {
-  margin-inline-start: auto;
-  display: inline-flex;
-  gap: var(--ws-space-2);
-  color: var(--ws-text-muted);
-}
-
 .confirm-text {
   margin: 0;
 }
@@ -676,10 +660,6 @@ body {
   grid-column: 1 / -1;
 }
 
-.row-open[data-hidden] {
-  color: var(--ws-text-muted);
-}
-
 .row-badge {
   flex: none;
   padding: 0 var(--ws-space-2);
@@ -770,10 +750,6 @@ body {
   &[data-pressed] {
     border-color: var(--ws-border-subtle);
   }
-}
-
-.song-switch-hidden {
-  color: var(--ws-text-muted);
 }
 
 /* We Sang first; its margin pushes the platform tabs to the right. */
@@ -1276,5 +1252,52 @@ body {
 
 .post-found-text {
   display: grid;
+  min-width: 0;
+}
+
+/* A song in one line (SongSummary): the songs list's rows and the song switcher's items look the same. */
+.song-summary {
+  container-type: inline-size;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--ws-space-3);
+  min-width: 0;
+  /* Its own size: a menu item's smaller text does not change it. */
+  font-size: var(--ws-font-size-md);
+}
+
+.song-summary-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  min-width: 0;
+
+  /* Hidden on the site: no eye, a muted title. */
+  &[data-hidden] {
+    color: var(--ws-text-muted);
+  }
+}
+
+.song-summary-visible {
+  flex: none;
+  color: var(--ws-text-muted);
+}
+
+.song-summary-links {
+  display: inline-flex;
+  flex: none;
+  gap: var(--ws-space-2);
+  margin-inline-start: auto;
+  color: var(--ws-text-muted);
+}
+
+/* The song switcher: room for a whole row (title and platforms). */
+.song-switch-menu {
+  width: min(560px, calc(100vw - 2 * var(--ws-space-4)));
+  max-width: none;
+}
+
+.song-switch-item {
   min-width: 0;
 }

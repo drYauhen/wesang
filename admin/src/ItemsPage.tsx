@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BrandIcon, Button, FilterChip, Icon, Link, MenuItem, MenuSection, MenuSeparator, MoreMenu, SortableList, SplitButton, Thumbnail, TruncatedText } from '@wesang/ui'
+import { BrandIcon, Button, FilterChip, Icon, MenuItem, MenuSection, MenuSeparator, MoreMenu, SortableList, SplitButton } from '@wesang/ui'
 import { LINK_PLATFORMS, SONG_SOURCES, youtubeVideoId, type PostReach } from '@wesang/shared'
-import { api, smallCoverUrl, titleOf, type AdminItem } from './api'
+import { api, titleOf, type AdminItem } from './api'
 import { ConfirmModal } from './ConfirmModal'
 import { LinkPagesCheck } from './LinkPagesCheck'
 import { NewSongDialog } from './NewSongDialog'
 import { FILTER_PLATFORMS, matchesFilter, whyNotPublic, type ReachFilter } from './songFilters'
+import { SongSummary } from './SongSummary'
 
 interface ItemsPageProps {
   items: AdminItem[]
@@ -205,24 +206,16 @@ export function ItemsPage({ items, filter, onFilterChange, onItemsChange }: Item
         {(item) => (
           <>
             {/* The picture and the title open the item. */}
-            <Link className="row-open" href={`/items/${item.id}`} data-hidden={item.isPublished ? undefined : ''}>
-              <Thumbnail src={smallCoverUrl(item)} />
-              <TruncatedText>{titleOf(item)}</TruncatedText>
-            </Link>
-            {item.isPublished && <Icon name="eye" label="On the site" className="row-visible" />}
-            {/* Filtered by "not public": why viewers cannot see it there. */}
-            {reach &&
-              notPublicOn.map((platform) => (
-                <span key={platform} className="row-reason">
-                  <BrandIcon brand={platform} />
-                  {whyNotPublic(reach, item.id, platform)}
-                </span>
-              ))}
-            <span className="row-links">
-              {item.links.map((link) => (
-                <BrandIcon key={link.platform} brand={link.platform} label={link.platform} />
-              ))}
-            </span>
+            <SongSummary song={item} href={`/items/${item.id}`}>
+              {/* Filtered by "not public": why viewers cannot see it there. */}
+              {reach &&
+                notPublicOn.map((platform) => (
+                  <span key={platform} className="row-reason">
+                    <BrandIcon brand={platform} />
+                    {whyNotPublic(reach, item.id, platform)}
+                  </span>
+                ))}
+            </SongSummary>
             <MoreMenu
               aria-label={`${titleOf(item)} actions`}
               onAction={(key) => {
