@@ -6,7 +6,7 @@ export interface LinkProps extends Omit<AriaLinkProps, 'className'> {
   /**
    * `standalone` (default): a name the layout presents as a link — a list's or a row's title, a heading — looks like
    * its text, underlined on hover. `inline`: a link inside a sentence, underlined always (colour alone does not tell
-   * it apart: WCAG 1.4.1); it wraps with the text.
+   * it apart: WCAG 1.4.1) — dotted at rest, solid on hover; it wraps with the text.
    */
   variant?: 'standalone' | 'inline'
   className?: string
