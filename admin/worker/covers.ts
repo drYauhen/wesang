@@ -64,6 +64,31 @@ export async function storeCover(env: Env, id: string, bytes: Uint8Array): Promi
   return { ok: true, key }
 }
 
+/** The stored cover's longer side (the browser's shrinkCover in admin/src/coverImage.ts does the same for uploads). */
+const COVER_SIZE = 1024
+
+/**
+ * Bytes brought to at most COVER_SIZE on the longer side, as JPEG (q86, on white), by the Images binding — what the
+ * browser does before an upload, for a cover taken on the server (an agent's New song from a folder). Kept as they
+ * are when they already fit and are light, or when they are a GIF; the original when the binding fails.
+ */
+export async function shrinkCoverBytes(env: Env, bytes: Uint8Array): Promise<Uint8Array> {
+  const image = detectImage(bytes)
+  if (!image || image.type === 'image/gif') return bytes
+  const size = imageSize(bytes, image.type)
+  if (size && Math.max(size.width, size.height) <= COVER_SIZE && bytes.byteLength <= 400 * 1024) return bytes
+  try {
+    const result = await env.IMAGES.input(new Blob([bytes]).stream())
+      .transform({ width: COVER_SIZE, height: COVER_SIZE, fit: 'scale-down', background: '#ffffff' })
+      .output({ format: 'image/jpeg', quality: 86 })
+    const shrunk = new Uint8Array(await new Response(result.image()).arrayBuffer())
+    return shrunk.byteLength < bytes.byteLength ? shrunk : bytes
+  } catch (error) {
+    console.log(JSON.stringify({ message: 'Cover not shrunk', error: error instanceof Error ? error.message : String(error) }))
+    return bytes
+  }
+}
+
 /** Downloads a remote preview image (allowed hosts only) as the item's cover. */
 export async function importCover(env: Env, id: string, url: string): Promise<CoverResult | { ok: false; status: 422 | 502; error: string }> {
   if (!isImportableImageUrl(url)) return { ok: false, status: 422, error: 'Covers can be imported only from YouTube, TikTok, Vimeo or Instagram previews, or Deezer / Apple Music covers.' }

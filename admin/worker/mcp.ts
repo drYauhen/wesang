@@ -5,13 +5,14 @@ import { z } from 'zod'
 import { LINK_PLATFORMS, pageReading, songSlug, type Post } from '@wesang/shared'
 import { requireAgent, type AgentVariables } from './access.ts'
 import { songsRegistry, writeSongsRegistry } from './drive/songs-registry.ts'
+import { createSongFromFolder, songFolderReport } from './drive/new-song.ts'
 import { applyPackageLinks } from './drive/songs.ts'
 import { checkAndRecord, songLinkPosts } from './posts.ts'
 
 /**
  * The agents' way into the admin (MCP, Streamable HTTP, stateless: a server per request, JSON answers): the same
- * actions as the admin's buttons, over the same code. Reading, refreshing and adding links from a package: nothing
- * published, replaced or removed. A tool that changes what the app knows writes `_WeSang/songs.json` after it, so the
+ * actions as the admin's buttons, over the same code. Reading, refreshing, adding links from a package, creating a song
+ * from its folder (hidden from the site): nothing published, replaced or removed. A tool that changes what the app knows writes `_WeSang/songs.json` after it, so the
  * library sees it at once and the agent can finish a step itself. See docs/briefs/2026-11-02-agents-talk-to-the-app.md.
  */
 export const mcp = new Hono<{ Bindings: Env; Variables: AgentVariables }>()
@@ -119,6 +120,47 @@ function server(env: Env, caller: string, isLocal: boolean) {
         differsFromTheApp: result.changed.map((platform) => `${platform}: the package has another link than the app; Eugene replaces it in the app (Load from the package → Links) if it is right.`),
         nothingNew: added.length === 0 && result.changed.length === 0,
         songsJson: added.length > 0 ? await registryAfter(env, isLocal) : 'unchanged',
+      })
+    },
+  )
+
+  server.registerTool(
+    'check_song_folder',
+    {
+      description:
+        "Before create_song_from_folder: what a song folder of the media library would give a new song in the app (its package, videos, [Cover], release.submittedOn, links), whether the song is already there, and `missing`: what good practice still wants (a description, tags, a cover, at least one video…). Not required: tell Eugene what is missing and let him decide. Reads only.",
+      inputSchema: { folder: z.string().describe("The song folder's name in WeSang_Media (case and punctuation do not matter)") },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ folder }) => {
+      const report = await songFolderReport(env, folder)
+      return typeof report === 'string' ? fail(report) : json(report)
+    },
+  )
+
+  server.registerTool(
+    'create_song_from_folder',
+    {
+      description:
+        "Creates the song in the app from its media library folder, as New song → From a Drive folder does: hidden from the site, filled from the package (title, description, tags, languages, hooks, release.submittedOn), bound to the folder with all its videos, its [Cover] as the cover, the package's links taken in and their pages read. Nothing is published. Refused when the song is already in the app or the package cannot be used. Check the folder first (check_song_folder) and tell Eugene what is missing. Then writes songs.json.",
+      inputSchema: { folder: z.string().describe("The song folder's name in WeSang_Media") },
+    },
+    async ({ folder }) => {
+      const created = await createSongFromFolder(env, folder, caller)
+      if (typeof created === 'string') return fail(created)
+      const pages = []
+      for (const post of created.linkPosts) pages.push(await checkPage(env, post))
+      console.log(JSON.stringify({ message: 'MCP: song created from a folder', caller, song: created.song.title, folder: created.report.folder.name, failed: created.failed.length }))
+      return json({
+        song: created.song.title,
+        adminPath: `/items/${created.song.id}`,
+        onSite: false,
+        filled: created.filled,
+        failed: created.failed,
+        missing: created.report.missing,
+        notes: created.report.notes,
+        linkPages: pages,
+        songsJson: await registryAfter(env, isLocal),
       })
     },
   )

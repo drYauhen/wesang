@@ -187,60 +187,73 @@ driveSongs.get('/items/:id/videos', async (c) => {
   return c.json<SongVideosResponse>({ folder, videos, driveError })
 })
 
+/**
+ * Binds the song to a folder of the root and exactly these of its videos (the files dialog's confirm; New song from a
+ * folder, here and in the agents' tool, with all of them). Drive errors are thrown.
+ */
+export async function bindSongVideos(
+  env: Env,
+  id: string,
+  folderId: string,
+  fileIds: string[],
+  by: string,
+): Promise<{ ok: true; folder: { id: string; name: string }; videos: number } | { ok: false; status: 404 | 409 | 412 | 422; error: string }> {
+  const db = env.DB
+  if (!(await db.prepare(`SELECT 1 FROM items WHERE id = ? AND kind = 'song'`).bind(id).first())) return { ok: false, status: 404, error: 'No such song.' }
+  const root = await rootId(db)
+  if (!root) return { ok: false, status: 412, error: 'Set the Google Drive root folder in Settings first.' }
+  const folder = await folderInfo(env, folderId)
+  if (!folder.parents.includes(root)) return { ok: false, status: 422, error: 'Choose a folder directly inside the root folder.' }
+  const other = await db.prepare('SELECT title FROM items WHERE drive_folder_id = ? AND id != ?').bind(folder.id, id).first<{ title: string }>()
+  if (other) return { ok: false, status: 409, error: `This folder belongs to “${other.title}”.` }
+  const wanted = new Set(fileIds)
+  const chosen = (await folderVideos(env, folder.id)).filter((video) => wanted.has(video.fileId))
+  if (chosen.length !== wanted.size) return { ok: false, status: 422, error: 'Some of the chosen files are not videos of this folder (any more). Reload the list.' }
+
+  await db.batch([
+    db.prepare('UPDATE items SET drive_folder_id = ?, drive_folder_name = ?, updated_at = ' + NOW + ' WHERE id = ?').bind(folder.id, folder.name, id),
+    // Only the chosen files stay; the ones kept keep their confirmation date.
+    db
+      .prepare(`DELETE FROM song_videos WHERE item_id = ? AND file_id NOT IN (SELECT value FROM json_each(?))`)
+      .bind(id, JSON.stringify([...wanted])),
+    ...chosen.map((video) =>
+      db
+        .prepare(
+          `INSERT INTO song_videos (id, item_id, file_id, name, path, mime_type, size_bytes, duration_ms, width, height, md5, modified_time)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (item_id, file_id) DO UPDATE SET name = excluded.name, path = excluded.path, mime_type = excluded.mime_type,
+             size_bytes = excluded.size_bytes, duration_ms = excluded.duration_ms, width = excluded.width, height = excluded.height,
+             md5 = excluded.md5, modified_time = excluded.modified_time`,
+        )
+        .bind(
+          crypto.randomUUID(),
+          id,
+          video.fileId,
+          video.name,
+          video.path,
+          video.mimeType,
+          video.sizeBytes,
+          video.durationSeconds === null ? null : Math.round(video.durationSeconds * 1000),
+          video.width,
+          video.height,
+          video.md5,
+          video.modifiedTime,
+        ),
+    ),
+  ])
+  console.log(JSON.stringify({ message: 'Song videos bound', item: id, folder: folder.id, files: chosen.length, by }))
+  return { ok: true, folder: { id: folder.id, name: folder.name }, videos: chosen.length }
+}
+
 /** Body: { folderId, fileIds }. Binds the song to the folder and exactly these files (the confirm of the dialog). */
 driveSongs.put('/items/:id/videos', async (c) => {
-  const id = c.req.param('id')
-  const db = c.env.DB
-  if (!(await db.prepare(`SELECT 1 FROM items WHERE id = ? AND kind = 'song'`).bind(id).first())) return fail(404, 'No such song.')
   const body = ((await c.req.json().catch(() => null)) ?? {}) as { folderId?: unknown; fileIds?: unknown }
   if (typeof body.folderId !== 'string' || !Array.isArray(body.fileIds) || !body.fileIds.every((file) => typeof file === 'string')) {
     return fail(422, 'Expected { folderId, fileIds }.')
   }
-  const root = await rootId(db)
-  if (!root) return fail(412, 'Set the Google Drive root folder in Settings first.')
-
   try {
-    const folder = await folderInfo(c.env, body.folderId)
-    if (!folder.parents.includes(root)) return fail(422, 'Choose a folder directly inside the root folder.')
-    const other = await db.prepare('SELECT title FROM items WHERE drive_folder_id = ? AND id != ?').bind(folder.id, id).first<{ title: string }>()
-    if (other) return fail(409, `This folder belongs to “${other.title}”.`)
-    const wanted = new Set(body.fileIds as string[])
-    const chosen = (await folderVideos(c.env, folder.id)).filter((video) => wanted.has(video.fileId))
-    if (chosen.length !== wanted.size) return fail(422, 'Some of the chosen files are not videos of this folder (any more). Reload the list.')
-
-    await db.batch([
-      db.prepare('UPDATE items SET drive_folder_id = ?, drive_folder_name = ?, updated_at = ' + NOW + ' WHERE id = ?').bind(folder.id, folder.name, id),
-      // Only the chosen files stay; the ones kept keep their confirmation date.
-      db
-        .prepare(`DELETE FROM song_videos WHERE item_id = ? AND file_id NOT IN (SELECT value FROM json_each(?))`)
-        .bind(id, JSON.stringify([...wanted])),
-      ...chosen.map((video) =>
-        db
-          .prepare(
-            `INSERT INTO song_videos (id, item_id, file_id, name, path, mime_type, size_bytes, duration_ms, width, height, md5, modified_time)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-             ON CONFLICT (item_id, file_id) DO UPDATE SET name = excluded.name, path = excluded.path, mime_type = excluded.mime_type,
-               size_bytes = excluded.size_bytes, duration_ms = excluded.duration_ms, width = excluded.width, height = excluded.height,
-               md5 = excluded.md5, modified_time = excluded.modified_time`,
-          )
-          .bind(
-            crypto.randomUUID(),
-            id,
-            video.fileId,
-            video.name,
-            video.path,
-            video.mimeType,
-            video.sizeBytes,
-            video.durationSeconds === null ? null : Math.round(video.durationSeconds * 1000),
-            video.width,
-            video.height,
-            video.md5,
-            video.modifiedTime,
-          ),
-      ),
-    ])
-    console.log(JSON.stringify({ message: 'Song videos bound', item: id, folder: folder.id, files: chosen.length, by: c.get('email') }))
-    return c.json({ ok: true })
+    const result = await bindSongVideos(c.env, c.req.param('id'), body.folderId, body.fileIds as string[], c.get('email'))
+    return result.ok ? c.json({ ok: true }) : fail(result.status, result.error)
   } catch (error) {
     if (error instanceof DriveError || error instanceof DriveNotConfiguredError) return driveFail(error)
     throw error
@@ -295,7 +308,7 @@ export async function readHookKinds(env: Env): Promise<{ kinds: HookKind[] | nul
  * against the library's hook kinds too (three more Drive calls; New song from a folder skips it — its budget of calls
  * goes to the videos).
  */
-async function readPackage(env: Env, folder: { id: string; name: string }, checkKinds = false): Promise<SongPackageResponse> {
+export async function readPackage(env: Env, folder: { id: string; name: string }, checkKinds = false): Promise<SongPackageResponse> {
   const dictionary = checkKinds ? await readHookKinds(env) : { kinds: null }
   const kindInfo = { hookKinds: dictionary.kinds, ...(dictionary.error ? { hookKindsError: dictionary.error } : {}) }
   const candidates = (await folderTextFiles(env, folder.id)).filter((file) => isPackageFileName(file.name))
@@ -317,10 +330,10 @@ async function readPackage(env: Env, folder: { id: string; name: string }, check
 }
 
 /** The pictures of a song folder whose role is `Cover` ("Off Duty [Cover].jpg"), by name. */
-const folderCovers = async (env: Env, folderId: string) => (await folderImages(env, folderId)).filter((image) => fileRole(image.name)?.toLowerCase() === 'cover')
+export const folderCovers = async (env: Env, folderId: string) => (await folderImages(env, folderId)).filter((image) => fileRole(image.name)?.toLowerCase() === 'cover')
 
 /** The package's submission day kept on the song when it says another (it is a fact, not a text to load: no button). */
-async function keepSubmittedOn(db: D1Database, itemId: string, pkg: SongPackage, current: string | null) {
+export async function keepSubmittedOn(db: D1Database, itemId: string, pkg: SongPackage, current: string | null) {
   const day = pkg.release?.submittedOn ?? null
   if (day === null || day === current) return
   await db.prepare(`UPDATE items SET release_submitted_on = ?, updated_at = ${NOW} WHERE id = ?`).bind(day, itemId).run()
