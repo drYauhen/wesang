@@ -135,3 +135,16 @@ export interface AttentionResponse {
   notices: AttentionNotice[]
   graceDays: number
 }
+
+/** A key marked known, as Settings → Attention lists it (Show again takes it back). */
+export interface KnownAttention {
+  key: string
+  kind: AttentionKind
+  songId: string
+  /** The song's title now ('' when the song is gone). */
+  title: string
+  /** The store or page it is about (`deezer`, `hyperfollow`; `page` / `day` for a song-wide one). */
+  part: string
+  /** When it was marked. */
+  at: string
+}

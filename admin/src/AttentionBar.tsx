@@ -95,10 +95,20 @@ export function AttentionBar() {
                 ))}
               </ul>
             )}
-            {problems.length > 0 && undated.length > 0 && (
-              <p className="attention-bar-quiet">No submission day (release.submittedOn in the package): {undated.map((notice) => notice.title).join(', ')}.</p>
+            {undated.length > 0 && (
+              <p className="attention-bar-quiet">
+                {problems.length > 0 ? 'No submission day (release.submittedOn in the package): ' : ''}
+                {undated.map((notice, index) => (
+                  <span key={notice.songId}>
+                    {index > 0 && ', '}
+                    <Link href={`/items/${notice.songId}`} className="attention-bar-quiet-song">
+                      {notice.title || '(untitled)'}
+                    </Link>
+                  </span>
+                ))}
+                {problems.length > 0 ? '.' : ': write release.submittedOn in the package, so a late store can be noticed.'}
+              </p>
             )}
-            {problems.length === 0 && <p className="attention-bar-quiet">{undated.map((notice) => notice.title).join(', ')}: write release.submittedOn in the package, so a late store can be noticed.</p>}
             {error && (
               <p className="editor-error" role="alert">
                 {error}
@@ -114,7 +124,7 @@ export function AttentionBar() {
         action="Don’t show"
         onConfirm={() => marking && void markKnown(marking)}
       >
-        {marking ? `“${marking.title}: ${marking.message}” is not shown again, here or to the agents. Use it when this is expected (a store that will not get the song).` : ''}
+        {marking ? `“${marking.title}: ${marking.message}” is not shown again, here or to the agents. Use it when this is expected (a store that will not get the song); Settings → Attention shows it again.` : ''}
       </ConfirmModal>
     </>
   )

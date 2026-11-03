@@ -1,7 +1,96 @@
-import { useState } from 'react'
-import { Button, Form, TextField } from '@wesang/ui'
-import { DEFAULT_ATTENTION, type SiteSettings } from '@wesang/shared'
+import { useEffect, useState } from 'react'
+import { Button, Form, Link, TextField, TruncatedText } from '@wesang/ui'
+import { DEFAULT_ATTENTION, linkPlatform, type KnownAttention, type SiteSettings } from '@wesang/shared'
 import { api } from './api'
+import { setAttention, useAttention } from './attentionStore'
+
+/** What a known key is about, in words. */
+function knownLabel(entry: KnownAttention): string {
+  const store = linkPlatform('hyperfollow')?.reads?.stores.find((spec) => spec.id === entry.part)?.label ?? entry.part
+  switch (entry.kind) {
+    case 'store-late':
+      return `Late in ${store}`
+    case 'page-link':
+      return `No ${store} link on the HyperFollow page`
+    case 'page-late':
+      return 'HyperFollow page missing or unfinished'
+    case 'page-gone':
+      return `${linkPlatform(entry.part)?.label ?? entry.part} page gone`
+    case 'no-date':
+      return 'No submission day'
+  }
+}
+
+/** The lines marked Known, don't show: each can be shown again (it comes back while still true). */
+function KnownList() {
+  const [known, setKnown] = useState<KnownAttention[] | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  // Asked again whenever the notices change (a line marked known in the bar while this page is open).
+  const notices = useAttention([])
+
+  useEffect(() => {
+    let current = true
+    api
+      .knownAttention()
+      .then((list) => current && setKnown(list))
+      .catch((cause: unknown) => current && setError(cause instanceof Error ? cause.message : 'Could not load the hidden lines.'))
+    return () => {
+      current = false
+    }
+  }, [notices])
+
+  async function showAgain(keys: string[]) {
+    setBusy(keys.join(' '))
+    setError(null)
+    try {
+      setAttention((await api.showAttentionAgain(keys)).notices)
+      setKnown((list) => list?.filter((entry) => !keys.includes(entry.key)) ?? null)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not show it again.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (!known) return error ? <p className="editor-error" role="alert">{error}</p> : null
+  return (
+    <div className="attention-known">
+      <p className="editor-hint">
+        {known.length === 0 ? 'Nothing hidden: every line that is still true shows in the bar.' : 'Hidden with Known, don’t show. Show again brings a line back while it is still true:'}
+      </p>
+      {known.length > 0 && (
+        <ul className="attention-known-list">
+          {known.map((entry) => (
+            <li key={entry.key} className="attention-known-item">
+              <Link href={`/items/${entry.songId}`} className="attention-known-song">
+                <TruncatedText>{entry.title || '(song gone)'}</TruncatedText>
+              </Link>
+              <span className="attention-known-what">
+                {knownLabel(entry)} · hidden {new Date(entry.at).toLocaleDateString()}
+              </span>
+              <Button variant="secondary" onPress={() => void showAgain([entry.key])} isDisabled={busy !== null}>
+                {busy === entry.key ? 'Showing…' : 'Show again'}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {known.length > 1 && (
+        <div className="editor-actions">
+          <Button variant="secondary" onPress={() => void showAgain(known.map((entry) => entry.key))} isDisabled={busy !== null}>
+            Show all again
+          </Button>
+        </div>
+      )}
+      {error && (
+        <p className="editor-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
 
 interface AttentionBlockProps {
   settings: SiteSettings | null
@@ -84,6 +173,7 @@ export function AttentionBlock({ settings, onSettingsChange }: AttentionBlockPro
           )}
         </div>
       </Form>
+      <KnownList />
     </>
   )
 }

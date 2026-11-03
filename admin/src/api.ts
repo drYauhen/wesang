@@ -1,6 +1,7 @@
 import type {
   AdminItem,
   AttentionResponse,
+  KnownAttention,
   CadenceFacts,
   ClipKind,
   HookKind,
@@ -124,6 +125,10 @@ export const api = {
   attention: () => request<AttentionResponse>('/attention'),
   /** Marks a notice's keys known: it is not shown again. */
   markAttentionKnown: (keys: string[]) => request<AttentionResponse>('/attention/known', { method: 'POST', body: json({ keys }) }),
+  /** The keys marked known (Settings → Attention). */
+  knownAttention: async () => (await request<{ known: KnownAttention[] }>('/attention/known')).known,
+  /** Show again: the keys are no longer known. */
+  showAttentionAgain: (keys: string[]) => request<AttentionResponse>('/attention/unknown', { method: 'POST', body: json({ keys }) }),
   backfillSmallCovers: () => request<{ candidates: number; filled: number }>('/small-covers/backfill', { method: 'POST' }),
   linkPreview: async (url: string) =>
     (await request<LinkPreviewResponse>('/link-preview', { method: 'POST', body: json({ url }) })).preview,

@@ -1279,6 +1279,48 @@ body {
   margin: 0;
 }
 
+.attention-bar-quiet-song {
+  white-space: nowrap;
+}
+
+/* Settings → Attention: the hidden lines, each with Show again. */
+.attention-known {
+  display: grid;
+  gap: var(--ws-space-2);
+  max-width: 720px;
+}
+
+.attention-known-list {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
+}
+
+.attention-known-item {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ws-space-3);
+  min-width: 0;
+
+  @container (width < 32rem) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    & .attention-known-what {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+}
+
+.attention-known-song,
+.attention-known-what {
+  min-width: 0;
+}
+
 /* Settings → Google Drive → Write now…: the question, the statistics run, the write. */
 .registry-dialog {
   display: grid;

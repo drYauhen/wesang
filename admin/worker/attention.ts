@@ -9,6 +9,7 @@ import {
   type AttentionSettings,
   type AttentionSong,
   type ErrorResponse,
+  type KnownAttention,
   type ReleaseCheck,
 } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
@@ -65,16 +66,49 @@ attention.get('/', async (c) => {
   return c.json<AttentionResponse>({ notices, graceDays: settings.graceDays })
 })
 
-/** Body: { keys: [...] } — marked known: their notices are not shown again (until the key is unmarked by hand). */
-attention.post('/known', async (c) => {
+const keysOf = async (c: { req: { json: () => Promise<unknown> } }) => {
   const body = ((await c.req.json().catch(() => null)) ?? {}) as { keys?: unknown }
-  const keys = Array.isArray(body.keys) ? body.keys.filter((key): key is string => typeof key === 'string' && /^[a-z-]+:[^:]+:[^:]+$/.test(key)) : []
+  return Array.isArray(body.keys) ? body.keys.filter((key): key is string => typeof key === 'string' && /^[a-z-]+:[^:]+:[^:]+$/.test(key)) : []
+}
+
+async function storeKnown(db: D1Database, marked: Record<string, string>) {
+  await db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').bind(KNOWN, JSON.stringify(marked)).run()
+}
+
+const answer = async (db: D1Database): Promise<AttentionResponse> => ({ notices: await currentAttention(db), graceDays: (await attentionSettings(db)).graceDays })
+
+/** Body: { keys: [...] } — marked known: their notices are not shown until Show again (Settings → Attention). */
+attention.post('/known', async (c) => {
+  const keys = await keysOf(c)
   if (keys.length === 0) return c.json<ErrorResponse>({ error: 'No keys.' }, 422)
   const db = c.env.DB
   const marked = await known(db)
   const at = new Date().toISOString()
   for (const key of keys) marked[key] = at
-  await db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').bind(KNOWN, JSON.stringify(marked)).run()
+  await storeKnown(db, marked)
   console.log(JSON.stringify({ message: 'Attention marked known', keys, by: c.get('email') }))
-  return c.json<AttentionResponse>({ notices: await currentAttention(db), graceDays: (await attentionSettings(db)).graceDays })
+  return c.json<AttentionResponse>(await answer(db))
+})
+
+/** The keys marked known, newest first, with their songs' titles. */
+attention.get('/known', async (c) => {
+  const db = c.env.DB
+  const [marked, { results: songs }] = await Promise.all([known(db), db.prepare(`SELECT id, title FROM items WHERE kind = 'song'`).all<{ id: string; title: string }>()])
+  const list: KnownAttention[] = Object.entries(marked).map(([key, at]) => {
+    const [kind, songId, part] = key.split(':') as [KnownAttention['kind'], string, string]
+    return { key, kind, songId, part, at, title: songs.find((song) => song.id === songId)?.title ?? '' }
+  })
+  return c.json<{ known: KnownAttention[] }>({ known: list.sort((a, b) => b.at.localeCompare(a.at)) })
+})
+
+/** Body: { keys: [...] } — Show again: the keys are no longer known; their notices come back while still true. */
+attention.post('/unknown', async (c) => {
+  const keys = await keysOf(c)
+  if (keys.length === 0) return c.json<ErrorResponse>({ error: 'No keys.' }, 422)
+  const db = c.env.DB
+  const marked = await known(db)
+  for (const key of keys) delete marked[key]
+  await storeKnown(db, marked)
+  console.log(JSON.stringify({ message: 'Attention shown again', keys, by: c.get('email') }))
+  return c.json<AttentionResponse>(await answer(db))
 })
