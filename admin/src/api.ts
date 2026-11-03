@@ -37,7 +37,7 @@ import type {
   SongPackageResponse,
   SongsRegistryResult,
 } from '@wesang/shared'
-import { askApple } from './appleRelease'
+import { askApple } from '@wesang/shared'
 import { API_HEADERS, isSessionEnd, sessionEnded } from './session'
 
 export class ApiError extends Error {

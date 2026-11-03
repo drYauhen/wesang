@@ -21,7 +21,7 @@ import { collectStats } from './stats/collect.ts'
 import { stats } from './stats/routes.ts'
 import { serveMedia } from './media.ts'
 import { platforms } from './platforms.ts'
-import { release } from './release.ts'
+import { checkReleases, release } from './release.ts'
 import { checkUnfinishedPages, linkPages, postReach, posts, searchMissingLinks } from './posts.ts'
 import { sources } from './sources.ts'
 
@@ -68,6 +68,7 @@ app.onError((error, c) => {
 
 async function linksDaily(env: Env) {
   await checkUnfinishedPages(env)
+  await checkReleases(env).catch((error: unknown) => console.log(JSON.stringify({ message: 'Releases not checked', error: String(error) })))
   await searchMissingLinks(env).catch((error: unknown) => console.log(JSON.stringify({ message: 'Missing links not searched', error: String(error) })))
   const result = await writeSongsRegistry(env).catch((error: unknown) => ({ written: false, reason: String(error) }))
   if (!result.written) console.log(JSON.stringify({ message: 'Songs registry not written', reason: result.reason }))
@@ -78,7 +79,7 @@ const LINK_PAGES_CRON = '40 6 * * *'
 
 export default {
   fetch: app.fetch,
-  /** Statistics twice a day; once a day the unfinished HyperFollow pages, the songs' missing pages, then the library's songs.json (wrangler.jsonc triggers.crons). */
+  /** Statistics twice a day; once a day the due HyperFollow pages, the releases in the stores, the songs' missing pages, then the library's songs.json (wrangler.jsonc triggers.crons). */
   scheduled(controller, env, ctx) {
     ctx.waitUntil(controller.cron === LINK_PAGES_CRON ? linksDaily(env) : collectStats(env, 'cron'))
   },

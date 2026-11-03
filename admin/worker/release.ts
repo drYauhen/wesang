@@ -1,13 +1,13 @@
 import { Hono } from 'hono'
-import { missingStore, sameTitle, settingsFromRows, type AdminItemResponse, type ErrorResponse, type ReleaseCandidate, type ReleaseCandidatesResponse, type ReleaseCheck, type ReleaseStore } from '@wesang/shared'
+import { askApple, missingStore, sameTitle, settingsFromRows, type AdminItemResponse, type ErrorResponse, type ReleaseCandidate, type ReleaseCandidatesResponse, type ReleaseCheck, type ReleaseStore } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
 import { loadItem } from './items.ts'
 
 // A song's audio release (DistroKid): is it live in the stores? Asked of two public
 // APIs without keys — Deezer by ISRC (the recording), here; Apple by UPC (the release;
-// its lookup takes no ISRC), in the browser (appleRelease.ts), which sends its answer
-// along —, the answer (with each store's small cover) kept on the song, so its page
-// shows it at once. Spotify needs keys for a code lookup.
+// its lookup takes no ISRC), in the browser (askApple of @wesang/shared), which sends its
+// answer along —, the answer (with each store's small cover) kept on the song, so its page
+// shows it at once; the daily pass asks too (checkReleases). Spotify needs keys for a code lookup.
 // Find codes goes the other way: the song's title among our artist's releases on
 // Deezer (its search does not find a new artist with a common name; the artist's
 // album list does), each with its UPC and the track's ISRC.
@@ -136,3 +136,30 @@ release.post('/:id/release-check', async (c) => {
   await db.prepare(`UPDATE items SET release_check = ?, updated_at = ${NOW} WHERE id = ?`).bind(JSON.stringify(check), id).run()
   return c.json<AdminItemResponse>({ item: (await loadItem(db, id))! })
 })
+
+/** How long a release found in every store it was asked of waits before it is asked again. */
+const FOUND_DAYS = 30
+
+/**
+ * Once a day (cron): the songs with codes, asked of the stores while a store has not got the release yet (DistroKid
+ * delivers over days), then once a month. Apple from the Worker may be refused: its last answer is kept then.
+ */
+export async function checkReleases(env: Env): Promise<void> {
+  const { results } = await env.DB
+    .prepare(`SELECT id, isrc, upc, release_check FROM items WHERE kind = 'song' AND (COALESCE(isrc, '') <> '' OR COALESCE(upc, '') <> '')`)
+    .all<{ id: string; isrc: string | null; upc: string | null; release_check: string | null }>()
+  const now = Date.now()
+  let checked = 0
+  for (const row of results) {
+    const last = row.release_check ? (JSON.parse(row.release_check) as ReleaseCheck) : null
+    const lastOf = (store: ReleaseStore['store']) => last?.stores.find((entry) => entry.store === store)
+    const allFound = (!row.isrc || lastOf('deezer')?.found) && (!row.upc || lastOf('apple')?.found)
+    if (last && allFound && now - Date.parse(last.checkedAt) < FOUND_DAYS * 86_400_000) continue
+    const apple = row.upc ? await askApple(row.upc) : null
+    const stores = [row.isrc ? await deezer(row.isrc) : null, apple && !apple.found && apple.error ? (lastOf('apple') ?? apple) : apple]
+    const check: ReleaseCheck = { checkedAt: new Date().toISOString(), stores: stores.filter((store): store is ReleaseStore => store !== null) }
+    await env.DB.prepare(`UPDATE items SET release_check = ?, updated_at = ${NOW} WHERE id = ?`).bind(JSON.stringify(check), row.id).run()
+    checked++
+  }
+  console.log(JSON.stringify({ message: 'Releases checked', checked, songs: results.length }))
+}

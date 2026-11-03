@@ -819,21 +819,23 @@ export const isUnfinishedPage = (post: Post) => {
 const PAGES_PER_PASS = 7
 const PAUSE_MS = 4000
 
-/** How long a complete page missing a store (DistroKid's stores come in late) waits before it is read again. */
-const MISSING_STORES_DAYS = 7
+/** How long a complete page with every expected store waits before it is read again. */
+const COMPLETE_DAYS = 30
 
-/** A read page the daily pass reads: unfinished, or complete but missing a store and not read for a week. */
+/**
+ * A read page the daily pass reads: unfinished or missing a store (DistroKid's stores come in over days) every day,
+ * a complete one once a month.
+ */
 const isDuePage = (post: Post, now: number) => {
   if (isUnfinishedPage(post)) return true
   const reading = pageReading(post.options)!
   const spec = linkPlatform(post.platform)
-  return Boolean(spec && missingStores(spec, reading).length > 0) && now - Date.parse(reading.readAt) > MISSING_STORES_DAYS * 86_400_000
+  return Boolean(spec && missingStores(spec, reading).length > 0) || now - Date.parse(reading.readAt) > COMPLETE_DAYS * 86_400_000
 }
 
 /**
- * Once a day (cron, apart from the statistics): the unfinished read pages, and the complete ones still missing a store
- * once a week, a few per pass, oldest checked first, a pause between them; stops when the platform turns us away.
- * Any other complete page is checked only by request.
+ * Once a day (cron, apart from the statistics): the due read pages (isDuePage), a few per pass, oldest checked first,
+ * a pause between them; stops when the platform turns us away. Any page is also checked by request.
  */
 export async function checkUnfinishedPages(env: Env): Promise<void> {
   const now = Date.now()

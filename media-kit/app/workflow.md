@@ -28,7 +28,7 @@ A work in progress: steps are added as they come up. A step not listed here: ask
 
 ## A HyperFollow page updated (video, bio, stores)
 
-- **By itself:** if the page was unfinished (no video or no bio), the daily pass reads it the next morning. If it is complete but missing a store (DistroKid's stores come in late), the pass reads it again once a week until every expected store is there.
+- **By itself:** if the page was unfinished (no video or no bio), the daily pass reads it the next morning. If it is missing a store (DistroKid's stores come in over days), the pass reads it every day until every expected store is there; after that, once a month.
 - **Required:** if the page was already complete and nothing is missing (a new video, a new bio): such a page is never read again by itself. Open the song's HyperFollow tab (it reads the page), or **Check HyperFollow pages… → All** on the songs list for many. **An agent connected to the app (MCP `we-sang`) does it itself:** `check_link_page` with the song's title (it also writes `songs.json`). So an agent that changed a page ends with that call, and the step is closed.
 
 ## The song's package written or changed (texts, hooks, links)
@@ -37,7 +37,9 @@ A work in progress: steps are added as they come up. A step not listed here: ask
 
 ## A release out (ISRC and UPC exist)
 
-- **Required:** on the song's We Sang tab: **Find codes → Use these → Save**, then **Check the stores**. Until then the song's `release` in `songs.json` is `null`, and nothing filled in from it (SoundCloud's form) has the store facts.
+- **Required:** on the song's We Sang tab: **Find codes → Use these → Save** (once the release is on Deezer). Until then the song's `release` in `songs.json` is `null`, and nothing filled in from it (SoundCloud's form) has the store facts.
+- **By itself:** the daily pass asks the stores (Deezer, Apple Music) every day until the release is in both, then once a month; `release.stores` and the facts follow the next morning.
+- **Good practice:** **Check the stores** right after Save: the song's page shows the stores at once (`songs.json` still gets them the next morning).
 
 ## Reading what is still open (`songs.json`)
 

@@ -1,8 +1,9 @@
-import { missingStore, type ReleaseStore } from '@wesang/shared'
+import { missingStore, type ReleaseStore } from './admin.ts'
 
-// Apple is asked from the browser, not the Worker: its lookup takes any origin, and
-// it answers 403 past a limit it does not publish (around 20 calls a minute). The
-// Worker got that 403 where a call from here got 200, likely Cloudflare's shared addresses.
+// Apple's lookup by UPC. Asked from the browser by Check the stores: it takes any origin,
+// and it answers 403 past a limit it does not publish (around 20 calls a minute). The
+// Worker got that 403 where a call from the browser got 200, likely Cloudflare's shared
+// addresses; the daily pass still tries it from the Worker and keeps the last answer when refused.
 export async function askApple(upc: string): Promise<ReleaseStore> {
   try {
     const res = await fetch(`https://itunes.apple.com/lookup?upc=${encodeURIComponent(upc)}&entity=song`)
