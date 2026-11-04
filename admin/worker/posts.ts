@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import {
   checkOptions,
+  cleanVideoLink,
   distributionPlatform,
   HOOK_KIND_ID,
   isClipKind,
@@ -371,7 +372,7 @@ posts.put('/:id/posts/:postId', async (c) => {
     if (existing.status === 'published') return fail(409, 'This post is published already: Change link is for that.')
     let url: URL
     try {
-      url = new URL(body.remoteUrl.trim())
+      url = new URL(cleanVideoLink(body.remoteUrl))
     } catch {
       return fail(422, 'Invalid input', { remoteUrl: 'Paste the full link, starting with https://' })
     }

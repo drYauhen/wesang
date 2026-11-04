@@ -3,6 +3,7 @@
 
 import { isItemKind, type ItemKind } from './item.ts'
 import { cleanHooks, hookErrors, type SongHook } from './hooks.ts'
+import { cleanVideoLink } from './youtube.ts'
 
 export const LIMITS = {
   title: 200,
@@ -285,7 +286,8 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
   const links: LinkInput[] = rawLinks.map((rawLink, index) => {
     const link = (typeof rawLink === 'object' && rawLink !== null ? rawLink : {}) as Record<string, unknown>
     const platform = asString(link.platform)
-    const url = asString(link.url)
+    // A YouTube video link without its playlist, mix or time (pasted from the address bar).
+    const url = cleanVideoLink(asString(link.url))
     const sortOrder = typeof link.sortOrder === 'number' && Number.isInteger(link.sortOrder) ? link.sortOrder : null
 
     if (!platform) errors[`links.${index}.platform`] = 'Choose a platform.'
