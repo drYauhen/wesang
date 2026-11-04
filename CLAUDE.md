@@ -27,7 +27,7 @@ This file = the core: what the project is, the working rules, the stack. The det
 | [docs/google-drive.md](docs/google-drive.md) | The songs' videos on Google Drive: service account, binding, player, publishing from Drive |
 | [media-kit/app/contract.md](media-kit/app/contract.md) | **The contract with the media library** (Drive `WeSang_Media`): the only rules the code relies on — `_` / `.` ignored, where the package is, its fields v1, video names. Synced to Drive as `_WeSang/app/` (`npm run media-kit:sync`); change it together with the code |
 | [media-kit/app/workflow.md](media-kit/app/workflow.md) | **What follows a step** done outside the app (a SoundCloud upload, a HyperFollow page, a package, a release): what Eugene must press, what the app picks up by itself, good practice; how to read what is still open in `songs.json`. Synced to Drive with the contract; answers "what now?". Keep it true when the app's passes change |
-| Drive `WeSang_Media/_WeSang/` (not in the repo) | **The library's own docs**, edited in place on Drive: song folder layout and file names, writing the package, the content guide (description and tags), images, DistroKid and HyperFollow, templates, tools, identity images. Locally: `~/Library/CloudStorage/GoogleDrive-*/My Drive/WeSang_Media/_WeSang/README.md`. Read when a task touches the songs' files or texts; write there only when asked. See [development.md](docs/development.md) → Media library |
+| Drive `WeSang_Media/_WeSang/` (not in the repo) | **The library's own docs** (folder layout, writing the package, content guide, images, DistroKid, HyperFollow, SoundCloud…), edited in place on Drive; index: `~/Library/CloudStorage/GoogleDrive-*/My Drive/WeSang_Media/_WeSang/README.md`. Read when a task touches the songs' files or texts; write there only when asked |
 | [packages/local-mcp/README.md](packages/local-mcp/README.md) | **Local MCP server on the Mac** (`wesang-local`, started by the Claude desktop app): media library jobs that need macOS apps — `upscale_cover` (Upscayl + sips), `media_doctor`. Narrow tools, no free shell, no dependencies |
 | [docs/song-package.md](docs/song-package.md) | The chain package → song (We Sang tab, the master record) → platform drafts: Load from the package, Refresh drafts |
 | [docs/accessibility.md](docs/accessibility.md) | WCAG 2.2 AA: keyboard and focus, names and roles, links (inline / standalone / another site), colour and motion, live changes, sizes; the checklist for a new component |
@@ -120,15 +120,10 @@ Where things go:
 
 ## Roadmap (rough)
 
-1. ✅ Workspace setup + `packages/ui` skeleton + tokens pipeline
-2. ✅ First deploy to `hi.wesang.workers.dev` + Workers Builds
-3. ✅ D1 schema + public read API
-4. ✅ Disco ball view with static test data (demo items, removed Nov 2026)
-5. ✅ Admin + R2 uploads + Cloudflare Access: items CRUD, links per platform, global platform priority, covers (upload / oEmbed import). Per-item link order: schema ready, no UI
-6. ✅ Real data on the site: published songs with covers (Oct 2026); the demo data and its fallback deleted (Nov 2026)
-7. ✅ Publishing: songs as the core record, a tab per platform (YouTube, TikTok, Instagram, Facebook Page), new song from a platform, checks against the platforms, per-platform settings and templates, the compatibility registry, the songs' videos on Google Drive (binding, player, publishing from Drive)
-8. ✅ Statistics: collection twice a day + the song's Statistics (a line per platform)
-9. ✅ Song package: `<song>.json` → the song (We Sang tab) → platform drafts (Refresh drafts), the content guide
-10. ✅ Link platforms (Nov 2026): HyperFollow and SoundCloud pages kept, checked and shown (HyperFollow's page read: video, bio, stores); links from the song package; the app writes `_WeSang/songs.json` (release, links, published texts) for the library's agents
-11. ✅ Agents and Attention (Nov 2026): the admin's MCP server for the library's agents (a song from its folder, its links and codes), the healthy order folder → DistroKid → the app → the rest ([workflow.md](media-kit/app/workflow.md)), Attention for what is late; heavy work through the queue `admin-jobs`
-12. Next candidates — **the admin, its MCP tools and the songs' workflow first; the public site much later** (Eugene, 2026-11-04): video covers for YouTube / Facebook when Eugene uses them ([docs/ideas.md](docs/ideas.md)); more views, polish; Facebook statistics, next platforms (Vimeo); DistroKid stats (Bank export, [docs/ideas.md](docs/ideas.md)); the periodic checks in [docs/watchlist.md](docs/watchlist.md)
+**Built (Oct–Nov 2026):** the site with real songs (disco ball, wall, list); the admin with songs as the core record; publishing to YouTube, TikTok, Instagram and Facebook from Drive videos, with checks, templates and the compatibility registry; statistics; the song package → song → drafts chain; link platforms (HyperFollow, SoundCloud) and `_WeSang/songs.json`; the MCP server for the library's agents; Attention; video covers (Instagram).
+
+**Next — the admin, its MCP tools and the songs' workflow first; the public site much later** (Eugene, 2026-11-04):
+- video covers for YouTube / Facebook when Eugene uses them, DistroKid stats (Bank export) — [docs/ideas.md](docs/ideas.md);
+- Facebook statistics, next platforms (Vimeo);
+- the periodic checks in [docs/watchlist.md](docs/watchlist.md);
+- later: more views, polish.
