@@ -42,6 +42,8 @@ This file = the core: what the project is, the working rules, the stack. The det
 
 When a change makes a doc wrong, update that doc in the same commit. A new topic gets its own doc + a row in the map.
 
+**Docs stay short (Eugene, 2026-11-04; every agent — Claude, Codex, ChatGPT…).** Write what a reader needs to act, nothing more: how it works now, not how it came to be. Short paragraphs or bullets under headings; one fact in one place — link to it instead of repeating it. No narration, no "seen on…" stories unless they explain a rule. Not sure something belongs in the docs: ask Eugene before writing it.
+
 ## Working notes
 
 - Eugene is a senior UX/UI engineer (design systems, React, React Aria, DTCG tokens). No need to explain basics.
