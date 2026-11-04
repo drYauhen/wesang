@@ -1,7 +1,6 @@
 import { Suspense } from 'react'
 import { Button } from '@wesang/ui'
 import { BuildInfo } from './BuildInfo'
-import { DEMO_ITEMS } from './data/demoItems'
 import { useItems } from './data/useItems'
 import { getView } from './views/registry'
 import { useViewParam } from './views/useViewParam'
@@ -12,11 +11,7 @@ function App() {
   const [viewId, setViewId] = useViewParam()
   const View = getView(viewId).component
 
-  // Until real songs with thumbnails exist, show demo content (roadmap step 6 removes this).
-  const realItems = itemsState.status === 'ready' ? itemsState.items : []
-  const isDemo =
-    itemsState.status === 'ready' && !realItems.some((item) => item.kind === 'song' && item.thumbnailUrl)
-  const items = isDemo ? DEMO_ITEMS : realItems
+  const items = itemsState.status === 'ready' ? itemsState.items : []
 
   return (
     <>
@@ -43,7 +38,7 @@ function App() {
           )}
         </main>
       </div>
-      <BuildInfo isDemo={isDemo} />
+      <BuildInfo />
     </>
   )
 }

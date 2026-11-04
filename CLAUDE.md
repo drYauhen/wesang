@@ -121,9 +121,9 @@ Where things go:
 1. ✅ Workspace setup + `packages/ui` skeleton + tokens pipeline
 2. ✅ First deploy to `hi.wesang.workers.dev` + Workers Builds
 3. ✅ D1 schema + public read API
-4. ✅ Disco ball view with static test data (demo items in `src/data/demoItems.ts`)
+4. ✅ Disco ball view with static test data (demo items, removed Nov 2026)
 5. ✅ Admin + R2 uploads + Cloudflare Access: items CRUD, links per platform, global platform priority, covers (upload / oEmbed import). Per-item link order: schema ready, no UI
-6. ✅ Real data on the site: published songs with covers exist (Oct 2026), so the demo data no longer shows. Left: delete the demo fallback (see [docs/ideas.md](docs/ideas.md))
+6. ✅ Real data on the site: published songs with covers (Oct 2026); the demo data and its fallback deleted (Nov 2026)
 7. ✅ Publishing: songs as the core record, a tab per platform (YouTube, TikTok, Instagram, Facebook Page), new song from a platform, checks against the platforms, per-platform settings and templates, the compatibility registry, the songs' videos on Google Drive (binding, player, publishing from Drive)
 8. ✅ Statistics: collection twice a day + the song's Statistics (a line per platform)
 9. ✅ Song package: `<song>.json` → the song (We Sang tab) → platform drafts (Refresh drafts), the content guide
