@@ -1,5 +1,6 @@
 import { youtubeVideoId } from '@wesang/shared'
-import { instagramMediaStats } from '../distribute/instagram.ts'
+import { NotConnectedError } from '../distribute/google.ts'
+import { instagramMedia, instagramMediaStats } from '../distribute/instagram.ts'
 import { tiktokVideoStats } from '../distribute/tiktok.ts'
 import { youtubeDailyStats, youtubeVideoTotals } from '../distribute/youtube-upload.ts'
 import { checkAndRecord, linkPosts, sayVisibility, sentPosts, youtubeVisibility } from '../posts.ts'
@@ -147,7 +148,8 @@ export async function collectStats(env: Env, trigger: 'cron' | 'manual'): Promis
     }
   }
 
-  // Instagram: one call per Reel.
+  // Instagram: one call per Reel. Numbers back: the Reel is there (public: the API reads only the account's published
+  // media). Refused: asked as the post's own check asks (one more call) — gone when Instagram no longer has it, else an error.
   const allInstagram = posts.filter((post) => post.platform === 'instagram')
   const instagram = allInstagram.filter((post) => post.remote_id)
   result('instagram').posts = allInstagram.length
@@ -156,9 +158,18 @@ export async function collectStats(env: Env, trigger: 'cron' | 'manual'): Promis
     if (budget <= 0) break
     budget--
     try {
-      await snapshot(post.id, await instagramMediaStats(env, post.remote_id!)).run()
+      await db.batch([snapshot(post.id, await instagramMediaStats(env, post.remote_id!)), sayVisibility(db, post.id, 'public')])
       result('instagram').collected++
     } catch (error) {
+      let there: unknown
+      if (!(error instanceof NotConnectedError) && budget > 0) {
+        budget--
+        there = await instagramMedia(env, post.remote_id!).catch(() => undefined)
+      }
+      if (there === null) {
+        await sayVisibility(db, post.id, 'gone').run()
+        continue
+      }
       result('instagram').error = message(error)
       break
     }
