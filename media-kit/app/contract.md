@@ -163,5 +163,10 @@ The dictionary:
 
 - **A picture whose role is `Cover`** (`<song> [Cover].jpg`, `<song> [Cover, Square].png`…), anywhere in the song folder up to 2 levels deep (usually `Image/`), is the song's cover: when a song is created from its folder, the app takes it (the first by name if there are several — and says so), brings it to at most 1024 px and stores it. It warns when the picture is not a square of at least 1024 px (2048 × 2048 is the library's standard).
 - The same picture is the folder's thumbnail in the app's New song list, before the song exists (Drive's own small picture of it).
-- The role must be exactly `Cover`: `[CoverVideo, 9x16]` is a different role (a video's cover), which the app does not read yet, while `[Cover, Video, 9x16]` is a song cover, since the role ends at the first comma.
+- The role must be exactly `Cover`: `[CoverVideo, 9x16]` is a different role (a video's cover, below), while `[Cover, Video, 9x16]` is a song cover, since the role ends at the first comma.
 - Names starting with `_` or `.` are ignored here too: park an old cover as `_old cover.png`, not as a second `[Cover]`.
+
+## Video covers
+
+- **A picture whose role is `CoverVideo`** (`<song> [CoverVideo, 9x16].jpg`, `[CoverVideo, Teaser, 9x16]`…), anywhere in the song folder up to 2 levels deep, is a video cover. **Optional, any number** (a vertical one, a horizontal one…). The app binds them to the song with its videos, by Drive file id (a rename keeps the binding): all of them when the song is created from its folder or by an agent's `bind_video_covers`, the checked ones in the files dialog. A cover gone from the folder shows as missing.
+- Bound is not used: a platform's post takes a cover only when Eugene picks it there (off by default). The app reads its size from Drive; it does not need to match a video when it is bound — it is compared with the post's video when the post is published.

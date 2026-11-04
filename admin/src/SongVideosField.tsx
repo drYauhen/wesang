@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Button, Checkbox, DialogTrigger, IconButton, MenuItem, Modal, MoreMenu, Tooltip, TooltipTrigger, TruncatedText } from '@wesang/ui'
-import type { DriveSongFolder, DriveVideo, SongVideosResponse } from '@wesang/shared'
-import { api, type AdminItem } from './api'
+import { Button, Checkbox, DialogTrigger, IconButton, MenuItem, Modal, MoreMenu, Thumbnail, Tooltip, TooltipTrigger, TruncatedText } from '@wesang/ui'
+import { aspectLabel, type DriveImage, type DriveSongFolder, type DriveVideo, type SongVideosResponse } from '@wesang/shared'
+import { api, driveThumbnailUrl, type AdminItem } from './api'
 import { ConfirmModal } from './ConfirmModal'
 import type { PendingMedia } from './pendingMedia'
 import { compatibility, facts, fullName } from './videoFacts'
@@ -31,25 +31,30 @@ export function CompatibilityMark({ video }: { video: DriveVideo }) {
   )
 }
 
+/** A video cover's size and proportions ("2160 × 3840 · 9:16"). */
+const pictureFacts = (cover: DriveImage) => (cover.width && cover.height ? `${cover.width} × ${cover.height} · ${aspectLabel(cover.width, cover.height)}` : 'Drive has no size yet')
+
+const coverThumbnail = (cover: DriveImage) => driveThumbnailUrl({ fileId: cover.fileId, modifiedTime: cover.modifiedTime ?? '' })
 
 interface BindDialogProps {
   /** For the hint; a new song may have no title yet. */
   title: string
   current: SongVideosResponse
   /** Stores the binding (or, for a new song, keeps it until the first save). */
-  onConfirm: (folder: { id: string; name: string }, videos: DriveVideo[]) => Promise<void>
+  onConfirm: (folder: { id: string; name: string }, videos: DriveVideo[], covers: DriveImage[]) => Promise<void>
   close: () => void
 }
 
 /**
  * Bind a folder and its files: 1) a folder of the root (when none yet or on
- * "Change folder"), 2) its videos with checkboxes — all checked when the folder
- * is new to the song, else exactly the confirmed ones — and Confirm.
+ * "Change folder"), 2) its videos and video covers with checkboxes — all checked
+ * when the folder is new to the song, else exactly the confirmed ones — and Confirm.
  */
 function BindDialog({ title, current, onConfirm, close }: BindDialogProps) {
   const [folders, setFolders] = useState<DriveSongFolder[] | null>(null)
   const [folder, setFolder] = useState<{ id: string; name: string } | null>(current.folder)
   const [videos, setVideos] = useState<DriveVideo[] | null>(null)
+  const [covers, setCovers] = useState<DriveImage[]>([])
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setSaving] = useState(false)
@@ -69,11 +74,11 @@ function BindDialog({ title, current, onConfirm, close }: BindDialogProps) {
       .driveFolderVideos(folder.id)
       .then((list) => {
         if (!alive) return
-        setVideos(list)
+        setVideos(list.videos)
+        setCovers(list.covers)
         // A folder new to the song: everything checked (a convenience). The bound folder: what was confirmed.
-        setChecked(
-          new Set(folder.id === current.folder?.id ? current.videos.map((video) => video.fileId) : list.map((video) => video.fileId)),
-        )
+        const files = folder.id === current.folder?.id ? [...current.videos, ...current.covers] : [...list.videos, ...list.covers]
+        setChecked(new Set(files.map((file) => file.fileId)))
       })
       .catch((cause: Error) => alive && setError(cause.message))
     return () => {
@@ -86,7 +91,11 @@ function BindDialog({ title, current, onConfirm, close }: BindDialogProps) {
     setSaving(true)
     setError(null)
     try {
-      await onConfirm(folder, (videos ?? []).filter((video) => checked.has(video.fileId)))
+      await onConfirm(
+        folder,
+        (videos ?? []).filter((video) => checked.has(video.fileId)),
+        covers.filter((cover) => checked.has(cover.fileId)),
+      )
       close()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not bind.')
@@ -157,12 +166,31 @@ function BindDialog({ title, current, onConfirm, close }: BindDialogProps) {
             ))}
           </ul>
           {videos?.length === 0 && <p className="editor-hint">No videos in this folder (subfolders included).</p>}
+          {covers.length > 0 && (
+            <>
+              <p className="editor-hint">
+                Video covers (<code>[CoverVideo, 9x16]</code>…): optional. A platform&rsquo;s post uses one only when you pick it there.
+              </p>
+              <ul className="import-list">
+                {covers.map((cover) => (
+                  <li key={cover.fileId} className="import-row">
+                    <Checkbox isSelected={checked.has(cover.fileId)} onChange={(on) => toggle(cover.fileId, on)} aria-label={`Bind ${cover.name}`} />
+                    <Thumbnail src={coverThumbnail(cover)} size="lg" />
+                    <span className="import-text">
+                      <TruncatedText>{cover.path ? `${cover.path}/${cover.name}` : cover.name}</TruncatedText>
+                      <span className="editor-hint">{pictureFacts(cover)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </>
       )}
 
       <div className="editor-actions">
         <Button onPress={confirm} isDisabled={!folder || videos === null || isSaving}>
-          {isSaving ? 'Saving…' : `Confirm${folder && videos ? ` (${checked.size} of ${videos.length})` : ''}`}
+          {isSaving ? 'Saving…' : `Confirm${folder && videos ? ` (${checked.size} of ${videos.length + covers.length})` : ''}`}
         </Button>
         <Button variant="secondary" onPress={close} isDisabled={isSaving}>
           Cancel
@@ -204,7 +232,8 @@ function VideosBlock({
           <p className="editor-hint">
             {data.folder ? (
               <>
-                Google Drive folder <strong>{data.folder.name}</strong> · {data.videos.length} video{data.videos.length === 1 ? '' : 's'}{' '}
+                Google Drive folder <strong>{data.folder.name}</strong> · {data.videos.length} video{data.videos.length === 1 ? '' : 's'}
+                {data.covers.length > 0 && ` · ${data.covers.length} video cover${data.covers.length === 1 ? '' : 's'}`}{' '}
                 {song ? 'bound' : 'to bind when you save'}
               </>
             ) : (
@@ -225,6 +254,19 @@ function VideosBlock({
                   </span>
                   {!video.missing && <CompatibilityMark video={video} />}
                   {song && !video.missing && <PlayVideoButton songId={song.id} video={video} />}
+                </li>
+              ))}
+            </ul>
+          )}
+          {data.covers.length > 0 && (
+            <ul className="import-list" aria-label="Video covers">
+              {data.covers.map((cover) => (
+                <li key={cover.fileId} className="import-row" data-added={cover.missing ? '' : undefined}>
+                  <Thumbnail src={cover.missing ? null : coverThumbnail(cover)} size="lg" />
+                  <span className="import-text">
+                    <TruncatedText>{cover.path ? `${cover.path}/${cover.name}` : cover.name}</TruncatedText>
+                    <span className="editor-hint">{cover.missing ? 'Missing on Drive: deleted or moved out of the folder' : `Video cover · ${pictureFacts(cover)}`}</span>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -289,6 +331,7 @@ export function SongVideosField({ song, title, pending, onPendingChange }: SongV
     const local: SongVideosResponse = {
       folder: chosen?.folder ?? null,
       videos: (chosen?.videos ?? []).map((video) => ({ ...video, confirmedAt: '', missing: false, changed: false })),
+      covers: (chosen?.covers ?? []).map((cover) => ({ ...cover, confirmedAt: '', missing: false })),
       driveError: null,
     }
     return (
@@ -297,8 +340,8 @@ export function SongVideosField({ song, title, pending, onPendingChange }: SongV
         data={local}
         error={null}
         song={null}
-        onConfirm={async (folder, videos) => {
-          if (pending) onPendingChange?.({ ...pending, videos: { folder, fileIds: videos.map((video) => video.fileId), videos } })
+        onConfirm={async (folder, videos, covers) => {
+          if (pending) onPendingChange?.({ ...pending, videos: { folder, fileIds: videos.map((video) => video.fileId), videos, covers } })
         }}
         onUnbind={() => pending && onPendingChange?.({ ...pending, videos: null })}
       />
@@ -310,11 +353,12 @@ export function SongVideosField({ song, title, pending, onPendingChange }: SongV
       data={data}
       error={error}
       song={song}
-      onConfirm={async (folder, videos) => {
+      onConfirm={async (folder, videos, covers) => {
         await api.bindSongVideos(
           song.id,
           folder.id,
           videos.map((video) => video.fileId),
+          covers.map((cover) => cover.fileId),
         )
         setVersion((value) => value + 1)
       }}

@@ -94,6 +94,8 @@ export interface SongVideo extends DriveVideo {
 export interface SongVideosResponse {
   folder: { id: string; name: string } | null
   videos: SongVideo[]
+  /** The bound video covers (optional; any number). */
+  covers: SongVideoCover[]
   /** Drive could not be read right now: the videos are as stored. */
   driveError: string | null
 }
@@ -128,6 +130,29 @@ export interface DriveImage {
   sizeBytes: number | null
   width: number | null
   height: number | null
+  /** Changes with the file (for its thumbnail's URL); null when not asked. */
+  modifiedTime: string | null
+}
+
+/** A video cover bound to a song (`[CoverVideo, 9x16]`), as confirmed and compared with Drive now. */
+export interface SongVideoCover extends DriveImage {
+  confirmedAt: string
+  /** Not in the folder any more (deleted, moved out, or not readable). */
+  missing: boolean
+}
+
+/** A video cover's role in its file name: `[CoverVideo, <aspect>, …]` (the media library's images.md). */
+export const isVideoCoverName = (name: string) => fileRole(name)?.toLowerCase() === 'covervideo'
+
+/**
+ * Whether a picture fits a video's frame: the same proportions within 1 % (1080 × 1920 and 2160 × 3840 alike; a few
+ * pixels of an encoder's rounding aside). Unknown sizes: null (nothing to compare).
+ */
+export function sameAspect(a: { width: number | null; height: number | null }, b: { width: number | null; height: number | null }): boolean | null {
+  if (!a.width || !a.height || !b.width || !b.height) return null
+  const ratio = a.width / a.height
+  const other = b.width / b.height
+  return Math.abs(ratio - other) / other <= 0.01
 }
 
 /**
@@ -150,6 +175,8 @@ export interface DriveFolderContents {
   videos: DriveVideo[]
   /** Pictures whose role is `Cover`, by name. */
   covers: DriveImage[]
+  /** Pictures whose role is `CoverVideo`, by name. */
+  videoCovers: DriveImage[]
 }
 
 /** A folder of the root, and the song bound to it if any. */

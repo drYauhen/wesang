@@ -2,7 +2,7 @@ import { songSlug, validateItemInput, type DriveImage, type DriveVideo, type Pos
 import { shrinkCoverBytes, storeCover } from '../covers.ts'
 import { createItem } from '../items.ts'
 import { driveStream, folderVideos, rootFolders } from './google-drive.ts'
-import { applyPackageLinks, bindSongVideos, folderCovers, keepSubmittedOn, readPackage, rootId } from './songs.ts'
+import { applyPackageLinks, bindSongVideos, folderCovers, folderPictures, keepSubmittedOn, readPackage, rootId } from './songs.ts'
 
 // New song from a Drive folder on the server, for the agents (MCP: check_song_folder, create_song_from_folder): what
 // New song → From a Drive folder does in the browser (admin/src/songFromFolder.ts) — the song, hidden, from its
@@ -26,6 +26,8 @@ export interface SongFolderReport {
     language: string | null
     videos: string[]
     cover: string | null
+    /** Video covers (`[CoverVideo, 9x16]`): optional, all bound with the videos. */
+    videoCovers: string[]
     submittedOn: string | null
     links: string[]
   }
@@ -40,6 +42,7 @@ interface Folder {
   read: SongPackageResponse
   videos: DriveVideo[]
   covers: DriveImage[]
+  videoCovers: DriveImage[]
 }
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
@@ -54,10 +57,10 @@ async function inspect(env: Env, name: string): Promise<Folder | string> {
   if (!found) return `No song folder "${name}" in the media library's root.`
   const folder = { id: found.id, name: found.name }
 
-  const [read, videos, covers, { results: songs }] = await Promise.all([
+  const [read, videos, { covers, videoCovers }, { results: songs }] = await Promise.all([
     readPackage(env, folder, true),
     folderVideos(env, folder.id),
-    folderCovers(env, folder.id),
+    folderPictures(env, folder.id),
     env.DB.prepare(`SELECT id, title, drive_folder_id FROM items WHERE kind = 'song'`).all<{ id: string; title: string; drive_folder_id: string | null }>(),
   ])
   const pkg = read.package
@@ -86,6 +89,7 @@ async function inspect(env: Env, name: string): Promise<Folder | string> {
     read,
     videos,
     covers,
+    videoCovers,
     report: {
       folder,
       inApp,
@@ -98,6 +102,7 @@ async function inspect(env: Env, name: string): Promise<Folder | string> {
         language: pkg?.song.language ?? null,
         videos: videos.map((video) => video.name),
         cover: cover?.name ?? null,
+        videoCovers: videoCovers.map((image) => image.name),
         submittedOn: pkg?.release?.submittedOn ?? null,
         links: (pkg?.links ?? []).map((link) => link.platform),
       },
@@ -174,7 +179,7 @@ export interface CreatedSong {
 export async function createSongFromFolder(env: Env, name: string, by: string): Promise<CreatedSong | string> {
   const found = await inspect(env, name)
   if (typeof found === 'string') return found
-  const { report, read, videos, covers } = found
+  const { report, read, videos, covers, videoCovers } = found
   if (report.inApp) {
     return report.inApp.bound
       ? `The folder "${report.folder.name}" is already the song "${report.inApp.title}" in the app.`
@@ -215,9 +220,9 @@ export async function createSongFromFolder(env: Env, name: string, by: string): 
   }
 
   await step('binding the folder', async () => {
-    const bound = await bindSongVideos(env, id, report.folder.id, videos.map((video) => video.fileId), by)
+    const bound = await bindSongVideos(env, id, report.folder.id, videos.map((video) => video.fileId), by, videoCovers.map((image) => image.fileId))
     if (!bound.ok) throw new Error(bound.error)
-    return `folder bound${videos.length > 0 ? ` with ${plural(videos.length, 'video')}` : ' (no videos yet)'}`
+    return `folder bound${videos.length > 0 ? ` with ${plural(videos.length, 'video')}` : ' (no videos yet)'}${videoCovers.length > 0 ? ` and ${plural(videoCovers.length, 'video cover')}` : ''}`
   })
 
   const cover = covers[0]

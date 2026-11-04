@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { fileRole, HOOK_KINDS_FILE, isPackageFileName, linkPlatform, packageLinkChanges, parseHookKinds, settingsFromRows, validateSongPackage, type DriveFolderContents, type HookKind, type Post, type SongPackage, type SongPackageResponse, type DriveSongFolder, type DriveFolderCoversResponse, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideosResponse } from '@wesang/shared'
+import { fileRole, HOOK_KINDS_FILE, isVideoCoverName, isPackageFileName, linkPlatform, packageLinkChanges, parseHookKinds, settingsFromRows, validateSongPackage, type DriveFolderContents, type HookKind, type Post, type SongPackage, type SongPackageResponse, type DriveSongFolder, type DriveFolderCoversResponse, type DriveImage, type DriveVideo, type ErrorResponse, type SongVideo, type SongVideoCover, type SongVideosResponse } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
 import { addLinkPost, changeLinkPost, songLinkPosts } from '../posts.ts'
 import { childByName, DriveError, DriveNotConfiguredError, driveStream, driveThumbnail, folderCoverFiles, fileText, folderImages, folderInfo, folderTextFiles, folderVideos, rootFolders } from './google-drive.ts'
@@ -25,6 +25,18 @@ interface VideoRow {
   confirmed_at: string
 }
 
+interface CoverRow {
+  file_id: string
+  name: string
+  path: string
+  mime_type: string
+  size_bytes: number | null
+  width: number | null
+  height: number | null
+  modified_time: string | null
+  confirmed_at: string
+}
+
 const fail = (status: 404 | 409 | 412 | 422 | 502, error: string) => Response.json({ error } satisfies ErrorResponse, { status })
 
 const driveFail = (error: unknown) =>
@@ -45,6 +57,18 @@ const stored = (row: VideoRow): DriveVideo & { confirmedAt: string } => ({
   width: row.width,
   height: row.height,
   md5: row.md5,
+  modifiedTime: row.modified_time,
+  confirmedAt: row.confirmed_at,
+})
+
+const storedCover = (row: CoverRow): DriveImage & { confirmedAt: string } => ({
+  fileId: row.file_id,
+  name: row.name,
+  path: row.path,
+  mimeType: row.mime_type,
+  sizeBytes: row.size_bytes,
+  width: row.width,
+  height: row.height,
   modifiedTime: row.modified_time,
   confirmedAt: row.confirmed_at,
 })
@@ -108,20 +132,21 @@ driveSongs.get('/drive/thumbnails/:fileId', async (c) => {
   }
 })
 
-/** The videos of a folder of the root, live (for the binding dialog). */
+/** The videos and video covers of a folder of the root, live (for the binding dialog). */
 driveSongs.get('/drive/folders/:folderId/videos', async (c) => {
   const root = await rootId(c.env.DB)
   if (!root) return fail(412, 'Set the Google Drive root folder in Settings first.')
   try {
     const folder = await folderInfo(c.env, c.req.param('folderId'))
     if (!folder.parents.includes(root)) return fail(422, 'Choose a folder directly inside the root folder.')
-    return c.json<{ videos: DriveVideo[] }>({ videos: await folderVideos(c.env, folder.id) })
+    const [videos, covers] = await Promise.all([folderVideos(c.env, folder.id), folderVideoCovers(c.env, folder.id)])
+    return c.json<{ videos: DriveVideo[]; covers: DriveImage[] }>({ videos, covers })
   } catch (error) {
     return driveFail(error)
   }
 })
 
-/** The song's folder and confirmed videos, compared with Drive now (missing, changed). */
+/** The song's folder, confirmed videos and video covers, compared with Drive now (missing, changed). */
 driveSongs.get('/items/:id/videos', async (c) => {
   const id = c.req.param('id')
   const db = c.env.DB
@@ -130,15 +155,24 @@ driveSongs.get('/items/:id/videos', async (c) => {
     drive_folder_name: string | null
   }>()
   if (!item) return fail(404, 'No such song.')
-  const { results } = await db.prepare('SELECT * FROM song_videos WHERE item_id = ? ORDER BY path, name').bind(id).all<VideoRow>()
+  const [{ results }, { results: coverRows }] = await Promise.all([
+    db.prepare('SELECT * FROM song_videos WHERE item_id = ? ORDER BY path, name').bind(id).all<VideoRow>(),
+    db.prepare('SELECT * FROM song_video_covers WHERE item_id = ? ORDER BY path, name').bind(id).all<CoverRow>(),
+  ])
   const folder = item.drive_folder_id ? { id: item.drive_folder_id, name: item.drive_folder_name ?? '' } : null
-  if (!folder) return c.json<SongVideosResponse>({ folder: null, videos: [], driveError: null })
+  if (!folder) return c.json<SongVideosResponse>({ folder: null, videos: [], covers: [], driveError: null })
 
   let live: Map<string, DriveVideo> | null = null
+  let liveCovers: Map<string, DriveImage> | null = null
   let driveError: string | null = null
   try {
-    const [info, list] = await Promise.all([folderInfo(c.env, folder.id), folderVideos(c.env, folder.id)])
+    const [info, list, coverList] = await Promise.all([
+      folderInfo(c.env, folder.id),
+      folderVideos(c.env, folder.id),
+      coverRows.length > 0 ? folderVideoCovers(c.env, folder.id) : Promise.resolve([]),
+    ])
     live = new Map(list.map((video) => [video.fileId, video]))
+    liveCovers = new Map(coverList.map((cover) => [cover.fileId, cover]))
     // The folder is bound by id: a rename on Drive only changes the name shown.
     if (info.name !== folder.name) {
       folder.name = info.name
@@ -184,12 +218,30 @@ driveSongs.get('/items/:id/videos', async (c) => {
       ),
     )
   }
-  return c.json<SongVideosResponse>({ folder, videos, driveError })
+  const covers: SongVideoCover[] = coverRows.map((row) => {
+    const now = liveCovers?.get(row.file_id)
+    return now ? { ...now, confirmedAt: row.confirmed_at, missing: false } : { ...storedCover(row), missing: liveCovers !== null }
+  })
+  const currentCovers = coverRows.flatMap((row) => {
+    const now = liveCovers?.get(row.file_id)
+    return now && (now.name !== row.name || now.path !== row.path || now.sizeBytes !== row.size_bytes || now.modifiedTime !== row.modified_time) ? [now] : []
+  })
+  if (currentCovers.length > 0) {
+    await db.batch(
+      currentCovers.map((cover) =>
+        db
+          .prepare(`UPDATE song_video_covers SET name = ?, path = ?, mime_type = ?, size_bytes = ?, width = ?, height = ?, modified_time = ? WHERE item_id = ? AND file_id = ?`)
+          .bind(cover.name, cover.path, cover.mimeType, cover.sizeBytes, cover.width, cover.height, cover.modifiedTime, id, cover.fileId),
+      ),
+    )
+  }
+  return c.json<SongVideosResponse>({ folder, videos, covers, driveError })
 })
 
 /**
  * Binds the song to a folder of the root and exactly these of its videos (the files dialog's confirm; New song from a
- * folder, here and in the agents' tool, with all of them). Drive errors are thrown.
+ * folder, here and in the agents' tool, with all of them), and, when `coverIds` is given, exactly these of its video
+ * covers (left as they are without it; all of them go with a new folder). Drive errors are thrown.
  */
 export async function bindSongVideos(
   env: Env,
@@ -197,7 +249,8 @@ export async function bindSongVideos(
   folderId: string,
   fileIds: string[],
   by: string,
-): Promise<{ ok: true; folder: { id: string; name: string }; videos: number } | { ok: false; status: 404 | 409 | 412 | 422; error: string }> {
+  coverIds?: string[],
+): Promise<{ ok: true; folder: { id: string; name: string }; videos: number; covers: number | null } | { ok: false; status: 404 | 409 | 412 | 422; error: string }> {
   const db = env.DB
   if (!(await db.prepare(`SELECT 1 FROM items WHERE id = ? AND kind = 'song'`).bind(id).first())) return { ok: false, status: 404, error: 'No such song.' }
   const root = await rootId(db)
@@ -207,8 +260,15 @@ export async function bindSongVideos(
   const other = await db.prepare('SELECT title FROM items WHERE drive_folder_id = ? AND id != ?').bind(folder.id, id).first<{ title: string }>()
   if (other) return { ok: false, status: 409, error: `This folder belongs to “${other.title}”.` }
   const wanted = new Set(fileIds)
-  const chosen = (await folderVideos(env, folder.id)).filter((video) => wanted.has(video.fileId))
+  const wantedCovers = new Set(coverIds ?? [])
+  const [videos, covers] = await Promise.all([folderVideos(env, folder.id), coverIds?.length ? folderVideoCovers(env, folder.id) : Promise.resolve([])])
+  const chosen = videos.filter((video) => wanted.has(video.fileId))
   if (chosen.length !== wanted.size) return { ok: false, status: 422, error: 'Some of the chosen files are not videos of this folder (any more). Reload the list.' }
+  const chosenCovers = covers.filter((cover) => wantedCovers.has(cover.fileId))
+  if (chosenCovers.length !== wantedCovers.size) return { ok: false, status: 422, error: 'Some of the chosen pictures are not video covers of this folder (any more). Reload the list.' }
+  const previous = await db.prepare(`SELECT drive_folder_id FROM items WHERE id = ?`).bind(id).first<{ drive_folder_id: string | null }>()
+  // Covers not asked about stay, unless the folder changes (they belong to the old one).
+  const syncCovers = coverIds !== undefined || previous?.drive_folder_id !== folder.id
 
   await db.batch([
     db.prepare('UPDATE items SET drive_folder_id = ?, drive_folder_name = ?, updated_at = ' + NOW + ' WHERE id = ?').bind(folder.id, folder.name, id),
@@ -240,19 +300,57 @@ export async function bindSongVideos(
           video.modifiedTime,
         ),
     ),
+    ...(syncCovers ? coverStatements(db, id, chosenCovers) : []),
   ])
-  console.log(JSON.stringify({ message: 'Song videos bound', item: id, folder: folder.id, files: chosen.length, by }))
-  return { ok: true, folder: { id: folder.id, name: folder.name }, videos: chosen.length }
+  console.log(JSON.stringify({ message: 'Song videos bound', item: id, folder: folder.id, files: chosen.length, covers: syncCovers ? chosenCovers.length : 'kept', by }))
+  return { ok: true, folder: { id: folder.id, name: folder.name }, videos: chosen.length, covers: syncCovers ? chosenCovers.length : null }
 }
 
-/** Body: { folderId, fileIds }. Binds the song to the folder and exactly these files (the confirm of the dialog). */
+/** Exactly these video covers bound to the song (the ones kept keep their confirmation date). */
+function coverStatements(db: D1Database, id: string, covers: DriveImage[]) {
+  return [
+    db.prepare(`DELETE FROM song_video_covers WHERE item_id = ? AND file_id NOT IN (SELECT value FROM json_each(?))`).bind(id, JSON.stringify(covers.map((cover) => cover.fileId))),
+    ...covers.map((cover) =>
+      db
+        .prepare(
+          `INSERT INTO song_video_covers (id, item_id, file_id, name, path, mime_type, size_bytes, width, height, modified_time)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (item_id, file_id) DO UPDATE SET name = excluded.name, path = excluded.path, mime_type = excluded.mime_type,
+             size_bytes = excluded.size_bytes, width = excluded.width, height = excluded.height, modified_time = excluded.modified_time`,
+        )
+        .bind(crypto.randomUUID(), id, cover.fileId, cover.name, cover.path, cover.mimeType, cover.sizeBytes, cover.width, cover.height, cover.modifiedTime),
+    ),
+  ]
+}
+
+/**
+ * Every video cover of the song's bound folder bound to it, its videos left as they are (an agent's bind_video_covers):
+ * the covers bound before and the ones bound now, by name.
+ */
+export async function bindAllVideoCovers(env: Env, id: string, by: string): Promise<{ before: string[]; now: DriveImage[] } | string> {
+  const db = env.DB
+  const item = await db.prepare(`SELECT title, drive_folder_id FROM items WHERE id = ? AND kind = 'song'`).bind(id).first<{ title: string; drive_folder_id: string | null }>()
+  if (!item) return 'No such song.'
+  if (!item.drive_folder_id) return `"${item.title}" has no Drive folder: bind it in the app first (We Sang tab → Videos → Bind a Drive folder…).`
+  const [covers, { results }] = await Promise.all([
+    folderVideoCovers(env, item.drive_folder_id),
+    db.prepare('SELECT name FROM song_video_covers WHERE item_id = ? ORDER BY path, name').bind(id).all<{ name: string }>(),
+  ])
+  await db.batch(coverStatements(db, id, covers))
+  console.log(JSON.stringify({ message: 'Song video covers bound', item: id, covers: covers.length, by }))
+  return { before: results.map((row) => row.name), now: covers }
+}
+
+const isIds = (value: unknown): value is string[] => Array.isArray(value) && value.every((file) => typeof file === 'string')
+
+/** Body: { folderId, fileIds, coverIds? }. Binds the song to the folder and exactly these files (the confirm of the dialog). */
 driveSongs.put('/items/:id/videos', async (c) => {
-  const body = ((await c.req.json().catch(() => null)) ?? {}) as { folderId?: unknown; fileIds?: unknown }
-  if (typeof body.folderId !== 'string' || !Array.isArray(body.fileIds) || !body.fileIds.every((file) => typeof file === 'string')) {
-    return fail(422, 'Expected { folderId, fileIds }.')
+  const body = ((await c.req.json().catch(() => null)) ?? {}) as { folderId?: unknown; fileIds?: unknown; coverIds?: unknown }
+  if (typeof body.folderId !== 'string' || !isIds(body.fileIds) || (body.coverIds !== undefined && !isIds(body.coverIds))) {
+    return fail(422, 'Expected { folderId, fileIds, coverIds? }.')
   }
   try {
-    const result = await bindSongVideos(c.env, c.req.param('id'), body.folderId, body.fileIds as string[], c.get('email'))
+    const result = await bindSongVideos(c.env, c.req.param('id'), body.folderId, body.fileIds, c.get('email'), body.coverIds)
     return result.ok ? c.json({ ok: true }) : fail(result.status, result.error)
   } catch (error) {
     if (error instanceof DriveError || error instanceof DriveNotConfiguredError) return driveFail(error)
@@ -272,12 +370,13 @@ driveSongs.on(['GET', 'HEAD'], '/items/:id/videos/:fileId/stream', async (c) => 
   }
 })
 
-/** Unbinds the song from its folder and all its videos. */
+/** Unbinds the song from its folder and all its videos and video covers. */
 driveSongs.delete('/items/:id/videos', async (c) => {
   const id = c.req.param('id')
   const db = c.env.DB
   await db.batch([
     db.prepare('DELETE FROM song_videos WHERE item_id = ?').bind(id),
+    db.prepare('DELETE FROM song_video_covers WHERE item_id = ?').bind(id),
     db.prepare(`UPDATE items SET drive_folder_id = NULL, drive_folder_name = NULL, updated_at = ${NOW} WHERE id = ?`).bind(id),
   ])
   return c.body(null, 204)
@@ -330,7 +429,16 @@ export async function readPackage(env: Env, folder: { id: string; name: string }
 }
 
 /** The pictures of a song folder whose role is `Cover` ("Off Duty [Cover].jpg"), by name. */
-export const folderCovers = async (env: Env, folderId: string) => (await folderImages(env, folderId)).filter((image) => fileRole(image.name)?.toLowerCase() === 'cover')
+export const folderCovers = async (env: Env, folderId: string) => (await folderPictures(env, folderId)).covers
+
+/** The pictures of a song folder whose role is `CoverVideo` ("Off Duty [CoverVideo, 9x16].jpg"), by name. */
+export const folderVideoCovers = async (env: Env, folderId: string) => (await folderPictures(env, folderId)).videoCovers
+
+/** A song folder's song covers and video covers, from one reading of its pictures. */
+export async function folderPictures(env: Env, folderId: string): Promise<{ covers: DriveImage[]; videoCovers: DriveImage[] }> {
+  const images = await folderImages(env, folderId)
+  return { covers: images.filter((image) => fileRole(image.name)?.toLowerCase() === 'cover'), videoCovers: images.filter((image) => isVideoCoverName(image.name)) }
+}
 
 /** The package's submission day kept on the song when it says another (it is a fact, not a text to load: no button). */
 export async function keepSubmittedOn(db: D1Database, itemId: string, pkg: SongPackage, current: string | null) {
@@ -445,13 +553,13 @@ driveSongs.get('/drive/folders/:folderId/contents', async (c) => {
     const info = await folderInfo(c.env, c.req.param('folderId'))
     if (!info.parents.includes(root)) return fail(422, 'Choose a folder directly inside the root folder.')
     const folder = { id: info.id, name: info.name }
-    const [bound, pkg, videos, covers] = await Promise.all([
+    const [bound, pkg, videos, pictures] = await Promise.all([
       c.env.DB.prepare('SELECT id, title FROM items WHERE drive_folder_id = ?').bind(folder.id).first<{ id: string; title: string }>(),
       readPackage(c.env, folder),
       folderVideos(c.env, folder.id),
-      folderCovers(c.env, folder.id),
+      folderPictures(c.env, folder.id),
     ])
-    return c.json<DriveFolderContents>({ folder, itemId: bound?.id ?? null, itemTitle: bound?.title ?? null, package: pkg, videos, covers })
+    return c.json<DriveFolderContents>({ folder, itemId: bound?.id ?? null, itemTitle: bound?.title ?? null, package: pkg, videos, ...pictures })
   } catch (error) {
     return driveFail(error)
   }

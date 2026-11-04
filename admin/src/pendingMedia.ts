@@ -1,4 +1,4 @@
-import type { DriveVideo } from '@wesang/shared'
+import type { DriveImage, DriveVideo } from '@wesang/shared'
 
 // A new item has no id yet, and its images, preview video and Drive videos all
 // hang on the id. So the editor of a new item collects them here and applies
@@ -10,6 +10,8 @@ export interface PendingVideos {
   fileIds: string[]
   /** The checked files as Drive listed them (to show them before the save). */
   videos: DriveVideo[]
+  /** The checked video covers, likewise. */
+  covers: DriveImage[]
 }
 
 export interface PendingMedia {

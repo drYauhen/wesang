@@ -240,7 +240,7 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
         const withCover = saved
         if (pending.previewVideo) saved = await api.uploadPreviewVideo(saved.id, pending.previewVideo).catch(() => withCover)
         if (pending.videos && saved.kind === 'song') {
-          await api.bindSongVideos(saved.id, pending.videos.folder.id, pending.videos.fileIds).catch(() => undefined)
+          await api.bindSongVideos(saved.id, pending.videos.folder.id, pending.videos.fileIds, pending.videos.covers.map((cover) => cover.fileId)).catch(() => undefined)
         }
       }
       if (youtubeLink && saved.frameKeys.length === 0) {

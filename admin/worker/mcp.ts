@@ -6,7 +6,7 @@ import { LINK_PLATFORMS, pageReading, songSlug, type Post } from '@wesang/shared
 import { requireAgent, type AgentVariables } from './access.ts'
 import { songsRegistry } from './drive/songs-registry.ts'
 import { coverFromFolder, createSongFromFolder, songFolderReport } from './drive/new-song.ts'
-import { applyPackageLinks } from './drive/songs.ts'
+import { applyPackageLinks, bindAllVideoCovers } from './drive/songs.ts'
 import { queueFindCodes, queueSongsRegistry } from './jobs.ts'
 import { checkAndRecord, songLinkPosts } from './posts.ts'
 import { findMissingCodes } from './release.ts'
@@ -128,6 +128,26 @@ function server(env: Env, caller: string, isLocal: boolean) {
   )
 
   server.registerTool(
+    'bind_video_covers',
+    {
+      description:
+        "Binds every video cover of a song's media library folder (`<song> [CoverVideo, 9x16].jpg`, `[CoverVideo, 16x9]`…, see _WeSang/docs/images.md) to the song in the app, as checking them all in Edit files… does; its videos stay as they are. Video covers are optional and any number is fine; a cover no longer in the folder is unbound. Nothing is published: a platform's post uses a cover only when Eugene picks it there. Use after video covers were added to a song already in the app (create_song_from_folder binds them by itself).",
+      inputSchema: { song: z.string().describe("The song's title") },
+    },
+    async ({ song }) => {
+      const found = await findSong(env.DB, song)
+      if (typeof found === 'string') return fail(found)
+      const bound = await bindAllVideoCovers(env, found.id, caller)
+      if (typeof bound === 'string') return fail(bound)
+      return json({
+        song: found.title,
+        boundBefore: bound.before,
+        boundNow: bound.now.map((cover) => ({ file: cover.name, width: cover.width, height: cover.height })),
+      })
+    },
+  )
+
+  server.registerTool(
     'find_codes',
     {
       description:
@@ -189,7 +209,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
     'create_song_from_folder',
     {
       description:
-        "Creates the song in the app from its media library folder, as New song → From a Drive folder does: hidden from the site, filled from the package (title, description, tags, languages, hooks, release.submittedOn), bound to the folder with all its videos, its [Cover] as the cover, the package's links taken in and their pages read; then its ISRC and UPC looked for on Deezer (queued). Nothing is published. Refused when the song is already in the app or the package cannot be used. Check the folder first (check_song_folder) and tell Eugene what is missing. Then writes songs.json.",
+        "Creates the song in the app from its media library folder, as New song → From a Drive folder does: hidden from the site, filled from the package (title, description, tags, languages, hooks, release.submittedOn), bound to the folder with all its videos and video covers ([CoverVideo…], optional), its [Cover] as the cover, the package's links taken in and their pages read; then its ISRC and UPC looked for on Deezer (queued). Nothing is published. Refused when the song is already in the app or the package cannot be used. Check the folder first (check_song_folder) and tell Eugene what is missing. Then writes songs.json.",
       inputSchema: { folder: z.string().describe("The song folder's name in WeSang_Media") },
     },
     async ({ folder }) => {

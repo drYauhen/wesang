@@ -45,9 +45,10 @@ export async function songFromFolder(contents: DriveFolderContents): Promise<{ s
   }
 
   try {
-    // All the folder's videos take part (the post picks one); a master or an outtake is unchecked in Edit files….
-    await api.bindSongVideos(item.id, folder.id, videos.map((video) => video.fileId))
+    // All the folder's videos and video covers take part (the post picks one); a master or an outtake is unchecked in Edit files….
+    await api.bindSongVideos(item.id, folder.id, videos.map((video) => video.fileId), contents.videoCovers.map((cover) => cover.fileId))
     if (videos.length > 0) filled.push(plural(videos.length, 'video'))
+    if (contents.videoCovers.length > 0) filled.push(plural(contents.videoCovers.length, 'video cover'))
     if (videos.length === 0) notices.push({ title: 'No videos in the folder yet', description: 'The folder is bound: add the clips to it, then Edit files….' })
     if (videos.length > 1) {
       notices.push({ variant: 'warning', title: `${plural(videos.length, 'video')} bound`, description: `${videos.map((video) => video.name).join(', ')}. Uncheck in Edit files… any that is not for publishing.` })

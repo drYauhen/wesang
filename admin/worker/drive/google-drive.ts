@@ -186,7 +186,7 @@ export async function folderImages(env: Env, folderId: string, limits = { depth:
     listings++
     const page = await driveGet<{ files?: Array<DriveFileRow & { imageMediaMetadata?: { width?: number; height?: number } }> }>(token, 'files', {
       q: `'${id}' in parents and trashed = false and (mimeType = '${FOLDER}' or mimeType contains 'image/')`,
-      fields: 'files(id,name,mimeType,size,imageMediaMetadata(width,height))',
+      fields: 'files(id,name,mimeType,size,modifiedTime,imageMediaMetadata(width,height))',
       orderBy: 'name',
       pageSize: '1000',
       includeItemsFromAllDrives: 'true',
@@ -205,6 +205,7 @@ export async function folderImages(env: Env, folderId: string, limits = { depth:
         sizeBytes: file.size ? Number(file.size) : null,
         width: file.imageMediaMetadata?.width ?? null,
         height: file.imageMediaMetadata?.height ?? null,
+        modifiedTime: file.modifiedTime ?? null,
       })
     }
   }

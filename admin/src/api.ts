@@ -26,6 +26,7 @@ import type {
   DriveFolderCoversResponse,
   PostReach,
   DriveFolderContents,
+  DriveImage,
   DriveVideo,
   SongVideosResponse,
   Connection,
@@ -217,10 +218,12 @@ export const api = {
   youtubePlaylists: async () => (await request<{ options: Array<{ id: string; label: string }> }>('/connections/youtube/playlists')).options,
   driveSongFolders: async () => (await request<{ folders: DriveSongFolder[] }>('/drive/song-folders')).folders,
   driveFolderCovers: async () => (await request<DriveFolderCoversResponse>('/drive/song-folders/covers')).covers,
-  driveFolderVideos: async (folderId: string) => (await request<{ videos: DriveVideo[] }>(`/drive/folders/${encodeURIComponent(folderId)}/videos`)).videos,
+  /** A folder's videos and video covers, live (the binding dialog). */
+  driveFolderVideos: (folderId: string) => request<{ videos: DriveVideo[]; covers: DriveImage[] }>(`/drive/folders/${encodeURIComponent(folderId)}/videos`),
   songVideos: (itemId: string) => request<SongVideosResponse>(`/items/${itemId}/videos`),
-  bindSongVideos: (itemId: string, folderId: string, fileIds: string[]) =>
-    request<{ ok: true }>(`/items/${itemId}/videos`, { method: 'PUT', body: json({ folderId, fileIds }) }),
+  /** `coverIds`: exactly these video covers (left as they are without it). */
+  bindSongVideos: (itemId: string, folderId: string, fileIds: string[], coverIds?: string[]) =>
+    request<{ ok: true }>(`/items/${itemId}/videos`, { method: 'PUT', body: json({ folderId, fileIds, coverIds }) }),
   songPackage: (itemId: string) => request<SongPackageResponse>(`/items/${itemId}/package`),
   /** The package's links into the song (read again from Drive by the server); `replace`: the changed ones confirmed. */
   applyPackageLinks: async (itemId: string, replace: string[]) =>
