@@ -6,7 +6,7 @@ What has to happen in the We Sang app after something is done outside it (by Eug
 - **By itself**: the app picks it up; how long it takes.
 - **Good practice**: not needed, but closes it sooner or more surely.
 
-Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `check_link_page`, `load_package_links`, `check_song_folder`, `create_song_from_folder`) does what its tools can instead of asking Eugene to press it; the tools that change something write `songs.json` at once. **If the server is not available or a call fails, do not skip the step and do not work around it:** tell Eugene what failed (the error as given), so the connection can be fixed; until then the step stays his, in the app. To see what is still open, read `_WeSang/songs.json` (see the end).
+Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `check_link_page`, `load_package_links`, `check_song_folder`, `create_song_from_folder`) does what its tools can instead of asking Eugene to press it; the tools that change something have `songs.json` written right after (within a minute; its `updatedAt` tells when). **If the server is not available or a call fails, do not skip the step and do not work around it:** tell Eugene what failed (the error as given), so the connection can be fixed; until then the step stays his, in the app. To see what is still open, read `_WeSang/songs.json` (see the end).
 
 The app's daily pass runs at 06:40 UTC: the due HyperFollow pages are read, new songs' packages are read for the day their release was submitted, the stores are asked about the releases, the songs' missing pages are searched, then `songs.json` is written. So whatever the pass picks up is in `songs.json` the same morning.
 
@@ -48,7 +48,7 @@ The automation works best when a song moves along one chain, each link before th
 
 - **By itself:** if the page was unfinished (no video or no bio), the daily pass reads it the next morning. If it is missing a store (DistroKid's stores come in over days), the pass reads it every day until every expected store is there; after that, once a month.
 - **When:** Attention's `page-ready` says the page can be finished now (every store, a YouTube video, a description). Before that, an edit may have to be made again.
-- **Required:** if the page was already complete and nothing is missing (a new video, a new bio): such a page is never read again by itself. Open the song's HyperFollow tab (it reads the page), or **Check HyperFollow pages… → All** on the songs list for many. **An agent connected to the app (MCP `we-sang`) does it itself:** `check_link_page` with the song's title (it also writes `songs.json`). So an agent that changed a page ends with that call, and the step is closed.
+- **Required:** if the page was already complete and nothing is missing (a new video, a new bio): such a page is never read again by itself. Open the song's HyperFollow tab (it reads the page), or **Check HyperFollow pages… → All** on the songs list for many. **An agent connected to the app (MCP `we-sang`) does it itself:** `check_link_page` with the song's title (`songs.json` is written right after). So an agent that changed a page ends with that call, and the step is closed.
 
 ## The song's package written or changed (texts, hooks, links)
 

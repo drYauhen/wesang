@@ -45,6 +45,10 @@
 		}
 	],
 	// Image transformations: the cover's small copy for lists (covers.ts).
+	"queues": {
+		"producers": [{ "binding": "JOBS", "queue": "admin-jobs" }],
+		"consumers": [{ "queue": "admin-jobs", "max_batch_size": 10, "max_batch_timeout": 5 }]
+	},
 	"images": {
 		"binding": "IMAGES"
 	},

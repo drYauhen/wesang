@@ -11,11 +11,11 @@ import { instagram } from './distribute/instagram.ts'
 import { driveRelay } from './distribute/drive-relay.ts'
 import { releases } from './distribute/releases.ts'
 import { tiktok } from './distribute/tiktok.ts'
-import { writeSongsRegistry } from './drive/songs-registry.ts'
 import { drive } from './drive/routes.ts'
 import { driveSongs, readSubmissionDays } from './drive/songs.ts'
 import { frames, hover } from './hover.ts'
 import { items } from './items.ts'
+import { queueSongsRegistry, runJobs, type Job } from './jobs.ts'
 import { mcp } from './mcp.ts'
 import { settings } from './settings.ts'
 import { collectStats } from './stats/collect.ts'
@@ -73,8 +73,8 @@ async function linksDaily(env: Env) {
   await readSubmissionDays(env).catch((error: unknown) => console.log(JSON.stringify({ message: 'Submission days not read', error: String(error) })))
   await checkReleases(env).catch((error: unknown) => console.log(JSON.stringify({ message: 'Releases not checked', error: String(error) })))
   await searchMissingLinks(env).catch((error: unknown) => console.log(JSON.stringify({ message: 'Missing links not searched', error: String(error) })))
-  const result = await writeSongsRegistry(env).catch((error: unknown) => ({ written: false, reason: String(error) }))
-  if (!result.written) console.log(JSON.stringify({ message: 'Songs registry not written', reason: result.reason }))
+  // In an invocation of its own: the checks above may have spent most of this one's subrequests.
+  await queueSongsRegistry(env, 'daily')
 }
 
 /** Must match its entry in wrangler.jsonc. */
@@ -86,4 +86,5 @@ export default {
   scheduled(controller, env, ctx) {
     ctx.waitUntil(controller.cron === LINK_PAGES_CRON ? linksDaily(env) : collectStats(env, 'cron'))
   },
-} satisfies ExportedHandler<Env>
+  queue: runJobs,
+} satisfies ExportedHandler<Env, Job>

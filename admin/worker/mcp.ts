@@ -4,16 +4,17 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { z } from 'zod'
 import { LINK_PLATFORMS, pageReading, songSlug, type Post } from '@wesang/shared'
 import { requireAgent, type AgentVariables } from './access.ts'
-import { songsRegistry, writeSongsRegistry } from './drive/songs-registry.ts'
+import { songsRegistry } from './drive/songs-registry.ts'
 import { createSongFromFolder, songFolderReport } from './drive/new-song.ts'
 import { applyPackageLinks } from './drive/songs.ts'
+import { queueSongsRegistry } from './jobs.ts'
 import { checkAndRecord, songLinkPosts } from './posts.ts'
 
 /**
  * The agents' way into the admin (MCP, Streamable HTTP, stateless: a server per request, JSON answers): the same
  * actions as the admin's buttons, over the same code. Reading, refreshing, adding links from a package, creating a song
- * from its folder (hidden from the site): nothing published, replaced or removed. A tool that changes what the app knows writes `_WeSang/songs.json` after it, so the
- * library sees it at once and the agent can finish a step itself. See docs/briefs/2026-11-02-agents-talk-to-the-app.md.
+ * from its folder (hidden from the site): nothing published, replaced or removed. A tool that changes what the app knows has
+ * `_WeSang/songs.json` written after it (within seconds), so the library sees it and the agent can finish a step itself. See docs/briefs/2026-11-02-agents-talk-to-the-app.md.
  */
 export const mcp = new Hono<{ Bindings: Env; Variables: AgentVariables }>()
 
@@ -33,13 +34,14 @@ const json = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSO
 const fail = (message: string) => ({ content: [{ type: 'text' as const, text: message }], isError: true })
 
 /**
- * `_WeSang/songs.json` again, after a tool changed something (written only when it says something new). Never from
- * local dev: its test data would overwrite the library's real file.
+ * `_WeSang/songs.json` again, after a tool changed something (written only when it says something new). Queued, not
+ * written here: a tool that read Drive and the pages has spent much of its invocation's subrequests (jobs.ts). Never
+ * from local dev: its test data would overwrite the library's real file.
  */
-async function registryAfter(env: Env, isLocal: boolean) {
+async function registryAfter(env: Env, isLocal: boolean, caller: string) {
   if (isLocal) return 'not written (local dev)'
-  const result = await writeSongsRegistry(env).catch((error: unknown) => ({ written: false, reason: String(error) }))
-  return result.written ? 'written' : (result.reason ?? 'not written')
+  await queueSongsRegistry(env, `mcp: ${caller}`)
+  return 'queued: written within a minute if anything changed (see its updatedAt)'
 }
 
 /** Reads a song's link page and keeps what it found (as the page's tab does). */
@@ -95,7 +97,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
       if (!post) return fail(`"${found.title}" has no ${platform} link in the app. If the song's package lists it, use load_package_links.`)
       const page = await checkPage(env, post)
       console.log(JSON.stringify({ message: 'MCP: link page checked', caller, song: found.title, platform, state: page.state }))
-      return json({ song: found.title, ...page, songsJson: await registryAfter(env, isLocal) })
+      return json({ song: found.title, ...page, songsJson: await registryAfter(env, isLocal, caller) })
     },
   )
 
@@ -119,7 +121,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
         added,
         differsFromTheApp: result.changed.map((platform) => `${platform}: the package has another link than the app; Eugene replaces it in the app (Load from the package → Links) if it is right.`),
         nothingNew: added.length === 0 && result.changed.length === 0,
-        songsJson: added.length > 0 ? await registryAfter(env, isLocal) : 'unchanged',
+        songsJson: added.length > 0 ? await registryAfter(env, isLocal, caller) : 'unchanged',
       })
     },
   )
@@ -160,7 +162,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
         missing: created.report.missing,
         notes: created.report.notes,
         linkPages: pages,
-        songsJson: await registryAfter(env, isLocal),
+        songsJson: await registryAfter(env, isLocal, caller),
       })
     },
   )
