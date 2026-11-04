@@ -207,19 +207,17 @@ export interface CodesFound {
  * Find codes without a person (a queue job: the daily pass, a song an agent created): the songs that are out — a day
  * submitted to DistroKid or a HyperFollow page — with no ISRC and no UPC, looked for among the artist's releases
  * titled like them (no scan of the newest: a single is the rule). Taken only when one pair of codes answers; then the
- * stores are asked, as Check the stores does. `ids`: only these songs.
+ * stores are asked, as Check the stores does. `ids`: only these songs, out or not (asked for by name: an agent's
+ * find_codes, a song just created).
  */
 export async function findMissingCodes(env: Env, ids?: string[]): Promise<CodesFound> {
   const result: CodesFound = { found: [], ambiguous: [], notYet: [] }
   const { results: settingRows } = await env.DB.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
   const artist = settingsFromRows(settingRows).deezerArtist
   if (!artist) return result
+  const out = ids ? '' : `AND (i.release_submitted_on IS NOT NULL OR EXISTS (SELECT 1 FROM posts p WHERE p.item_id = i.id AND p.platform = 'hyperfollow'))`
   const { results } = await env.DB
-    .prepare(
-      `SELECT i.id, i.title FROM items i WHERE i.kind = 'song' AND COALESCE(i.isrc, '') = '' AND COALESCE(i.upc, '') = ''
-         AND (i.release_submitted_on IS NOT NULL OR EXISTS (SELECT 1 FROM posts p WHERE p.item_id = i.id AND p.platform = 'hyperfollow'))
-       ORDER BY i.created_at DESC`,
-    )
+    .prepare(`SELECT i.id, i.title FROM items i WHERE i.kind = 'song' AND COALESCE(i.isrc, '') = '' AND COALESCE(i.upc, '') = '' ${out} ORDER BY i.created_at DESC`)
     .all<{ id: string; title: string }>()
   const songs = ids ? results.filter((song) => ids.includes(song.id)) : results
   if (songs.length === 0) return result

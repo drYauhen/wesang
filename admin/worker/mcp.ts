@@ -9,6 +9,7 @@ import { createSongFromFolder, songFolderReport } from './drive/new-song.ts'
 import { applyPackageLinks } from './drive/songs.ts'
 import { queueFindCodes, queueSongsRegistry } from './jobs.ts'
 import { checkAndRecord, songLinkPosts } from './posts.ts'
+import { findMissingCodes } from './release.ts'
 
 /**
  * The agents' way into the admin (MCP, Streamable HTTP, stateless: a server per request, JSON answers): the same
@@ -123,6 +124,30 @@ function server(env: Env, caller: string, isLocal: boolean) {
         nothingNew: added.length === 0 && result.changed.length === 0,
         songsJson: added.length > 0 ? await registryAfter(env, isLocal, caller) : 'unchanged',
       })
+    },
+  )
+
+  server.registerTool(
+    'find_codes',
+    {
+      description:
+        "Find codes, as the song's We Sang tab does, but taking them by itself: the song's ISRC and UPC looked for among the artist's releases on Deezer titled like it; when one release answers, saved and the stores asked (Deezer, Apple Music), then songs.json written. Several releases answering: nothing saved, Eugene picks in the app (Find codes). None: not on Deezer yet (the app tries again every morning). A song that has codes already is left as it is. Returns the song's release as the app has it now.",
+      inputSchema: { song: z.string().describe("The song's title") },
+    },
+    async ({ song }) => {
+      const found = await findSong(env.DB, song)
+      if (typeof found === 'string') return fail(found)
+      const result = await findMissingCodes(env, [found.id])
+      const codes = result.found.length > 0
+        ? 'found and saved; the stores asked'
+        : result.ambiguous.length > 0
+          ? 'several releases on Deezer answer: nothing saved; Eugene picks them in the app (We Sang tab → Find codes → Use these → Save)'
+          : result.notYet.length > 0
+            ? 'not on Deezer yet (no release titled like the song): the app tries again every morning'
+            : 'already in the app: left as they are'
+      const release = (await songsRegistry(env.DB)).songs.find((entry) => songSlug(entry.title) === songSlug(found.title))?.release ?? null
+      console.log(JSON.stringify({ message: 'MCP: codes looked for', caller, song: found.title, codes }))
+      return json({ song: found.title, codes, release, songsJson: result.found.length > 0 ? await registryAfter(env, isLocal, caller) : 'unchanged' })
     },
   )
 
