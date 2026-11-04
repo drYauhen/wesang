@@ -108,7 +108,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
     },
     async ({ song }) => {
       const found = await findSong(env.DB, song)
-      if (typeof found === 'string') return fail(found)
+      if (typeof found === 'string') return fail(`${found} Not in the app yet: create it from its folder (check_song_folder, then create_song_from_folder), which takes the package's links too.`)
       const result = await applyPackageLinks(env, found.id, [], caller)
       if (!result.ok) return fail(`"${found.title}": ${result.error}`)
       const added = []

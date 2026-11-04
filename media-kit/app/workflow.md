@@ -30,7 +30,7 @@ A work in progress: steps are added as they come up. A step not listed here: ask
 - **Required:** nothing, when the track's address is `soundcloud.com/we-sang/<slug>` and the slug is the song's title as the app has it (lower case, no accents or apostrophes, other characters → `-`).
 - **By itself:** the daily pass finds the page by the song's title and adds the link (at most 10 songs a pass, so a bigger batch takes more days).
 - **Good practice:** add the link to the song's package (`links`), as [SoundCloud.md](../docs/publishing/SoundCloud.md) says. Then it does not depend on the title matching. **Load from the package → Links** in the app brings it in at once.
-- **An agent connected to the app:** after writing the package, `load_package_links` brings the link in at once.
+- **An agent connected to the app:** after writing the package, `load_package_links` brings the link in at once; a song not in the app yet is created instead (`create_song_from_folder` takes the package's links too).
 - **Then required:** the slug differs from the title, the song is not in the app yet (the pass only looks for songs that exist there), or its SoundCloud link was once removed by hand (never looked for again). Then the link goes in by **Load from the package → Links** or **+ Platform → SoundCloud**.
 
 ## A HyperFollow page made (DistroKid makes it with the release)
