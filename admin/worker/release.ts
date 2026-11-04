@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { askApple, isOverdue, missingStore, sameTitle, settingsFromRows, type AdminItemResponse, type ErrorResponse, type ReleaseCandidate, type ReleaseCandidatesResponse, type ReleaseCheck, type ReleaseStore, withFirstSeen } from '@wesang/shared'
+import { askApple, isOverdue, missingStore, normalizeIsrc, normalizeUpc, sameTitle, settingsFromRows, type AdminItemResponse, type ErrorResponse, type ReleaseCandidate, type ReleaseCandidatesResponse, type ReleaseCheck, type ReleaseStore, withFirstSeen } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
 import { attentionSettings } from './attention.ts'
 import { loadItem } from './items.ts'
@@ -11,7 +11,8 @@ import { loadItem } from './items.ts'
 // shows it at once; the daily pass asks too (checkReleases). Spotify needs keys for a code lookup.
 // Find codes goes the other way: the song's title among our artist's releases on
 // Deezer (its search does not find a new artist with a common name; the artist's
-// album list does), each with its UPC and the track's ISRC.
+// album list does), each with its UPC and the track's ISRC. The daily pass and a song
+// created by an agent do it by themselves (findMissingCodes), taking only one answer.
 
 type AdminEnv = { Bindings: Env; Variables: AccessVariables }
 
@@ -76,15 +77,16 @@ const deezerGet = async <T>(path: string): Promise<T> => {
   return data
 }
 
+const artistAlbums = async (artist: string) => (await deezerGet<{ data?: DeezerAlbum[] }>(`artist/${artist}/albums?limit=100`)).data ?? []
+
 /**
  * The artist's releases with the song on them. Releases titled like the song come
  * first (a single); when none is, the newest few are opened to look for it as a track
- * (an EP, an album) — a bounded number of requests either way.
+ * (an EP, an album), unless `scan` is off — a bounded number of requests either way.
  */
-async function findOnDeezer(artist: string, title: string): Promise<ReleaseCandidate[]> {
-  const { data: albums = [] } = await deezerGet<{ data?: DeezerAlbum[] }>(`artist/${artist}/albums?limit=100`)
+async function findOnDeezer(albums: DeezerAlbum[], title: string, scan = true): Promise<ReleaseCandidate[]> {
   const titled = albums.filter((album) => sameTitle(album.title, title))
-  const opened = titled.length > 0 ? titled.slice(0, 5) : [...albums].sort((a, b) => (b.release_date ?? '').localeCompare(a.release_date ?? '')).slice(0, 10)
+  const opened = titled.length > 0 ? titled.slice(0, 5) : scan ? [...albums].sort((a, b) => (b.release_date ?? '').localeCompare(a.release_date ?? '')).slice(0, 10) : []
   const candidates: ReleaseCandidate[] = []
   for (const summary of opened) {
     const album = await deezerGet<DeezerAlbum>(`album/${summary.id}`)
@@ -125,7 +127,7 @@ release.post('/:id/release-find', async (c) => {
   const artist = settingsFromRows(results).deezerArtist
   if (!artist) return c.json<ErrorResponse>({ error: 'Set the project’s Deezer artist first: Settings → Stores.' }, 409)
   try {
-    return c.json<ReleaseCandidatesResponse>({ candidates: await findOnDeezer(artist, row.title) })
+    return c.json<ReleaseCandidatesResponse>({ candidates: await findOnDeezer(await artistAlbums(artist), row.title) })
   } catch (error) {
     return c.json<ErrorResponse>({ error: `Could not ask Deezer: ${error instanceof Error ? error.message : String(error)}` }, 502)
   }
@@ -153,6 +155,17 @@ const FOUND_DAYS = 30
 /** Past the grace period (Attention), a store still missing is asked about this often: daily asking found nothing. */
 const OVERDUE_DAYS = 7
 
+type ReleaseRow = { id: string; isrc: string | null; upc: string | null; release_check: string | null }
+
+/** Asks the stores about one song's codes and keeps the answer; Apple's refusal keeps its last answer. */
+async function checkRelease(env: Env, row: ReleaseRow) {
+  const last = row.release_check ? (JSON.parse(row.release_check) as ReleaseCheck) : null
+  const apple = row.upc ? await askApple(row.upc) : null
+  const stores = [row.isrc ? await deezer(row.isrc) : null, apple && !apple.found && apple.error ? (last?.stores.find((entry) => entry.store === 'apple') ?? apple) : apple]
+  const check = newCheck(row.release_check, stores)
+  await env.DB.prepare(`UPDATE items SET release_check = ?, updated_at = ${NOW} WHERE id = ?`).bind(JSON.stringify(check), row.id).run()
+}
+
 /**
  * Once a day (cron): the songs with codes, asked of the stores while a store has not got the release yet (DistroKid
  * delivers over days), then once a month; weekly once the store is late (past Attention's grace period). Apple from
@@ -161,7 +174,7 @@ const OVERDUE_DAYS = 7
 export async function checkReleases(env: Env): Promise<void> {
   const { results } = await env.DB
     .prepare(`SELECT id, isrc, upc, release_check, release_submitted_on FROM items WHERE kind = 'song' AND (COALESCE(isrc, '') <> '' OR COALESCE(upc, '') <> '')`)
-    .all<{ id: string; isrc: string | null; upc: string | null; release_check: string | null; release_submitted_on: string | null }>()
+    .all<ReleaseRow & { release_submitted_on: string | null }>()
   const settings = await attentionSettings(env.DB)
   const now = Date.now()
   let checked = 0
@@ -172,11 +185,69 @@ export async function checkReleases(env: Env): Promise<void> {
     const age = last ? now - Date.parse(last.checkedAt) : Infinity
     if (allFound && age < FOUND_DAYS * 86_400_000) continue
     if (!allFound && age < OVERDUE_DAYS * 86_400_000 && isOverdue({ submittedOn: row.release_submitted_on, releaseCheck: last }, settings, new Date(now))) continue
-    const apple = row.upc ? await askApple(row.upc) : null
-    const stores = [row.isrc ? await deezer(row.isrc) : null, apple && !apple.found && apple.error ? (lastOf('apple') ?? apple) : apple]
-    const check = newCheck(row.release_check, stores)
-    await env.DB.prepare(`UPDATE items SET release_check = ?, updated_at = ${NOW} WHERE id = ?`).bind(JSON.stringify(check), row.id).run()
+    await checkRelease(env, row)
     checked++
   }
   console.log(JSON.stringify({ message: 'Releases checked', checked, songs: results.length }))
+}
+
+/** Codes taken per run: each costs about seven subrequests (Deezer, Apple, D1) of the invocation's 50. */
+const CODES_PER_RUN = 5
+
+export interface CodesFound {
+  /** Songs whose codes were taken (and their stores asked). */
+  found: string[]
+  /** Songs with several pairs of codes among their releases: Find codes in the app, Eugene picks. */
+  ambiguous: string[]
+  /** Songs not on Deezer yet (no release titled like them), or Deezer did not answer. */
+  notYet: string[]
+}
+
+/**
+ * Find codes without a person (a queue job: the daily pass, a song an agent created): the songs that are out — a day
+ * submitted to DistroKid or a HyperFollow page — with no ISRC and no UPC, looked for among the artist's releases
+ * titled like them (no scan of the newest: a single is the rule). Taken only when one pair of codes answers; then the
+ * stores are asked, as Check the stores does. `ids`: only these songs.
+ */
+export async function findMissingCodes(env: Env, ids?: string[]): Promise<CodesFound> {
+  const result: CodesFound = { found: [], ambiguous: [], notYet: [] }
+  const { results: settingRows } = await env.DB.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
+  const artist = settingsFromRows(settingRows).deezerArtist
+  if (!artist) return result
+  const { results } = await env.DB
+    .prepare(
+      `SELECT i.id, i.title FROM items i WHERE i.kind = 'song' AND COALESCE(i.isrc, '') = '' AND COALESCE(i.upc, '') = ''
+         AND (i.release_submitted_on IS NOT NULL OR EXISTS (SELECT 1 FROM posts p WHERE p.item_id = i.id AND p.platform = 'hyperfollow'))
+       ORDER BY i.created_at DESC`,
+    )
+    .all<{ id: string; title: string }>()
+  const songs = ids ? results.filter((song) => ids.includes(song.id)) : results
+  if (songs.length === 0) return result
+  const albums = await artistAlbums(artist)
+  for (const song of songs) {
+    if (result.found.length + result.ambiguous.length >= CODES_PER_RUN) break
+    const candidates = await findOnDeezer(albums, song.title, false).catch((error: unknown) => {
+      console.log(JSON.stringify({ message: 'Codes not looked for', song: song.title, error: String(error) }))
+      return []
+    })
+    const pairs = new Map(candidates.flatMap((candidate) => {
+      const isrc = candidate.isrc && normalizeIsrc(candidate.isrc)
+      const upc = candidate.upc && normalizeUpc(candidate.upc)
+      return isrc && upc ? [[`${isrc}|${upc}`, { isrc, upc }] as const] : []
+    }))
+    if (pairs.size === 0) {
+      result.notYet.push(song.title)
+      continue
+    }
+    if (pairs.size > 1) {
+      result.ambiguous.push(song.title)
+      continue
+    }
+    const [{ isrc, upc }] = pairs.values()
+    await env.DB.prepare(`UPDATE items SET isrc = ?, upc = ?, release_check = NULL, updated_at = ${NOW} WHERE id = ?`).bind(isrc, upc, song.id).run()
+    await checkRelease(env, { id: song.id, isrc, upc, release_check: null })
+    result.found.push(song.title)
+  }
+  console.log(JSON.stringify({ message: 'Codes looked for', ...result }))
+  return result
 }

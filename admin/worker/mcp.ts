@@ -7,7 +7,7 @@ import { requireAgent, type AgentVariables } from './access.ts'
 import { songsRegistry } from './drive/songs-registry.ts'
 import { createSongFromFolder, songFolderReport } from './drive/new-song.ts'
 import { applyPackageLinks } from './drive/songs.ts'
-import { queueSongsRegistry } from './jobs.ts'
+import { queueFindCodes, queueSongsRegistry } from './jobs.ts'
 import { checkAndRecord, songLinkPosts } from './posts.ts'
 
 /**
@@ -144,7 +144,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
     'create_song_from_folder',
     {
       description:
-        "Creates the song in the app from its media library folder, as New song → From a Drive folder does: hidden from the site, filled from the package (title, description, tags, languages, hooks, release.submittedOn), bound to the folder with all its videos, its [Cover] as the cover, the package's links taken in and their pages read. Nothing is published. Refused when the song is already in the app or the package cannot be used. Check the folder first (check_song_folder) and tell Eugene what is missing. Then writes songs.json.",
+        "Creates the song in the app from its media library folder, as New song → From a Drive folder does: hidden from the site, filled from the package (title, description, tags, languages, hooks, release.submittedOn), bound to the folder with all its videos, its [Cover] as the cover, the package's links taken in and their pages read; then its ISRC and UPC looked for on Deezer (queued). Nothing is published. Refused when the song is already in the app or the package cannot be used. Check the folder first (check_song_folder) and tell Eugene what is missing. Then writes songs.json.",
       inputSchema: { folder: z.string().describe("The song folder's name in WeSang_Media") },
     },
     async ({ folder }) => {
@@ -152,6 +152,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
       if (typeof created === 'string') return fail(created)
       const pages = []
       for (const post of created.linkPosts) pages.push(await checkPage(env, post))
+      if (!isLocal) await queueFindCodes(env, `mcp: ${caller}`, [created.song.id])
       console.log(JSON.stringify({ message: 'MCP: song created from a folder', caller, song: created.song.title, folder: created.report.folder.name, failed: created.failed.length }))
       return json({
         song: created.song.title,
@@ -162,6 +163,9 @@ function server(env: Env, caller: string, isLocal: boolean) {
         missing: created.report.missing,
         notes: created.report.notes,
         linkPages: pages,
+        codes: isLocal
+          ? 'not looked for (local dev)'
+          : 'ISRC and UPC looked for on Deezer in a moment (once the release is out: a submission day or a HyperFollow page); taken when one release answers, else the daily pass tries again; Find codes in the app when several do. songs.json shows them.',
         songsJson: await registryAfter(env, isLocal, caller),
       })
     },

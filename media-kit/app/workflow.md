@@ -61,9 +61,9 @@ The automation works best when a song moves along one chain, each link before th
 
 ## A release out (ISRC and UPC exist)
 
-- **Required:** on the song's We Sang tab: **Find codes → Use these → Save** (once the release is on Deezer). Until then the song's `release` in `songs.json` is `null`, and nothing filled in from it (SoundCloud's form) has the store facts.
-- **By itself:** the daily pass asks the stores (Deezer, Apple Music) every day until the release is in both, then once a month; `release.stores` and the facts follow the next morning.
-- **Good practice:** **Check the stores** right after Save: the song's page shows the stores at once (`songs.json` still gets them the next morning).
+- **By itself:** the app looks for the codes of a song that is out (a submission day or a HyperFollow page) on Deezer — every morning, and right after an agent creates the song — and takes them when one release answers, then asks the stores. The daily pass then asks the stores (Deezer, Apple Music) every day until the release is in both, then once a month; `release.stores` and the facts are in `songs.json` the same morning. Until the codes are there, the song's `release` in `songs.json` is `null`, and nothing filled in from it (SoundCloud's form) has the store facts.
+- **Required only when several releases answer** (the codes are not taken then): on the song's We Sang tab, **Find codes → Use these → Save**. Also the way not to wait for the morning.
+- **Good practice:** **Check the stores** right after a manual Save: the song's page shows the stores at once.
 
 ## Reading what is still open (`songs.json`)
 

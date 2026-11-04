@@ -15,7 +15,7 @@ import { drive } from './drive/routes.ts'
 import { driveSongs, readSubmissionDays } from './drive/songs.ts'
 import { frames, hover } from './hover.ts'
 import { items } from './items.ts'
-import { queueSongsRegistry, runJobs, type Job } from './jobs.ts'
+import { queueFindCodes, queueSongsRegistry, runJobs, type Job } from './jobs.ts'
 import { mcp } from './mcp.ts'
 import { settings } from './settings.ts'
 import { collectStats } from './stats/collect.ts'
@@ -73,7 +73,8 @@ async function linksDaily(env: Env) {
   await readSubmissionDays(env).catch((error: unknown) => console.log(JSON.stringify({ message: 'Submission days not read', error: String(error) })))
   await checkReleases(env).catch((error: unknown) => console.log(JSON.stringify({ message: 'Releases not checked', error: String(error) })))
   await searchMissingLinks(env).catch((error: unknown) => console.log(JSON.stringify({ message: 'Missing links not searched', error: String(error) })))
-  // In an invocation of its own: the checks above may have spent most of this one's subrequests.
+  // In invocations of their own: the checks above may have spent most of this one's subrequests.
+  await queueFindCodes(env, 'daily')
   await queueSongsRegistry(env, 'daily')
 }
 
@@ -82,7 +83,7 @@ const LINK_PAGES_CRON = '40 6 * * *'
 
 export default {
   fetch: app.fetch,
-  /** Statistics twice a day; once a day the due HyperFollow pages, the releases in the stores, the songs' missing pages, then the library's songs.json (wrangler.jsonc triggers.crons). */
+  /** Statistics twice a day; once a day the due HyperFollow pages, the releases in the stores, the songs' missing pages, then (queued) the codes of songs out without them and the library's songs.json (wrangler.jsonc triggers.crons). */
   scheduled(controller, env, ctx) {
     ctx.waitUntil(controller.cron === LINK_PAGES_CRON ? linksDaily(env) : collectStats(env, 'cron'))
   },
