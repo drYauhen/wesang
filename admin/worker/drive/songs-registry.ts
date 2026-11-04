@@ -1,4 +1,4 @@
-import { pageReading, SONGS_REGISTRY_FILE, type RegistryLink, type RegistryRelease, type ReleaseCheck, type ReleaseStore, type AttentionNotice, type SongsRegistry, type SongsRegistryResult } from '@wesang/shared'
+import { pageReading, SONGS_REGISTRY_FILE, youtubeTrackUrl, type RegistryLink, type RegistryRelease, type ReleaseCheck, type ReleaseStore, type AttentionNotice, type SongsRegistry, type SongsRegistryResult } from '@wesang/shared'
 import { childByName, fileText, updateFileText } from './google-drive.ts'
 import { currentAttention } from '../attention.ts'
 import { rootId, SERVICE_FOLDER } from './songs.ts'
@@ -19,6 +19,7 @@ interface SongRow {
   isrc: string | null
   upc: string | null
   release_check: string | null
+  youtube_track: string | null
 }
 
 interface PostRow {
@@ -38,7 +39,7 @@ interface PostRow {
 
 /** The stores' answers made one: Apple's first (its copyright has the ℗ and the year), Deezer's for what Apple lacks. */
 function release(song: SongRow): RegistryRelease | null {
-  if (!song.isrc && !song.upc) return null
+  if (!song.isrc && !song.upc && !song.youtube_track) return null
   const check = song.release_check ? (JSON.parse(song.release_check) as ReleaseCheck) : null
   const found = (check?.stores ?? []).filter((store) => store.found)
   const order: ReleaseStore['store'][] = ['apple', 'deezer']
@@ -57,6 +58,7 @@ function release(song: SongRow): RegistryRelease | null {
     explicit: first('explicit') as boolean | null,
     stores: found.map((store) => ({ store: store.store, url: store.url, ...(store.firstSeenAt ? { firstSeenAt: store.firstSeenAt } : {}) })),
     checkedAt: check?.checkedAt ?? null,
+    ...(song.youtube_track ? { youtube: youtubeTrackUrl(song.youtube_track) } : {}),
   }
 }
 
@@ -88,7 +90,7 @@ const attentionOf = (notices: AttentionNotice[], songId: string) => {
 /** What the file says now, from the database. */
 export async function songsRegistry(db: D1Database): Promise<SongsRegistry> {
   const [{ results: songs }, { results: posts }, { results: links }] = (await db.batch([
-    db.prepare(`SELECT id, title, drive_folder_name, is_published, isrc, upc, release_check FROM items WHERE kind = 'song' ORDER BY sort_order, created_at`),
+    db.prepare(`SELECT id, title, drive_folder_name, is_published, isrc, upc, youtube_track, release_check FROM items WHERE kind = 'song' ORDER BY sort_order, created_at`),
     db.prepare(
       `SELECT item_id, platform, remote_url, label, visibility, visibility_checked_at, published_at, title, description, tags, hook, options
        FROM posts WHERE status = 'published' AND remote_url IS NOT NULL ORDER BY created_at`,

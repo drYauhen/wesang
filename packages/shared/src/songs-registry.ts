@@ -23,6 +23,8 @@ export interface RegistryRelease {
   stores: Array<{ store: string; url: string | null; firstSeenAt?: string }>
   /** When the stores were asked; null = never (only the codes are known). */
   checkedAt: string | null
+  /** The song on YouTube (its Art Track, which YouTube Music plays too); absent = not found yet. */
+  youtube?: string
 }
 
 /** A published post or a link: where the song is, and what it says there. */

@@ -82,7 +82,8 @@ The automation works best when a song moves along one chain, each link before th
 ## A release out (ISRC and UPC exist)
 
 - **By itself:** the app looks for a released song's codes on Deezer (every morning, and right after an agent creates the song) and takes them when one release answers; then it asks the stores (Deezer, Apple Music) daily until the release is in both, then monthly. Until the codes are there, `release` in `songs.json` is `null` (and a SoundCloud form has no store facts).
-- **Not to wait for the morning:** an agent connected to the app calls `find_codes` with the song's title (it answers with the song's `release` as of now); without one, Eugene presses **Find codes → Use these → Save** on the song's We Sang tab.
+- **By itself too:** the song on YouTube (its Art Track on the "- Topic" channel, `release.youtube`), found by its title the same way.
+- **Not to wait for the morning:** an agent connected to the app calls `find_codes` with the song's title (codes and the song on YouTube; it answers with the song's `release` as of now); without one, Eugene presses **Find codes → Use these → Save** on the song's We Sang tab.
 - **Required only when several releases answer** (the codes are not taken then, `find_codes` says so): Eugene picks them in the app, as above.
 - **Good practice:** **Check the stores** right after a manual Save: the song's page shows the stores at once.
 

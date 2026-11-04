@@ -7,7 +7,7 @@ D1 database `wesang`; schema in `migrations/` (each file says what it does). The
 - **`items`**: id, kind (`song` | `profile`, unused), title, description, tags, is_published, published_at, sort_order, created_at, updated_at.
   - Cover: thumbnail_key (R2), cover_width / cover_height, cover_small_key (128 px copy); frame_keys, preview_video_key.
   - Song: hooks (JSON `[{ kind, text }]`, the first is the default), language / audio_language (BCP-47), drive_folder_id / drive_folder_name.
-  - Release: isrc, upc, release_check (the stores' last answer, JSON), release_submitted_on (from the package).
+  - Release: isrc, upc, release_check (the stores' last answer, JSON), release_submitted_on (from the package), youtube_track (the Art Track's video id).
 - **`item_links`**: item_id, platform, url, sort_order (nullable override). One link per platform per item.
 - **`platforms`**: id, label, sort_order (global priority).
 - **`posts`**: one publication of a song on a platform; several per song and platform.

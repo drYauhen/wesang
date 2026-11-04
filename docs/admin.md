@@ -19,7 +19,7 @@ Worker `admin` (workspace `admin/`) at `admin.wesang.workers.dev`. Only Eugene u
   - `list_songs`; `song_status` — a song's `songs.json` record as of now.
   - `check_link_page` — re-reads a HyperFollow / SoundCloud page, as its tab does.
   - `load_package_links` — Load from the package → Links (`applyPackageLinks`): new links added and read; a changed one is only reported.
-  - `find_codes` — `findMissingCodes` for one song (see Release); a song with codes is left as it is.
+  - `find_codes` — `findMissingCodes` and `findMissingTracks` for one song (see Release); what the song has is left as it is.
   - `check_song_folder` — reads only: what a library folder would give a new song, and `missing` (what good practice still wants).
   - `create_song_from_folder` — New song from a folder, on the server (`admin/worker/drive/new-song.ts`): hidden, filled from the package, all videos bound (`bindSongVideos`) with the covers named for each, the `[Cover]` at 1024 px (Images binding, `shrinkCoverBytes`), the package's links taken in and read, then the codes looked for (queued). Refused for a song or folder already in the app, or an unusable package.
   - `bind_video_covers` — each bound video's covers set to the folder's `[CoverVideo…]` named for it (`bindVideoCoversByName`); lists covers named for no video.
@@ -66,6 +66,7 @@ We Sang tab → **Release** (`ReleaseField.tsx`, `admin/worker/release.ts`).
   - **Copyright** (read-only): Apple's `copyright` line, else Deezer's album label; one value for the song.
   - **First seen** (`firstSeenAt`, `withFirstSeen`): when a check first found a store after an earlier one had not.
   - **Use as cover** next to a store makes its cover the song's (imported at 1024 px).
+- **Song on YouTube** (`items.youtube_track`): the release's Art Track — the video YouTube makes from what DistroKid delivers, on the artist's "- Topic" channel (merged into the Official Artist Channel; YouTube Music plays the same id). Pasted (a link or the id), or found by its title: **Find on YouTube**, and by itself (`findMissingTracks`, queue job `find-tracks`: after the daily pass and `create_song_from_folder`; in `find_codes` too) for songs out without it — YouTube Data API `search.list` on the Topic channel (Settings → **Stores** → YouTube Topic channel, `youtubeTopicChannel`), 100 quota units each, at most 3 a run; kept only when one video carries the title. A YouTube description links to it (`{song}`).
 - **Asked again by itself** (`checkReleases`, daily pass): every song with codes, daily while a store lacks the release, weekly once past Attention's wait, then monthly (`FOUND_DAYS`). When Apple refuses, its last answer is kept.
 - **Submitted to DistroKid** (read-only, `items.release_submitted_on`): the package's `release.submittedOn`, taken whenever the app reads the package (`songPackage`) and by the daily pass for new songs not in any store yet (`readSubmissionDays`, 10 a pass). Attention's clock starts there.
 - Spotify needs keys for a code lookup — not used. The release's HyperFollow page: [publishing.md](publishing.md) → Link platforms.

@@ -90,7 +90,7 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
 
       <DriveBlock settings={settings} onSettingsChange={setSettings} />
 
-      <StoresBlock key={settings?.deezerArtist ?? ''} settings={settings} onSettingsChange={setSettings} />
+      <StoresBlock settings={settings} onSettingsChange={setSettings} />
 
       <StatsBlock />
 

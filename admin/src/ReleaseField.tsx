@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Link, TextField, TruncatedText } from '@wesang/ui'
-import type { AttentionNotice, ReleaseCandidate, ReleaseStore } from '@wesang/shared'
+import { youtubeTrackId, youtubeTrackUrl, type AttentionNotice, type ReleaseCandidate, type ReleaseStore } from '@wesang/shared'
 import { api, type AdminItem } from './api'
 import { useAttention } from './attentionStore'
 import { storeCoverAtSize } from './coverImage'
@@ -14,7 +14,9 @@ interface ReleaseFieldProps {
   /** The form's values (saved with the song). */
   isrc: string | null
   upc: string | null
-  onChange: (patch: { isrc?: string | null; upc?: string | null }) => void
+  /** The song on YouTube: its Art Track's id, or a link as typed. */
+  youtubeTrack: string | null
+  onChange: (patch: { isrc?: string | null; upc?: string | null; youtubeTrack?: string | null }) => void
   onItemChange: (item: AdminItem) => void
 }
 
@@ -25,7 +27,7 @@ interface ReleaseFieldProps {
  * the song among the artist's releases on Deezer and fills the codes in (to be
  * saved with the song); a store's cover can become the song's cover.
  */
-export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: ReleaseFieldProps) {
+export function ReleaseField({ item, isrc, upc, youtubeTrack, onChange, onItemChange }: ReleaseFieldProps) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** null: not looked for yet. */
@@ -55,6 +57,17 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
 
   const checkStores = () => run('Checking…', async () => item && onItemChange(await api.checkRelease(item)))
   const findCodes = () => run('Looking…', async () => item && setCandidates(await api.findRelease(item.id)))
+  const findTrack = () =>
+    run('Looking on YouTube…', async () => {
+      if (!item) return
+      const { item: fresh, result } = await api.findYoutubeTrack(item.id)
+      onItemChange(fresh)
+      // The form keeps the found song (a later Save sends it, not the empty field).
+      onChange({ youtubeTrack: fresh.youtubeTrack })
+      if (result.ambiguous.length > 0) setError('Several videos of the Topic channel carry the title: paste the song’s link.')
+      else if (result.found.length === 0) setError('Not on the Topic channel yet (YouTube takes a few days after the release).')
+    })
+  const trackId = youtubeTrack ? youtubeTrackId(youtubeTrack) : null
   const takeCover = (url: string) => run('Fetching the cover…', async () => item && onItemChange(await api.importCover(item.id, storeCoverAtSize(url))))
 
   return (
@@ -77,6 +90,18 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
           onChange={(value) => onChange({ upc: value.trim() || null })}
         />
       </div>
+      <TextField
+        name="youtubeTrack"
+        label="Song on YouTube"
+        description="Its Art Track: the video YouTube makes from the release (on the “- Topic” channel; YouTube Music plays the same). A link or its id. A long video’s description links to it ({song})."
+        value={youtubeTrack ?? ''}
+        onChange={(value) => onChange({ youtubeTrack: value.trim() || null })}
+      />
+      {trackId && (
+        <Link variant="inline" href={youtubeTrackUrl(trackId)}>
+          Open the song on YouTube
+        </Link>
+      )}
       <TextField
         name="copyright"
         label="Copyright"
@@ -104,6 +129,9 @@ export function ReleaseField({ item, isrc, upc, onChange, onItemChange }: Releas
       <div className="editor-actions">
         <Button variant="secondary" onPress={() => void findCodes()} isDisabled={!item || busy !== null}>
           {busy === 'Looking…' ? busy : 'Find codes'}
+        </Button>
+        <Button variant="secondary" onPress={() => void findTrack()} isDisabled={!item || busy !== null || Boolean(item.youtubeTrack)}>
+          {busy === 'Looking on YouTube…' ? busy : 'Find on YouTube'}
         </Button>
         <Button variant="secondary" onPress={() => void checkStores()} isDisabled={!item || busy !== null || unsaved || (!item.isrc && !item.upc)}>
           {busy === 'Checking…' ? busy : 'Check the stores'}

@@ -1,7 +1,8 @@
 import { Hono } from 'hono'
-import { askApple, isOverdue, missingStore, normalizeIsrc, normalizeUpc, sameTitle, settingsFromRows, type AdminItemResponse, type ErrorResponse, type ReleaseCandidate, type ReleaseCandidatesResponse, type ReleaseCheck, type ReleaseStore, withFirstSeen } from '@wesang/shared'
+import { askApple, isOverdue, missingStore, normalizeIsrc, normalizeUpc, sameTitle, settingsFromRows, songSlug, type AdminItemResponse, type ErrorResponse, type ReleaseCandidate, type ReleaseCandidatesResponse, type ReleaseCheck, type ReleaseStore, withFirstSeen } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
 import { attentionSettings } from './attention.ts'
+import { NotConnectedError, youtubeAccessToken } from './distribute/google.ts'
 import { loadItem } from './items.ts'
 
 // A song's audio release (DistroKid): is it live in the stores? Asked of two public
@@ -249,3 +250,83 @@ export async function findMissingCodes(env: Env, ids?: string[]): Promise<CodesF
   console.log(JSON.stringify({ message: 'Codes looked for', ...result }))
   return result
 }
+
+/** Songs looked for on YouTube per run: a search costs 100 of the day's 10,000 quota units. */
+const TRACKS_PER_RUN = 3
+
+export interface TracksFound {
+  /** Songs whose YouTube song (Art Track) was found and kept. */
+  found: string[]
+  /** Several videos of the Topic channel carry the title: nothing kept, pasted by hand. */
+  ambiguous: string[]
+  /** None there yet. */
+  notYet: string[]
+}
+
+/** YouTube's search answer: titles come HTML-escaped. */
+const unescape = (text: string) =>
+  text.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+
+/** The YouTube Data API's search, as the connected channel, else with the API key. */
+async function youtubeSearch(env: Env, params: Record<string, string>) {
+  let auth: { headers?: HeadersInit; key?: string }
+  try {
+    auth = { headers: { authorization: `Bearer ${(await youtubeAccessToken(env)).accessToken}` } }
+  } catch (error) {
+    const key = (env as { YOUTUBE_API_KEY?: string }).YOUTUBE_API_KEY
+    if (!(error instanceof NotConnectedError) || !key) throw error
+    auth = { key }
+  }
+  const query = new URLSearchParams({ part: 'snippet', type: 'video', maxResults: '10', ...params, ...(auth.key ? { key: auth.key } : {}) })
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${query}`, { headers: auth.headers })
+  const data = (await res.json()) as { items?: Array<{ id?: { videoId?: string }; snippet?: { title?: string } }>; error?: { message?: string } }
+  if (!res.ok) throw new Error(`YouTube: ${data.error?.message ?? `HTTP ${res.status}`}`)
+  return data.items ?? []
+}
+
+/**
+ * The song on YouTube by itself (a queue job: after the daily pass and a song an agent created; find_codes): the songs
+ * that are out — a submission day or a HyperFollow page — without one, looked for by title among the Topic channel's
+ * videos (Settings → Stores), where YouTube puts the releases DistroKid delivers. Kept only when exactly one video is
+ * titled like the song (an Art Track carries the release's title). `ids`: only these songs, out or not.
+ */
+export async function findMissingTracks(env: Env, ids?: string[]): Promise<TracksFound> {
+  const result: TracksFound = { found: [], ambiguous: [], notYet: [] }
+  const { results: settingRows } = await env.DB.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
+  const channelId = settingsFromRows(settingRows).youtubeTopicChannel
+  if (!channelId) return result
+  const out = ids ? '' : `AND (i.release_submitted_on IS NOT NULL OR EXISTS (SELECT 1 FROM posts p WHERE p.item_id = i.id AND p.platform = 'hyperfollow'))`
+  const { results } = await env.DB
+    .prepare(`SELECT i.id, i.title FROM items i WHERE i.kind = 'song' AND COALESCE(i.youtube_track, '') = '' AND i.title <> '' ${out} ORDER BY i.created_at DESC`)
+    .all<{ id: string; title: string }>()
+  const songs = (ids ? results.filter((song) => ids.includes(song.id)) : results).slice(0, TRACKS_PER_RUN)
+  for (const song of songs) {
+    let videos: Awaited<ReturnType<typeof youtubeSearch>>
+    try {
+      videos = await youtubeSearch(env, { channelId, q: song.title })
+    } catch (error) {
+      console.log(JSON.stringify({ message: 'Song on YouTube not looked for', song: song.title, error: String(error) }))
+      break
+    }
+    const titled = [...new Set(videos.filter((video) => video.id?.videoId && songSlug(unescape(video.snippet?.title ?? '')) === songSlug(song.title)).map((video) => video.id!.videoId!))]
+    if (titled.length === 0) result.notYet.push(song.title)
+    else if (titled.length > 1) result.ambiguous.push(song.title)
+    else {
+      await env.DB.prepare(`UPDATE items SET youtube_track = ?, updated_at = ${NOW} WHERE id = ?`).bind(titled[0], song.id).run()
+      result.found.push(song.title)
+    }
+  }
+  console.log(JSON.stringify({ message: 'Songs looked for on YouTube', ...result }))
+  return result
+}
+
+/** Find on YouTube (the Release block): this song's Art Track by its title; the song as it is now. */
+release.post('/:id/youtube-track-find', async (c) => {
+  const id = c.req.param('id')
+  const { results } = await c.env.DB.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
+  if (!settingsFromRows(results).youtubeTopicChannel) return c.json<ErrorResponse>({ error: 'Set the YouTube Topic channel first: Settings → Stores.' }, 409)
+  const result = await findMissingTracks(c.env, [id])
+  const item = await loadItem(c.env.DB, id)
+  if (!item) return c.json<ErrorResponse>({ error: 'No such song.' }, 404)
+  return c.json<AdminItemResponse & { result: TracksFound }>({ item, result })
+})

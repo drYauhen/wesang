@@ -3,7 +3,7 @@
 
 import { isItemKind, type ItemKind } from './item.ts'
 import { cleanHooks, hookErrors, type SongHook } from './hooks.ts'
-import { cleanVideoLink } from './youtube.ts'
+import { cleanVideoLink, youtubeVideoId } from './youtube.ts'
 
 export const LIMITS = {
   title: 200,
@@ -38,6 +38,8 @@ export interface ItemInput {
   isrc?: string | null
   /** UPC / EAN of the release (12–13 digits); missing = left as stored. */
   upc?: string | null
+  /** The song on YouTube: its Art Track's video id (a link is taken too); missing = left as stored. */
+  youtubeTrack?: string | null
   /** Additions to the title for the platforms (songs; see hooks.ts), the first is a post's default; missing = left as stored. */
   hooks?: SongHook[]
 }
@@ -57,6 +59,7 @@ export interface AdminItem extends ItemInput {
   releaseCheck: ReleaseCheck | null
   /** The day the release was submitted to DistroKid (YYYY-MM-DD), from the song's package; null: not known. */
   releaseSubmittedOn: string | null
+  youtubeTrack: string | null
   sortOrder: number
   createdAt: string
   updatedAt: string
@@ -144,6 +147,15 @@ export interface ReleaseCandidate {
 export interface ReleaseCandidatesResponse {
   candidates: ReleaseCandidate[]
 }
+
+/** The song on YouTube from a link or a bare id: its 11-character video id; null if it is neither. */
+export function youtubeTrackId(value: string): string | null {
+  const text = value.trim()
+  return /^[\w-]{11}$/.test(text) ? text : youtubeVideoId(text)
+}
+
+/** The song's link on YouTube (its Art Track). */
+export const youtubeTrackUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`
 
 /** 'qt-6hy-26-14304' → 'QT6HY2614304'; null if it is not an ISRC (CC XXX YY NNNNN). */
 export function normalizeIsrc(value: string): string | null {
@@ -261,7 +273,7 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
     return value
   }
   const languages = { language: language('language'), audioLanguage: language('audioLanguage') }
-  const code = (key: 'isrc' | 'upc', normalize: (value: string) => string | null, hint: string) => {
+  const code = (key: 'isrc' | 'upc' | 'youtubeTrack', normalize: (value: string) => string | null, hint: string) => {
     if (data[key] === undefined) return undefined
     const value = asString(data[key])
     if (!value) return null
@@ -272,6 +284,7 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
   const release = {
     isrc: code('isrc', normalizeIsrc, 'An ISRC like QT6HY2614304 (2 letters, 3 letters or digits, 7 digits).'),
     upc: code('upc', normalizeUpc, 'A UPC of 12 digits (or an EAN of 13).'),
+    youtubeTrack: code('youtubeTrack', youtubeTrackId, 'A YouTube link to the song (or its 11-character id).'),
   }
 
   let hooks: SongHook[] | undefined

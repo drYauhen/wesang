@@ -153,6 +153,9 @@ export const api = {
     return (await request<{ item: AdminItem }>(`/items/${item.id}/release-check`, { method: 'POST', body: JSON.stringify({ apple }) })).item
   },
   /** The song among the artist's releases on Deezer: candidates with their codes (nothing is saved). */
+  /** The song on YouTube by its title (the Topic channel); the song as it is now, and what was found. */
+  findYoutubeTrack: (itemId: string) =>
+    request<{ item: AdminItem; result: { found: string[]; ambiguous: string[]; notYet: string[] } }>(`/items/${itemId}/youtube-track-find`, { method: 'POST' }),
   findRelease: async (itemId: string) => (await request<ReleaseCandidatesResponse>(`/items/${itemId}/release-find`, { method: 'POST' })).candidates,
   remotePost: (itemId: string, postId: string) =>
     request<{ title: string; description: string; tags: string[]; options: Record<string, string | boolean | null>; unknown?: string[] }>(

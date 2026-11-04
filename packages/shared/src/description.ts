@@ -14,7 +14,7 @@ export const samePlace = (target: string): string[] => SAME_PLACE[target] ?? [ta
 export const DESCRIPTION_LINK_LINE_DEFAULT = '{label}: {url}'
 
 export interface DescriptionInput {
-  /** Placeholders: {title}, {body}, {links}, {hashtags}, {more}. */
+  /** Placeholders: {title}, {body}, {song}, {links}, {hashtags}, {more}. */
   template: string
   /** One line per link. Placeholders: {label}, {url}. */
   linkLine: string
@@ -28,6 +28,8 @@ export interface DescriptionInput {
   tags?: string[]
   /** For {more}: the closing line for what the clip is (Settings → Calls to action). */
   more?: string
+  /** For {song}: the song on YouTube (its Art Track), as a link line labelled "Full song"; none = the line goes. */
+  songUrl?: string | null
   /** Platform the description is for (its own links are left out); null = all links. */
   target: string | null
 }
@@ -59,7 +61,7 @@ export const titleLine = (title: string) => {
   return !text || /[.!?…]["'”’»)\]]*$/u.test(text) ? text : `${text}.`
 }
 
-export function renderDescription({ template, linkLine, title, body, links, labels, tags = [], more = '', target }: DescriptionInput): string {
+export function renderDescription({ template, linkLine, title, body, links, labels, tags = [], more = '', songUrl = null, target }: DescriptionInput): string {
   const own = target ? samePlace(target) : []
   const lines = links
     .filter((link) => !own.includes(link.platform))
@@ -67,6 +69,7 @@ export function renderDescription({ template, linkLine, title, body, links, labe
   return template
     .replaceAll('{title}', titleLine(title))
     .replaceAll('{body}', body.trim())
+    .replaceAll('{song}', songUrl ? linkLine.replaceAll('{label}', 'Full song').replaceAll('{url}', songUrl) : '')
     .replaceAll('{links}', lines.join('\n'))
     .replaceAll('{hashtags}', hashtags(tags))
     .replaceAll('{more}', more.trim())

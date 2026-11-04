@@ -15,7 +15,7 @@ import { drive } from './drive/routes.ts'
 import { driveSongs, readSubmissionDays } from './drive/songs.ts'
 import { frames, hover } from './hover.ts'
 import { items } from './items.ts'
-import { queueFindCodes, queueSongsRegistry, runJobs, type Job } from './jobs.ts'
+import { queueFindCodes, queueFindTracks, queueSongsRegistry, runJobs, type Job } from './jobs.ts'
 import { mcp } from './mcp.ts'
 import { settings } from './settings.ts'
 import { collectStats } from './stats/collect.ts'
@@ -75,6 +75,7 @@ async function linksDaily(env: Env) {
   await searchMissingLinks(env).catch((error: unknown) => console.log(JSON.stringify({ message: 'Missing links not searched', error: String(error) })))
   // In invocations of their own: the checks above may have spent most of this one's subrequests.
   await queueFindCodes(env, 'daily')
+  await queueFindTracks(env, 'daily')
   await queueSongsRegistry(env, 'daily')
 }
 

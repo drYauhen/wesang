@@ -59,6 +59,7 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
         audioLanguage: item.audioLanguage ?? null,
         isrc: item.isrc ?? null,
         upc: item.upc ?? null,
+        youtubeTrack: item.youtubeTrack ?? null,
         hooks: item.hooks,
       }
     : {
@@ -73,6 +74,7 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
         audioLanguage: null,
         isrc: null,
         upc: null,
+        youtubeTrack: null,
         hooks: [],
       }
 }
@@ -394,6 +396,7 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
           item={item}
           isrc={draft.isrc ?? null}
           upc={draft.upc ?? null}
+          youtubeTrack={draft.youtubeTrack ?? null}
           onChange={(patch) => {
             update(patch)
             clearErrors(...Object.keys(patch))

@@ -228,7 +228,7 @@ function TemplateFields({ templateKey, heading, platformLabel, value, onChange, 
       <TextField
         name={`${templateKey}.template`}
         label="Template"
-        description="{body}: the song's text. {links}: one line per link of the song (never this platform's own). {more}: the closing line for what the clip is (Settings → Calls to action). {hashtags}: the song's tags as #hashtags. {title}: the title, with the post's hook (the field above)."
+        description="{body}: the song's text. {song}: “Full song: …”, the song on YouTube (its Art Track; nothing when not found). {links}: one line per link of the song (never this platform's own). {more}: the closing line for what the clip is (Settings → Calls to action). {hashtags}: the song's tags as #hashtags. {title}: the title, with the post's hook (the field above)."
         multiline
         value={value.template}
         onChange={(template) => {

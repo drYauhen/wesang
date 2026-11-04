@@ -9,6 +9,7 @@ import { requirementsFor } from '../requirements.ts'
 import { DEFAULT_CLIP_KIND, type ClipKind } from '../clip.ts'
 import { postHook, renderTitle, TITLE_TEMPLATE_DEFAULT, type SongHook } from '../hooks.ts'
 import { templateKey, type SiteSettings } from '../settings.ts'
+import { youtubeTrackUrl } from '../admin.ts'
 
 /** What a post is made of: the song as saved. */
 export interface PostSource {
@@ -21,6 +22,8 @@ export interface PostSource {
   audioLanguage?: string | null
   /** The song's hooks (the first is the default). */
   hooks?: SongHook[]
+  /** The song on YouTube (its Art Track's id), for {song}. */
+  youtubeTrack?: string | null
 }
 
 export interface AssembleInput {
@@ -59,6 +62,7 @@ export function assemblePost({ song, platform, settings, labels, currentOptions,
     labels,
     tags: hashtagLimit === undefined ? song.tags : song.tags.slice(0, hashtagLimit),
     more: settings.closingLines[clipKind ?? DEFAULT_CLIP_KIND],
+    songUrl: song.youtubeTrack ? youtubeTrackUrl(song.youtubeTrack) : null,
     target: platform,
   })
 

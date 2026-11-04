@@ -26,7 +26,7 @@ export function frameSpeed(id: string): FrameSpeed {
 
 /** A platform's description template (used by assemblePost: Fill from the song, + Platform, Refresh drafts). */
 export interface DescriptionTemplate {
-  /** {title}, {body}, {links}, {hashtags}, {more}. */
+  /** {title}, {body}, {song}, {links}, {hashtags}, {more}. */
   template: string
   /** One line of {links}: {label}, {url}. */
   linkLine: string
@@ -52,6 +52,8 @@ export interface SiteSettings {
   closingLines: Record<ClipKind, string>
   /** The project's artist on Deezer (numeric id): Find codes looks for the song among its releases. */
   deezerArtist: string | null
+  /** The artist's "- Topic" channel on YouTube (UC… id), where the releases' Art Tracks live: a song is found there by its title. */
+  youtubeTopicChannel: string | null
   /** Google Drive folder id of the songs' root folder (shared with the service account). */
   driveRootFolder: string | null
   /** Per platform: the options a new tab starts with (over the platform's own defaults). */
@@ -86,7 +88,8 @@ export function defaultTemplate(platform: string): DescriptionTemplate {
   // YouTube Shorts: a title field and a tags field like any YouTube video, but links in the text are not clickable.
   if (platform === SHORTS_TEMPLATE) return { template: '{body}\n\n{more}\n\n{hashtags}', linkLine: DESCRIPTION_LINK_LINE_DEFAULT, title: TITLE_TEMPLATE_DEFAULT }
   const text = distributionPlatform(platform)?.text
-  const parts = [text && !text.title ? '{title}' : null, '{body}', text?.linksClickable === false ? '{more}' : '{links}', text?.tags === 'hashtags' || platform === 'youtube' ? '{hashtags}' : null]
+  // {song}: the song on YouTube — a YouTube video's description sends the viewer to it, staying on YouTube.
+  const parts = [text && !text.title ? '{title}' : null, '{body}', platform === 'youtube' ? '{song}' : null, text?.linksClickable === false ? '{more}' : '{links}', text?.tags === 'hashtags' || platform === 'youtube' ? '{hashtags}' : null]
   return { template: parts.filter(Boolean).join('\n\n'), linkLine: DESCRIPTION_LINK_LINE_DEFAULT, title: TITLE_TEMPLATE_DEFAULT }
 }
 
@@ -110,6 +113,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   tiktokAccount: null,
   facebookPage: null,
   deezerArtist: null,
+  youtubeTopicChannel: null,
   driveRootFolder: null,
   postDefaults: {},
   templates: Object.fromEntries(TEMPLATE_KEYS.map((key) => [key, defaultTemplate(key)])),
@@ -162,6 +166,13 @@ export function normalizeDeezerArtist(value: string): string | null {
   return /^\d{1,15}$/.test(id) ? id : null
 }
 
+/** A channel link (youtube.com/channel/UC…) or a bare UC… id → the id; null if not recognisable. */
+export function normalizeYoutubeChannelId(value: string): string | null {
+  const text = value.trim()
+  const id = text.match(/youtube\.com\/channel\/(UC[\w-]{22})/)?.[1] ?? text
+  return /^UC[\w-]{22}$/.test(id) ? id : null
+}
+
 /** A folder link (https://drive.google.com/drive/folders/<id>?…) or a bare id → the id; null if not recognisable. */
 export function normalizeDriveFolder(value: string): string | null {
   const text = value.trim()
@@ -187,13 +198,15 @@ function postDefaultsFrom(raw: unknown, errors: Record<string, string>): Record<
 
 /**
  * Earlier default templates (Oct 2026): before titles and link clickability shaped them, before the
- * profile line, and YouTube's before its hashtags. A stored template equal to one of them was never chosen.
+ * profile line, and YouTube's before its hashtags and its {song}. A stored template equal to one of them was never chosen.
  */
 const previousDefaults = (platform: string) =>
   platform === SHORTS_TEMPLATE
     ? ['{body}\n\n{more}']
     : distributionPlatform(platform)?.text.tags === 'hashtags'
     ? ['{body}\n\n{links}\n\n{hashtags}', '{title}\n\n{body}\n\n{hashtags}']
+    : platform === 'youtube'
+    ? ['{body}\n\n{links}', '{body}\n\n{links}\n\n{hashtags}']
     : ['{body}\n\n{links}']
 
 /** Stored rows (key → JSON value) merged onto the defaults; unknown or invalid values are ignored. */
@@ -208,6 +221,7 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
   if (isText(parsed.tiktokAccount)) settings.tiktokAccount = parsed.tiktokAccount.trim()
   if (typeof parsed.facebookPage === 'string') settings.facebookPage = normalizeFacebookPage(parsed.facebookPage)
   if (typeof parsed.deezerArtist === 'string') settings.deezerArtist = normalizeDeezerArtist(parsed.deezerArtist)
+  if (typeof parsed.youtubeTopicChannel === 'string') settings.youtubeTopicChannel = normalizeYoutubeChannelId(parsed.youtubeTopicChannel)
   if (typeof parsed.driveRootFolder === 'string') settings.driveRootFolder = normalizeDriveFolder(parsed.driveRootFolder)
   settings.postDefaults = postDefaultsFrom(parsed.postDefaults, {})
   settings.cadence = cadenceFrom(parsed.cadence, {})
@@ -260,6 +274,9 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
   const rawDeezer = typeof data.deezerArtist === 'string' ? data.deezerArtist.trim() : ''
   const deezerArtist = rawDeezer ? normalizeDeezerArtist(rawDeezer) : null
   if (rawDeezer && !deezerArtist) errors.deezerArtist = 'Paste the artist’s Deezer link (deezer.com/artist/…) or its id.'
+  const rawTopic = typeof data.youtubeTopicChannel === 'string' ? data.youtubeTopicChannel.trim() : ''
+  const youtubeTopicChannel = rawTopic ? normalizeYoutubeChannelId(rawTopic) : null
+  if (rawTopic && !youtubeTopicChannel) errors.youtubeTopicChannel = 'Paste the channel’s link (youtube.com/channel/UC…) or its UC… id.'
   const rawDrive = typeof data.driveRootFolder === 'string' ? data.driveRootFolder.trim() : ''
   const driveRootFolder = rawDrive ? normalizeDriveFolder(rawDrive) : null
   if (rawDrive && !driveRootFolder) errors.driveRootFolder = 'Paste the folder link (drive.google.com/drive/folders/…) or its id.'
@@ -296,6 +313,6 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
   if (Object.keys(errors).length > 0) return { ok: false, errors }
   return {
     ok: true,
-    value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, facebookPage, deezerArtist, templates, closingLines, driveRootFolder, postDefaults, cadence, attention },
+    value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, facebookPage, deezerArtist, youtubeTopicChannel, templates, closingLines, driveRootFolder, postDefaults, cadence, attention },
   }
 }
