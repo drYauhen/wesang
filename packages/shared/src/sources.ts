@@ -85,6 +85,8 @@ export function isYoutubeShort(video: { name: string; width: number | null; heig
 /** A video the song is bound to (confirmed), compared with Drive now. */
 export interface SongVideo extends DriveVideo {
   confirmedAt: string
+  /** Its covers (`[CoverVideo…]` pictures confirmed for it): optional, any number; a post picks one. */
+  covers: SongVideoCover[]
   /** Not in the folder any more (deleted, moved out, or not readable). */
   missing: boolean
   /** Its content changed on Drive since it was confirmed (md5 differs); the facts shown are the current ones. */
@@ -94,8 +96,6 @@ export interface SongVideo extends DriveVideo {
 export interface SongVideosResponse {
   folder: { id: string; name: string } | null
   videos: SongVideo[]
-  /** The bound video covers (optional; any number). */
-  covers: SongVideoCover[]
   /** Drive could not be read right now: the videos are as stored. */
   driveError: string | null
 }
@@ -134,7 +134,7 @@ export interface DriveImage {
   modifiedTime: string | null
 }
 
-/** A video cover bound to a song (`[CoverVideo, 9x16]`), as confirmed and compared with Drive now. */
+/** A video cover bound to a video of a song (`[CoverVideo, 9x16]`), as confirmed and compared with Drive now. */
 export interface SongVideoCover extends DriveImage {
   confirmedAt: string
   /** Not in the folder any more (deleted, moved out, or not readable). */
@@ -143,6 +143,28 @@ export interface SongVideoCover extends DriveImage {
 
 /** A video cover's role in its file name: `[CoverVideo, <aspect>, …]` (the media library's images.md). */
 export const isVideoCoverName = (name: string) => fileRole(name)?.toLowerCase() === 'covervideo'
+
+/** The marks after the role, lower case ("Starlight [Video, Teaser, 9x16].mp4" → ['teaser', '9x16']). */
+export const fileMarks = (name: string) =>
+  (/\[([^\]]*)\]/.exec(name)?.[1] ?? '')
+    .split(',')
+    .slice(1)
+    .map((mark) => mark.trim().toLowerCase())
+    .filter(Boolean)
+
+/**
+ * Whether a video cover is named for a video: every mark of the cover is one of the video's (`[CoverVideo, 9x16]` →
+ * any `9x16` video; `[CoverVideo, Teaser, 9x16]` → `[Video, Teaser, 9x16]` only; no marks → any video). What the app
+ * binds by itself (a song from its folder, bind_video_covers); the files dialog checks it first and allows any.
+ */
+export function coverNamedFor(cover: string, video: string): boolean {
+  const marks = new Set(fileMarks(video))
+  return fileMarks(cover).every((mark) => marks.has(mark))
+}
+
+/** Each video's covers by their names (`coverNamedFor`): video file id → cover file ids. */
+export const coversByName = (videos: Array<{ fileId: string; name: string }>, covers: Array<{ fileId: string; name: string }>): Record<string, string[]> =>
+  Object.fromEntries(videos.map((video) => [video.fileId, covers.filter((cover) => coverNamedFor(cover.name, video.name)).map((cover) => cover.fileId)]))
 
 /**
  * Whether a picture fits a video's frame: the same proportions within 1 % (1080 × 1920 and 2160 × 3840 alike; a few

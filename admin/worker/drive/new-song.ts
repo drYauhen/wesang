@@ -1,4 +1,4 @@
-import { songSlug, validateItemInput, type DriveImage, type DriveVideo, type Post, type SongPackageResponse } from '@wesang/shared'
+import { coversByName, songSlug, validateItemInput, type DriveImage, type DriveVideo, type Post, type SongPackageResponse } from '@wesang/shared'
 import { shrinkCoverBytes, storeCover } from '../covers.ts'
 import { createItem } from '../items.ts'
 import { driveStream, folderVideos, rootFolders } from './google-drive.ts'
@@ -26,7 +26,7 @@ export interface SongFolderReport {
     language: string | null
     videos: string[]
     cover: string | null
-    /** Video covers (`[CoverVideo, 9x16]`): optional, all bound with the videos. */
+    /** Video covers (`[CoverVideo, 9x16]`): optional; each bound to the videos its name is for (notes: one for none). */
     videoCovers: string[]
     submittedOn: string | null
     links: string[]
@@ -83,6 +83,10 @@ async function inspect(env: Env, name: string): Promise<Folder | string> {
   if (!cover) missing.push(`no cover (a picture named "${folder.name} [Cover]…")`)
   if (covers.length > 1) notes.push(`${plural(covers.length, 'cover')}: "${cover?.name}" would be taken (${covers.map((image) => image.name).join(', ')})`)
   if (cover?.width && cover.height && (cover.width !== cover.height || cover.width < COVER_MIN)) notes.push(`the cover is ${cover.width} × ${cover.height}: not a square of at least ${COVER_MIN} px`)
+  const named = coversByName(videos, videoCovers)
+  const used = new Set(Object.values(named).flat())
+  const orphans = videoCovers.filter((image) => !used.has(image.fileId))
+  if (orphans.length > 0) notes.push(`${plural(orphans.length, 'video cover')} named for no video, not bound (${orphans.map((image) => image.name).join(', ')}): a cover belongs to a video ([CoverVideo, 9x16] → any 9x16 video; [CoverVideo, Teaser, 9x16] → [Video, Teaser, 9x16])`)
   if (videos.length > 1) notes.push(`${plural(videos.length, 'video')} would all be bound (${videos.map((video) => video.name).join(', ')}); one not for publishing is unchecked in Edit files…`)
 
   return {
@@ -220,9 +224,11 @@ export async function createSongFromFolder(env: Env, name: string, by: string): 
   }
 
   await step('binding the folder', async () => {
-    const bound = await bindSongVideos(env, id, report.folder.id, videos.map((video) => video.fileId), by, videoCovers.map((image) => image.fileId))
+    const covers = coversByName(videos, videoCovers)
+    const bound = await bindSongVideos(env, id, report.folder.id, videos.map((video) => video.fileId), by, covers)
     if (!bound.ok) throw new Error(bound.error)
-    return `folder bound${videos.length > 0 ? ` with ${plural(videos.length, 'video')}` : ' (no videos yet)'}${videoCovers.length > 0 ? ` and ${plural(videoCovers.length, 'video cover')}` : ''}`
+    const count = new Set(Object.values(covers).flat()).size
+    return `folder bound${videos.length > 0 ? ` with ${plural(videos.length, 'video')}` : ' (no videos yet)'}${count > 0 ? `, ${plural(count, 'video cover')} with their videos` : ''}`
   })
 
   const cover = covers[0]

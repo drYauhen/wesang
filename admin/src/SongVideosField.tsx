@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Button, Checkbox, DialogTrigger, IconButton, MenuItem, Modal, MoreMenu, Thumbnail, Tooltip, TooltipTrigger, TruncatedText } from '@wesang/ui'
-import { aspectLabel, type DriveImage, type DriveSongFolder, type DriveVideo, type SongVideosResponse } from '@wesang/shared'
+import { aspectLabel, coversByName, type DriveImage, type DriveSongFolder, type DriveVideo, type SongVideosResponse } from '@wesang/shared'
 import { api, driveThumbnailUrl, type AdminItem } from './api'
 import { ConfirmModal } from './ConfirmModal'
-import type { PendingMedia } from './pendingMedia'
+import { coverIds, type PendingMedia } from './pendingMedia'
 import { compatibility, facts, fullName } from './videoFacts'
 import { PlayVideoButton } from './VideoPlayer'
 
@@ -41,21 +41,26 @@ interface BindDialogProps {
   title: string
   current: SongVideosResponse
   /** Stores the binding (or, for a new song, keeps it until the first save). */
-  onConfirm: (folder: { id: string; name: string }, videos: DriveVideo[], covers: DriveImage[]) => Promise<void>
+  /** `covers`: each checked video's checked covers (video file id → pictures). */
+  onConfirm: (folder: { id: string; name: string }, videos: DriveVideo[], covers: Record<string, DriveImage[]>) => Promise<void>
   close: () => void
 }
 
 /**
  * Bind a folder and its files: 1) a folder of the root (when none yet or on
- * "Change folder"), 2) its videos and video covers with checkboxes — all checked
- * when the folder is new to the song, else exactly the confirmed ones — and Confirm.
+ * "Change folder"), 2) its videos with checkboxes — all checked when the folder
+ * is new to the song, else exactly the confirmed ones —, under each video the
+ * folder's video covers (a cover belongs to a video: those named for it checked
+ * for a new folder, else the confirmed ones), and Confirm.
  */
 function BindDialog({ title, current, onConfirm, close }: BindDialogProps) {
   const [folders, setFolders] = useState<DriveSongFolder[] | null>(null)
   const [folder, setFolder] = useState<{ id: string; name: string } | null>(current.folder)
   const [videos, setVideos] = useState<DriveVideo[] | null>(null)
-  const [covers, setCovers] = useState<DriveImage[]>([])
+  const [pictures, setPictures] = useState<DriveImage[]>([])
   const [checked, setChecked] = useState<Set<string>>(new Set())
+  /** Video file id → its checked covers' file ids. */
+  const [coverChecks, setCoverChecks] = useState<Record<string, Set<string>>>({})
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setSaving] = useState(false)
 
@@ -75,10 +80,14 @@ function BindDialog({ title, current, onConfirm, close }: BindDialogProps) {
       .then((list) => {
         if (!alive) return
         setVideos(list.videos)
-        setCovers(list.covers)
-        // A folder new to the song: everything checked (a convenience). The bound folder: what was confirmed.
-        const files = folder.id === current.folder?.id ? [...current.videos, ...current.covers] : [...list.videos, ...list.covers]
-        setChecked(new Set(files.map((file) => file.fileId)))
+        setPictures(list.covers)
+        // A folder new to the song: every video checked, each with the covers named for it (a convenience). The bound folder: what was confirmed.
+        const bound = folder.id === current.folder?.id
+        setChecked(new Set((bound ? current.videos : list.videos).map((video) => video.fileId)))
+        const covers = bound
+          ? Object.fromEntries(current.videos.map((video) => [video.fileId, video.covers.map((cover) => cover.fileId)]))
+          : coversByName(list.videos, list.covers)
+        setCoverChecks(Object.fromEntries(Object.entries(covers).map(([video, ids]) => [video, new Set(ids)])))
       })
       .catch((cause: Error) => alive && setError(cause.message))
     return () => {
@@ -91,10 +100,11 @@ function BindDialog({ title, current, onConfirm, close }: BindDialogProps) {
     setSaving(true)
     setError(null)
     try {
+      const chosen = (videos ?? []).filter((video) => checked.has(video.fileId))
       await onConfirm(
         folder,
-        (videos ?? []).filter((video) => checked.has(video.fileId)),
-        covers.filter((cover) => checked.has(cover.fileId)),
+        chosen,
+        Object.fromEntries(chosen.map((video) => [video.fileId, pictures.filter((picture) => coverChecks[video.fileId]?.has(picture.fileId))])),
       )
       close()
     } catch (cause) {
@@ -103,6 +113,14 @@ function BindDialog({ title, current, onConfirm, close }: BindDialogProps) {
       setSaving(false)
     }
   }
+
+  const toggleCover = (video: string, cover: string, on: boolean) =>
+    setCoverChecks((now) => {
+      const next = new Set(now[video] ?? [])
+      if (on) next.add(cover)
+      else next.delete(cover)
+      return { ...now, [video]: next }
+    })
 
   const toggle = (fileId: string, on: boolean) =>
     setChecked((now) => {
@@ -155,42 +173,50 @@ function BindDialog({ title, current, onConfirm, close }: BindDialogProps) {
           {videos === null && !error && <p className="editor-hint">Reading the folder…</p>}
           <ul className="import-list">
             {videos?.map((video) => (
-              <li key={video.fileId} className="import-row">
-                <Checkbox isSelected={checked.has(video.fileId)} onChange={(on) => toggle(video.fileId, on)} aria-label={`Bind ${fullName(video)}`} />
-                <span className="import-text">
-                  <TruncatedText>{fullName(video)}</TruncatedText>
-                  <span className="editor-hint">{facts(video) || 'Drive has no details yet (still processing?)'}</span>
-                </span>
-                <CompatibilityMark video={video} />
+              <li key={video.fileId} className="video-bind">
+                <div className="import-row">
+                  <Checkbox isSelected={checked.has(video.fileId)} onChange={(on) => toggle(video.fileId, on)} aria-label={`Bind ${fullName(video)}`} />
+                  <span className="import-text">
+                    <TruncatedText>{fullName(video)}</TruncatedText>
+                    <span className="editor-hint">{facts(video) || 'Drive has no details yet (still processing?)'}</span>
+                  </span>
+                  <CompatibilityMark video={video} />
+                </div>
+                {pictures.length > 0 && (
+                  <ul className="video-covers" aria-label={`Covers of ${fullName(video)}`}>
+                    {pictures.map((picture) => (
+                      <li key={picture.fileId} className="import-row">
+                        <Checkbox
+                          isSelected={checked.has(video.fileId) && Boolean(coverChecks[video.fileId]?.has(picture.fileId))}
+                          isDisabled={!checked.has(video.fileId)}
+                          onChange={(on) => toggleCover(video.fileId, picture.fileId, on)}
+                          aria-label={`${picture.name} as a cover of ${fullName(video)}`}
+                        />
+                        <Thumbnail src={coverThumbnail(picture)} size="md" />
+                        <span className="import-text">
+                          <TruncatedText>{picture.path ? `${picture.path}/${picture.name}` : picture.name}</TruncatedText>
+                          <span className="editor-hint">{pictureFacts(picture)}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>
           {videos?.length === 0 && <p className="editor-hint">No videos in this folder (subfolders included).</p>}
-          {covers.length > 0 && (
-            <>
-              <p className="editor-hint">
-                Video covers (<code>[CoverVideo, 9x16]</code>…): optional. A platform&rsquo;s post uses one only when you pick it there.
-              </p>
-              <ul className="import-list">
-                {covers.map((cover) => (
-                  <li key={cover.fileId} className="import-row">
-                    <Checkbox isSelected={checked.has(cover.fileId)} onChange={(on) => toggle(cover.fileId, on)} aria-label={`Bind ${cover.name}`} />
-                    <Thumbnail src={coverThumbnail(cover)} size="lg" />
-                    <span className="import-text">
-                      <TruncatedText>{cover.path ? `${cover.path}/${cover.name}` : cover.name}</TruncatedText>
-                      <span className="editor-hint">{pictureFacts(cover)}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
+          {pictures.length > 0 && (
+            <p className="editor-hint">
+              Under each video, its covers (<code>[CoverVideo, 9x16]</code>…): optional, any number; the ones named for it are checked for a new folder. A
+              platform&rsquo;s post uses one only when you pick it there.
+            </p>
           )}
         </>
       )}
 
       <div className="editor-actions">
         <Button onPress={confirm} isDisabled={!folder || videos === null || isSaving}>
-          {isSaving ? 'Saving…' : `Confirm${folder && videos ? ` (${checked.size} of ${videos.length + covers.length})` : ''}`}
+          {isSaving ? 'Saving…' : `Confirm${folder && videos ? ` (${checked.size} of ${videos.length})` : ''}`}
         </Button>
         <Button variant="secondary" onPress={close} isDisabled={isSaving}>
           Cancel
@@ -233,7 +259,7 @@ function VideosBlock({
             {data.folder ? (
               <>
                 Google Drive folder <strong>{data.folder.name}</strong> · {data.videos.length} video{data.videos.length === 1 ? '' : 's'}
-                {data.covers.length > 0 && ` · ${data.covers.length} video cover${data.covers.length === 1 ? '' : 's'}`}{' '}
+{' '}
                 {song ? 'bound' : 'to bind when you save'}
               </>
             ) : (
@@ -244,29 +270,31 @@ function VideosBlock({
           {data.videos.length > 0 && (
             <ul className="import-list">
               {data.videos.map((video) => (
-                <li key={video.fileId} className="import-row" data-added={video.missing ? '' : undefined}>
-                  <span className="import-text">
-                    <TruncatedText>{fullName(video)}</TruncatedText>
-                    <span className="editor-hint">
-                      {video.missing ? 'Missing on Drive: deleted or moved out of the folder' : facts(video)}
-                      {video.changed && ' · replaced on Drive since it was confirmed'}
+                <li key={video.fileId} className="video-bind">
+                  <div className="import-row" data-added={video.missing ? '' : undefined}>
+                    <span className="import-text">
+                      <TruncatedText>{fullName(video)}</TruncatedText>
+                      <span className="editor-hint">
+                        {video.missing ? 'Missing on Drive: deleted or moved out of the folder' : facts(video)}
+                        {video.changed && ' · replaced on Drive since it was confirmed'}
+                      </span>
                     </span>
-                  </span>
-                  {!video.missing && <CompatibilityMark video={video} />}
-                  {song && !video.missing && <PlayVideoButton songId={song.id} video={video} />}
-                </li>
-              ))}
-            </ul>
-          )}
-          {data.covers.length > 0 && (
-            <ul className="import-list" aria-label="Video covers">
-              {data.covers.map((cover) => (
-                <li key={cover.fileId} className="import-row" data-added={cover.missing ? '' : undefined}>
-                  <Thumbnail src={cover.missing ? null : coverThumbnail(cover)} size="lg" />
-                  <span className="import-text">
-                    <TruncatedText>{cover.path ? `${cover.path}/${cover.name}` : cover.name}</TruncatedText>
-                    <span className="editor-hint">{cover.missing ? 'Missing on Drive: deleted or moved out of the folder' : `Video cover · ${pictureFacts(cover)}`}</span>
-                  </span>
+                    {!video.missing && <CompatibilityMark video={video} />}
+                    {song && !video.missing && <PlayVideoButton songId={song.id} video={video} />}
+                  </div>
+                  {video.covers.length > 0 && (
+                    <ul className="video-covers" aria-label={`Covers of ${fullName(video)}`}>
+                      {video.covers.map((cover) => (
+                        <li key={cover.fileId} className="import-row" data-added={cover.missing ? '' : undefined}>
+                          <Thumbnail src={cover.missing ? null : coverThumbnail(cover)} size="md" />
+                          <span className="import-text">
+                            <TruncatedText>{cover.path ? `${cover.path}/${cover.name}` : cover.name}</TruncatedText>
+                            <span className="editor-hint">{cover.missing ? 'Missing on Drive: deleted or moved out of the folder' : `Cover · ${pictureFacts(cover)}`}</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               ))}
             </ul>
@@ -330,8 +358,13 @@ export function SongVideosField({ song, title, pending, onPendingChange }: SongV
     const chosen = pending?.videos ?? null
     const local: SongVideosResponse = {
       folder: chosen?.folder ?? null,
-      videos: (chosen?.videos ?? []).map((video) => ({ ...video, confirmedAt: '', missing: false, changed: false })),
-      covers: (chosen?.covers ?? []).map((cover) => ({ ...cover, confirmedAt: '', missing: false })),
+      videos: (chosen?.videos ?? []).map((video) => ({
+        ...video,
+        confirmedAt: '',
+        covers: (chosen?.covers[video.fileId] ?? []).map((cover) => ({ ...cover, confirmedAt: '', missing: false })),
+        missing: false,
+        changed: false,
+      })),
       driveError: null,
     }
     return (
@@ -358,7 +391,7 @@ export function SongVideosField({ song, title, pending, onPendingChange }: SongV
           song.id,
           folder.id,
           videos.map((video) => video.fileId),
-          covers.map((cover) => cover.fileId),
+          coverIds(covers),
         )
         setVersion((value) => value + 1)
       }}

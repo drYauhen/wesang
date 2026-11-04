@@ -10,8 +10,8 @@ export interface PendingVideos {
   fileIds: string[]
   /** The checked files as Drive listed them (to show them before the save). */
   videos: DriveVideo[]
-  /** The checked video covers, likewise. */
-  covers: DriveImage[]
+  /** Each checked video's checked covers (video file id → pictures), likewise. */
+  covers: Record<string, DriveImage[]>
 }
 
 export interface PendingMedia {
@@ -19,5 +19,9 @@ export interface PendingMedia {
   previewVideo: File | null
   videos: PendingVideos | null
 }
+
+/** Video file id → its cover file ids, as the binding sends them. */
+export const coverIds = (covers: Record<string, DriveImage[]>) =>
+  Object.fromEntries(Object.entries(covers).map(([video, pictures]) => [video, pictures.map((picture) => picture.fileId)]))
 
 export const NO_PENDING_MEDIA: PendingMedia = { cover: null, previewVideo: null, videos: null }

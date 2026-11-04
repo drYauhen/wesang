@@ -696,6 +696,23 @@ body {
   }
 }
 
+/* A bound video with its covers below it (Videos block, Edit files…). */
+.video-bind {
+  display: grid;
+  gap: var(--ws-space-1);
+  min-width: 0;
+}
+
+/* A video's covers: indented under it, a line on the left tying them to it. */
+.video-covers {
+  display: grid;
+  gap: var(--ws-space-1);
+  margin: 0 0 0 var(--ws-space-4);
+  padding: 0 0 0 var(--ws-space-3);
+  border-inline-start: 2px solid var(--ws-border-subtle);
+  list-style: none;
+}
+
 /* A video thumbnail, or its empty placeholder. */
 .import-thumb {
   flex: none;

@@ -71,8 +71,8 @@ The automation works best when a song moves along one chain, each link before th
 
 ## Video covers made (`[CoverVideo, 9x16]`…)
 
-- **Optional:** a song may have none, one or several (a vertical one, a horizontal one).
-- **Required, for a song already in the app:** bind them. An agent connected to the app calls `bind_video_covers` with the song's title (all the folder's video covers; its videos stay as they are); otherwise Eugene checks them in the song's We Sang tab → Videos → **Edit files…**. A song created from its folder after the covers were made has them already.
+- **Optional:** a video may have none, one or several. **A cover belongs to a video:** name it for its video (`[CoverVideo, 9x16]` → every 9x16 video; `[CoverVideo, Teaser, 9x16]` → `[Video, Teaser, 9x16]`), and bind the video first.
+- **Required, for a song already in the app:** bind them. An agent connected to the app calls `bind_video_covers` with the song's title (each video gets the covers named for it; the videos stay as they are; it lists a cover named for no video — tell Eugene); otherwise Eugene checks them under the video in the song's We Sang tab → Videos → **Edit files…**. A song created from its folder after the covers were made has them already.
 - Nothing more: a post uses a cover only when Eugene picks it on the platform's tab.
 
 ## A release submitted to DistroKid

@@ -1,4 +1,4 @@
-import type { AdminItem, DriveFolderContents, DriveImage } from '@wesang/shared'
+import { coversByName, type AdminItem, type DriveFolderContents, type DriveImage } from '@wesang/shared'
 import type { ToastContent } from '@wesang/ui'
 import { api } from './api'
 import { COVER_SIZE, shrinkCover } from './coverImage'
@@ -45,10 +45,16 @@ export async function songFromFolder(contents: DriveFolderContents): Promise<{ s
   }
 
   try {
-    // All the folder's videos and video covers take part (the post picks one); a master or an outtake is unchecked in Edit files….
-    await api.bindSongVideos(item.id, folder.id, videos.map((video) => video.fileId), contents.videoCovers.map((cover) => cover.fileId))
+    // All the folder's videos take part (the post picks one), each with the covers named for it; a master or an outtake is unchecked in Edit files….
+    const covers = coversByName(videos, contents.videoCovers)
+    await api.bindSongVideos(item.id, folder.id, videos.map((video) => video.fileId), covers)
     if (videos.length > 0) filled.push(plural(videos.length, 'video'))
-    if (contents.videoCovers.length > 0) filled.push(plural(contents.videoCovers.length, 'video cover'))
+    const used = new Set(Object.values(covers).flat())
+    if (used.size > 0) filled.push(plural(used.size, 'video cover'))
+    const orphans = contents.videoCovers.filter((cover) => !used.has(cover.fileId))
+    if (orphans.length > 0) {
+      notices.push({ variant: 'warning', title: `${plural(orphans.length, 'video cover')} named for no video`, description: `${orphans.map((cover) => cover.name).join(', ')}: not bound. A cover goes with the videos its marks name ([CoverVideo, 9x16] → any 9x16 video); bind it by hand in Edit files….` })
+    }
     if (videos.length === 0) notices.push({ title: 'No videos in the folder yet', description: 'The folder is bound: add the clips to it, then Edit files….' })
     if (videos.length > 1) {
       notices.push({ variant: 'warning', title: `${plural(videos.length, 'video')} bound`, description: `${videos.map((video) => video.name).join(', ')}. Uncheck in Edit files… any that is not for publishing.` })

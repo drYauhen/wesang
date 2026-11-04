@@ -7,7 +7,7 @@ import { HoverPreviewField } from './HoverPreviewField'
 import { PackageLoadModal } from './PackageLoad'
 import { HooksField } from './HooksField'
 import { ReleaseField } from './ReleaseField'
-import { NO_PENDING_MEDIA, type PendingMedia } from './pendingMedia'
+import { coverIds, NO_PENDING_MEDIA, type PendingMedia } from './pendingMedia'
 import { SongVideosField } from './SongVideosField'
 
 interface ItemEditorProps {
@@ -240,7 +240,7 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
         const withCover = saved
         if (pending.previewVideo) saved = await api.uploadPreviewVideo(saved.id, pending.previewVideo).catch(() => withCover)
         if (pending.videos && saved.kind === 'song') {
-          await api.bindSongVideos(saved.id, pending.videos.folder.id, pending.videos.fileIds, pending.videos.covers.map((cover) => cover.fileId)).catch(() => undefined)
+          await api.bindSongVideos(saved.id, pending.videos.folder.id, pending.videos.fileIds, coverIds(pending.videos.covers)).catch(() => undefined)
         }
       }
       if (youtubeLink && saved.frameKeys.length === 0) {

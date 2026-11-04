@@ -221,9 +221,9 @@ export const api = {
   /** A folder's videos and video covers, live (the binding dialog). */
   driveFolderVideos: (folderId: string) => request<{ videos: DriveVideo[]; covers: DriveImage[] }>(`/drive/folders/${encodeURIComponent(folderId)}/videos`),
   songVideos: (itemId: string) => request<SongVideosResponse>(`/items/${itemId}/videos`),
-  /** `coverIds`: exactly these video covers (left as they are without it). */
-  bindSongVideos: (itemId: string, folderId: string, fileIds: string[], coverIds?: string[]) =>
-    request<{ ok: true }>(`/items/${itemId}/videos`, { method: 'PUT', body: json({ folderId, fileIds, coverIds }) }),
+  /** `covers`: exactly these covers of each video (video file id → cover file ids; a kept video keeps its own without it). */
+  bindSongVideos: (itemId: string, folderId: string, fileIds: string[], covers?: Record<string, string[]>) =>
+    request<{ ok: true }>(`/items/${itemId}/videos`, { method: 'PUT', body: json({ folderId, fileIds, covers }) }),
   songPackage: (itemId: string) => request<SongPackageResponse>(`/items/${itemId}/package`),
   /** The package's links into the song (read again from Drive by the server); `replace`: the changed ones confirmed. */
   applyPackageLinks: async (itemId: string, replace: string[]) =>
