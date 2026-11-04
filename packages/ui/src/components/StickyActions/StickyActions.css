@@ -1,0 +1,33 @@
+/*
+ * The row keeps the same box floating or resting (its padding and margin never change: no jump as it settles); only
+ * its look changes. The negative inline margin lets the floating surface run a little past the form's edges.
+ */
+.ws-sticky-actions {
+  position: sticky;
+  /* 1 px past the edge: floating, it is never wholly in view (StickyActions.tsx tells it so). */
+  bottom: -1px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+  margin-inline: calc(-1 * var(--ws-space-3));
+  padding: var(--ws-space-3);
+  border-top: 1px solid transparent;
+  border-radius: var(--ws-radius-md) var(--ws-radius-md) 0 0;
+  background: transparent;
+  transition:
+    background-color var(--ws-duration-base),
+    border-color var(--ws-duration-base),
+    box-shadow var(--ws-duration-base);
+
+  &[data-stuck] {
+    border-top-color: var(--ws-border-subtle);
+    background: var(--ws-bg-surface);
+    box-shadow: var(--ws-shadow-lifted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}

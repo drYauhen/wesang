@@ -1,6 +1,7 @@
 {
   "shadow": {
     "$type": "shadow",
-    "overlay": { "$value": { "color": { "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.5 }, "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 8, "unit": "px" }, "blur": { "value": 24, "unit": "px" }, "spread": { "value": 0, "unit": "px" } } }
+    "overlay": { "$value": { "color": { "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.5 }, "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 8, "unit": "px" }, "blur": { "value": 24, "unit": "px" }, "spread": { "value": 0, "unit": "px" } } },
+    "lifted": { "$value": { "color": { "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.45 }, "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": -6, "unit": "px" }, "blur": { "value": 20, "unit": "px" }, "spread": { "value": 0, "unit": "px" } }, "$description": "Cast upwards: a bar lifted off the bottom of the page (StickyActions while it floats)." }
   }
 }

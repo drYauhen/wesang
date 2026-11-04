@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BrandIcon, Button, Checkbox, Form, Icon, Link, MenuItem, MenuSeparator, Modal, MoreMenu, ProgressBar, Select, TextField } from '@wesang/ui'
+import { BrandIcon, Button, Checkbox, Form, Icon, Link, MenuItem, MenuSeparator, Modal, MoreMenu, ProgressBar, Select, StickyActions, TextField } from '@wesang/ui'
 import {
   assemblePost,
   CLIP_KINDS,
@@ -881,25 +881,25 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
       )}
 
       {isEditing && (
-        <div className="editor-actions">
-          <Button onPress={update} isDisabled={isBusy}>
+        <StickyActions>
+          <Button onPress={update} isDisabled={isBusy} isDirty={isDirty && !isBusy}>
             {isWorking ? 'Updating…' : `Update on ${spec.label}`}
           </Button>
           <Button variant="secondary" onPress={cancelEditing} isDisabled={isBusy}>
             Cancel
           </Button>
-        </div>
+        </StickyActions>
       )}
 
       {isDraft && (
-        <div className="editor-actions">
+        <StickyActions>
           <Button onPress={publish} isDisabled={isBusy || !isConnected}>
             {isBusy ? 'Publishing…' : `Publish on ${spec.label}`}
           </Button>
-          <Button variant="secondary" onPress={() => void save().then((saved) => saved && setMessage('Saved.'))} isDisabled={isBusy}>
+          <Button variant="secondary" onPress={() => void save().then((saved) => saved && setMessage('Saved.'))} isDisabled={isBusy} isDirty={isDirty && !isBusy}>
             Save draft
           </Button>
-        </div>
+        </StickyActions>
       )}
 
       <Modal

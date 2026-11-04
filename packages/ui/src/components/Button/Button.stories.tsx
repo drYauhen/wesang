@@ -15,3 +15,6 @@ type Story = StoryObj<typeof meta>
 export const Primary: Story = {}
 export const Secondary: Story = { args: { variant: 'secondary' } }
 export const Disabled: Story = { args: { isDisabled: true } }
+/** Keeps unsaved changes: the tab's dot after the text. */
+export const Dirty: Story = { args: { children: 'Save', isDirty: true } }
+export const DirtySecondary: Story = { args: { children: 'Save draft', variant: 'secondary', isDirty: true } }

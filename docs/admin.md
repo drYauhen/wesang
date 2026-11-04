@@ -16,7 +16,7 @@ Routing: React Router 8 (data mode, `createBrowserRouter`; `admin/src/router.tsx
 
 **A new item's editor shows the same blocks as an existing one's** (cover, hover preview, a song's Drive videos): they hang on the item's id, so what is chosen before the first save waits (`pendingMedia.ts`: the cover file over the link's preview, the preview video, the folder + checked files) and is applied right after it; failures there are not fatal (the item exists; redo the step).
 
-The item editor (a profile, or a new item) works the same way: **Save saves and stays**, Close leaves, unsaved edits ask before leaving (`UnsavedGuard`).
+The item editor (a profile, or a new item) works the same way: **Save saves and stays**, Close leaves, unsaved edits ask before leaving (`UnsavedGuard`). **A form's main actions stay at hand** (`StickyActions` of `@wesang/ui`: the song's Save / Close, a post's Publish / Save draft and Update / Cancel): while the form's end is below the window they float at its bottom, scrolled to the end they settle back in place; the button that keeps unsaved edits shows the tab's dot (`Button` `isDirty`). A new long form puts its main actions in `StickyActions` too.
 
 **A song in one line is one component** (`SongSummary.tsx`): its small cover, title (muted when hidden on the site), the eye when on the site, its links' platforms — the songs list's rows (inside `SortableList`, with the drag handle and ⋯ around it) and the song switcher's items (the title's menu on a song's page, `MenuItem`; no actions there) both render it, so a change to how a song shows is made once. A place adds only what is its own (the list's "why not public" when filtered, as children).
 

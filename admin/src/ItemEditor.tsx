@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { BrandIcon, Button, Form, MenuItem, MoreMenu, Select, Switch, TextField } from '@wesang/ui'
+import { BrandIcon, Button, Form, MenuItem, MoreMenu, Select, StickyActions, Switch, TextField } from '@wesang/ui'
 import { VIDEO_LANGUAGES, validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, type ItemKind, type LinkInput, type Post } from '@wesang/shared'
 import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview, type Platform } from './api'
 import { CoverField } from './CoverField'
@@ -462,14 +462,14 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
         </p>
       )}
 
-      <div className="editor-actions">
-        <Button type="submit" isDisabled={isSaving}>
+      <StickyActions>
+        <Button type="submit" isDisabled={isSaving} isDirty={isDirty && !isSaving}>
           {isSaving ? 'Saving…' : 'Save'}
         </Button>
         <Button variant="secondary" onPress={onCancel}>
           {item ? 'Close' : 'Cancel'}
         </Button>
-      </div>
+      </StickyActions>
     </Form>
   )
 }

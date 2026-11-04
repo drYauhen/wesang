@@ -26,6 +26,7 @@ export { ToastQueue, ToastRegion, type ToastContent, type ToastRegionProps } fro
 export { ToggleButton, type ToggleButtonProps } from './components/ToggleButton'
 export { ToggleButtonGroup, type ToggleButtonGroupProps } from './components/ToggleButtonGroup'
 export { Skeleton, type SkeletonProps } from './components/Skeleton'
+export { StickyActions, type StickyActionsProps } from './components/StickyActions'
 export { Thumbnail, type ThumbnailProps } from './components/Thumbnail'
 export { Tooltip, TooltipTrigger, type TooltipProps, type TooltipTriggerProps } from './components/Tooltip'
 export { TruncatedText, type TruncatedTextProps } from './components/TruncatedText'

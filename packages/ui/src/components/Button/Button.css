@@ -45,3 +45,14 @@
     cursor: default;
   }
 }
+
+/* Unsaved changes: the tab's dot, after the text — the accent on a quiet button, the text's colour on the accent one. */
+.ws-button-dirty {
+  margin-inline-start: calc(-1 * var(--ws-space-1));
+  font-size: var(--ws-font-size-sm);
+  line-height: 1;
+
+  .ws-button[data-variant='secondary'] & {
+    color: var(--ws-accent-default);
+  }
+}
