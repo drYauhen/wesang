@@ -12,6 +12,8 @@ Not urgent, not decided: things to build or check some day, research findings. N
   - **Instagram token expiry** (60 days unused) shown in Settings → Platforms. (The confirmation before publishing at once is built.)
   - **Scheduling for TikTok / Instagram**: their APIs have none. Would need our own scheduler (Cron Trigger + the file kept in R2 until then; storage cost).
   - **TikTok without the relay**: check whether TikTok's upload URL allows CORS; if yes, the browser could PUT chunks directly (like YouTube) and skip the Worker.
+  - **A hint on a tab when the song got a new link** after its text was written ("Fill from the song again?"); **template variants within a platform** (clip / short / teaser…) only if one per platform stops being enough.
+  - **Facebook Reels: are links in the description clickable?** Confirm on the first uploads (the default template assumes not).
   - **Facebook, the rest**: statistics (`read_insights` is already granted) and editing a published Reel.
   - **Next platforms**: Vimeo (OAuth, browser-direct upload, privacy). Suno: no API. X: no free tier for new developers since Feb 2026 (~$0.015 per post, ~$0.20 with a link, prepaid) — postponed.
   - **Never needed so far**: TikTok review / production and Meta Go Live / App Review. Revisit only if someone else must connect their account.
