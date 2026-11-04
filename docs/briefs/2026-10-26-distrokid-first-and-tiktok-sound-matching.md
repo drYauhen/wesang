@@ -1,6 +1,6 @@
 # Brief: DistroKid first, and TikTok's sound matching
 
-- **Status:** draft — findings and ideas, nothing decided. Eugene is sorting out his DistroKid first, then we come back to this.
+- **Status:** done (2026-11-04, audit) — the working idea is the rule now: DistroKid first, the clips after the song is live ([media-kit/app/workflow.md](../../media-kit/app/workflow.md) → The healthy order; Drive `_WeSang/docs/publishing/DistroKid.md` → Release rules); question 4 built, 6 closed (the Instagram brief). Still open, moved to [open-questions.md](../open-questions.md): 2 (artist accounts), 5 (matching and what we built). 3 is the content guide's (Drive). Kept for the research.
 - **Date:** 2026-10-26
 - **Origin:** discussion in the Claude app after publishing the *Starlight* fragment on TikTok
 

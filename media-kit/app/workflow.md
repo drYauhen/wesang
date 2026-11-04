@@ -18,7 +18,7 @@ The app is being built and tested now, and agents are its first users: **every g
 - **The browser stays for what lies outside the app by design:** filling the DistroKid and SoundCloud upload forms, editing HyperFollow pages. Their results go back through the app (the package, then `load_package_links`, `check_link_page`, `find_codes`).
 - Seen 2026-11-04: `find_codes` was in these docs but not in the agent's session; the agent read the ISRC from DistroKid's release page instead of stopping. After the connector was reconnected, `find_codes` took the codes in one call, and it also found the release on Deezer, which `songs.json` from the morning still listed as missing.
 
-The app's daily pass runs at 06:40 UTC: the due HyperFollow pages are read, new songs' packages are read for the day their release was submitted, the stores are asked about the releases, the songs' missing pages are searched, then `songs.json` is written. So whatever the pass picks up is in `songs.json` the same morning.
+The app's daily pass runs at 06:40 UTC: the due HyperFollow pages are read, new songs' packages are read for the day their release was submitted, the stores are asked about the releases, the songs' missing pages are searched, the codes of released songs without them are looked for, then `songs.json` is written. So whatever the pass picks up is in `songs.json` the same morning.
 
 A work in progress: steps are added as they come up. A step not listed here: ask Eugene, then add it.
 
