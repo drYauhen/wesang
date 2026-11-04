@@ -113,6 +113,49 @@ export async function songFolderReport(env: Env, name: string): Promise<SongFold
   return typeof found === 'string' ? found : found.report
 }
 
+/** The picture from Drive as the song's cover, brought to the stored size (the old cover's files go). */
+async function takeCover(env: Env, id: string, cover: DriveImage) {
+  const res = await driveStream(env, cover.fileId, null, 'GET')
+  if (!res.ok) throw new Error(`Drive answered ${res.status}`)
+  const stored = await storeCover(env, id, await shrinkCoverBytes(env, new Uint8Array(await res.arrayBuffer())))
+  if (!stored.ok) throw new Error(stored.error)
+}
+
+export interface TakenCover {
+  file: string
+  /** The cover before and after, as stored (null: none). */
+  before: { width: number | null; height: number | null } | null
+  after: { width: number | null; height: number | null }
+  notes: string[]
+}
+
+/**
+ * An existing song's cover from its bound folder's `[Cover]` (an agent's take_cover, on Eugene's request): replaces the
+ * cover there is. `file`: which one when the folder has several (its name), else the first.
+ */
+export async function coverFromFolder(env: Env, id: string, file: string | null): Promise<TakenCover | string> {
+  const row = await env.DB.prepare(`SELECT title, drive_folder_id, thumbnail_key, cover_width, cover_height FROM items WHERE id = ? AND kind = 'song'`)
+    .bind(id)
+    .first<{ title: string; drive_folder_id: string | null; thumbnail_key: string | null; cover_width: number | null; cover_height: number | null }>()
+  if (!row) return 'No such song.'
+  if (!row.drive_folder_id) return `"${row.title}" has no Drive folder: bind it in the app first (We Sang tab → Videos → Bind a Drive folder…).`
+  const covers = await folderCovers(env, row.drive_folder_id)
+  if (covers.length === 0) return `"${row.title}"'s folder has no cover (a picture named "<song> [Cover]…" in Image/).`
+  const cover = file ? covers.find((image) => image.name === file) : covers[0]
+  if (!cover) return `No cover "${file}" in the folder. Covers: ${covers.map((image) => image.name).join(', ')}.`
+  const notes: string[] = []
+  if (!file && covers.length > 1) notes.push(`${plural(covers.length, 'cover')} in the folder, "${cover.name}" taken (${covers.map((image) => image.name).join(', ')}); name another with file`)
+  if (cover.width && cover.height && (cover.width !== cover.height || cover.width < COVER_MIN)) notes.push(`the cover is ${cover.width} × ${cover.height}: not a square of at least ${COVER_MIN} px`)
+  await takeCover(env, id, cover)
+  const after = await env.DB.prepare('SELECT cover_width, cover_height FROM items WHERE id = ?').bind(id).first<{ cover_width: number | null; cover_height: number | null }>()
+  return {
+    file: cover.name,
+    before: row.thumbnail_key ? { width: row.cover_width, height: row.cover_height } : null,
+    after: { width: after?.cover_width ?? null, height: after?.cover_height ?? null },
+    notes,
+  }
+}
+
 export interface CreatedSong {
   song: { id: string; title: string }
   report: SongFolderReport
@@ -180,10 +223,7 @@ export async function createSongFromFolder(env: Env, name: string, by: string): 
   const cover = covers[0]
   if (cover) {
     await step('the cover', async () => {
-      const res = await driveStream(env, cover.fileId, null, 'GET')
-      if (!res.ok) throw new Error(`Drive answered ${res.status}`)
-      const stored = await storeCover(env, id, await shrinkCoverBytes(env, new Uint8Array(await res.arrayBuffer())))
-      if (!stored.ok) throw new Error(stored.error)
+      await takeCover(env, id, cover)
       return `cover from "${cover.name}"`
     })
   }

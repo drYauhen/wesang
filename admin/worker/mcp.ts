@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { LINK_PLATFORMS, pageReading, songSlug, type Post } from '@wesang/shared'
 import { requireAgent, type AgentVariables } from './access.ts'
 import { songsRegistry } from './drive/songs-registry.ts'
-import { createSongFromFolder, songFolderReport } from './drive/new-song.ts'
+import { coverFromFolder, createSongFromFolder, songFolderReport } from './drive/new-song.ts'
 import { applyPackageLinks } from './drive/songs.ts'
 import { queueFindCodes, queueSongsRegistry } from './jobs.ts'
 import { checkAndRecord, songLinkPosts } from './posts.ts'
@@ -148,6 +148,26 @@ function server(env: Env, caller: string, isLocal: boolean) {
       const release = (await songsRegistry(env.DB)).songs.find((entry) => songSlug(entry.title) === songSlug(found.title))?.release ?? null
       console.log(JSON.stringify({ message: 'MCP: codes looked for', caller, song: found.title, codes }))
       return json({ song: found.title, codes, release, songsJson: result.found.length > 0 ? await registryAfter(env, isLocal, caller) : 'unchanged' })
+    },
+  )
+
+  server.registerTool(
+    'take_cover',
+    {
+      description:
+        "Only when Eugene asks: replaces a song's cover in the app with the [Cover] picture of its bound media library folder (brought to 1024 px, as New song → From a Drive folder does); the old cover is gone. For a song whose cover is missing, small, not square or not the release's. Several [Cover] pictures: the first is taken unless `file` names one (the answer lists them). songs.json has no cover: nothing to write there.",
+      inputSchema: {
+        song: z.string().describe("The song's title"),
+        file: z.string().optional().describe('The cover file\'s exact name, when the folder has several'),
+      },
+    },
+    async ({ song, file }) => {
+      const found = await findSong(env.DB, song)
+      if (typeof found === 'string') return fail(found)
+      const taken = await coverFromFolder(env, found.id, file ?? null)
+      if (typeof taken === 'string') return fail(taken)
+      console.log(JSON.stringify({ message: 'MCP: cover taken from the folder', caller, song: found.title, file: taken.file }))
+      return json({ song: found.title, ...taken })
     },
   )
 

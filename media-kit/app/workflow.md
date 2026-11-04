@@ -6,7 +6,7 @@ What has to happen in the We Sang app after something is done outside it (by Eug
 - **By itself**: the app picks it up; how long it takes.
 - **Good practice**: not needed, but closes it sooner or more surely.
 
-Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `check_link_page`, `load_package_links`, `find_codes`, `check_song_folder`, `create_song_from_folder`) does what its tools can instead of asking Eugene to press it; the tools that change something have `songs.json` written right after (within a minute; its `updatedAt` tells when). **If the server is not available or a call fails, do not skip the step and do not work around it:** tell Eugene what failed (the error as given), so the connection can be fixed; until then the step stays his, in the app. To see what is still open, read `_WeSang/songs.json` (see the end).
+Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `check_link_page`, `load_package_links`, `find_codes`, `take_cover`, `check_song_folder`, `create_song_from_folder`) does what its tools can instead of asking Eugene to press it; the tools that change something have `songs.json` written right after (within a minute; its `updatedAt` tells when). **If the server is not available or a call fails, do not skip the step and do not work around it:** tell Eugene what failed (the error as given), so the connection can be fixed; until then the step stays his, in the app. To see what is still open, read `_WeSang/songs.json` (see the end).
 
 ## The app first (Eugene, 2026-11-04)
 
@@ -63,6 +63,11 @@ The automation works best when a song moves along one chain, each link before th
 ## The song's package written or changed (texts, hooks, links)
 
 - **Required:** **Load from the package** on the song's page (texts into the We Sang tab, links under Links), then **Refresh drafts** for the platform drafts. The app never reads a package by itself.
+
+## A song's cover made or replaced (`[Cover]`)
+
+- **Required:** the app does not take a new `[Cover]` by itself (only a song created from its folder gets one). An agent connected to the app calls `take_cover` with the song's title **when Eugene asks** (it replaces the app's cover; `file` picks one of several); otherwise Eugene uploads it on the song's We Sang tab (Cover).
+- Seen 2026-11-04: Off Duty (a YouTube thumbnail, 1280 × 720), Mr. Handyman (300 × 400) and Promise Me the Moon (none) had a `[Cover]` in their folders the app had not taken.
 
 ## A release submitted to DistroKid
 
