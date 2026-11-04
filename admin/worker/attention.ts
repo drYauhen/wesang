@@ -4,6 +4,7 @@ import {
   attentionNotices,
   pageReading,
   settingsFromRows,
+  youtubeVideoId,
   type AttentionNotice,
   type AttentionResponse,
   type AttentionSettings,
@@ -22,12 +23,24 @@ const KNOWN = 'attentionKnown'
 
 export async function attentionSongs(db: D1Database): Promise<AttentionSong[]> {
   const marks = ATTENTION_PLATFORMS.map(() => '?').join(', ')
-  const [{ results: songs }, { results: posts }] = (await db.batch([
-    db.prepare(`SELECT id, title, isrc, upc, release_check, release_submitted_on FROM items WHERE kind = 'song' ORDER BY sort_order, created_at`),
+  const [{ results: songs }, { results: posts }, { results: videos }] = (await db.batch([
+    db.prepare(
+      `SELECT id, title, description, isrc, upc, release_check, release_submitted_on FROM items WHERE kind = 'song' ORDER BY sort_order, created_at`,
+    ),
     db.prepare(`SELECT item_id, platform, visibility, visibility_checked_at, options FROM posts WHERE status = 'published' AND platform IN (${marks})`).bind(...ATTENTION_PLATFORMS),
+    db.prepare(`SELECT item_id, remote_id, remote_url, visibility, clip_kind FROM posts WHERE status = 'published' AND platform = 'youtube'`),
   ])) as [
-    D1Result<{ id: string; title: string; isrc: string | null; upc: string | null; release_check: string | null; release_submitted_on: string | null }>,
+    D1Result<{
+      id: string
+      title: string
+      description: string | null
+      isrc: string | null
+      upc: string | null
+      release_check: string | null
+      release_submitted_on: string | null
+    }>,
     D1Result<{ item_id: string; platform: string; visibility: string | null; visibility_checked_at: string | null; options: string }>,
+    D1Result<{ item_id: string; remote_id: string | null; remote_url: string | null; visibility: string | null; clip_kind: string | null }>,
   ]
   return songs.map((song) => ({
     id: song.id,
@@ -39,6 +52,11 @@ export async function attentionSongs(db: D1Database): Promise<AttentionSong[]> {
     links: posts
       .filter((post) => post.item_id === song.id)
       .map((post) => ({ platform: post.platform, visibility: post.visibility, checkedAt: post.visibility_checked_at, reading: pageReading(JSON.parse(post.options) as Record<string, unknown>) })),
+    hasDescription: Boolean(song.description?.trim()),
+    youtube: videos.flatMap((video) => {
+      const videoId = video.item_id === song.id ? (video.remote_id ?? (video.remote_url ? youtubeVideoId(video.remote_url) : null)) : null
+      return videoId ? [{ videoId, visibility: video.visibility, wholeSong: video.clip_kind === null }] : []
+    }),
   }))
 }
 

@@ -1,6 +1,8 @@
 // Attention: what should have happened by now and did not (docs/briefs/2026-11-03-something-wrong.md). Unlike the
 // publishing reminder (a nudge), each notice is something broken: a store late after the release was submitted, a
-// HyperFollow page still missing or unfinished, a link page gone. Computed here from what the app knows, so the
+// HyperFollow page still missing or unfinished, a link page gone. One kind is a task, not a problem: page-ready — all a
+// finished HyperFollow page needs is there (every store, a public YouTube video, a description for the bio), the page
+// is not finished yet: time to finish it. Computed here from what the app knows, so the
 // admin's bar, songs.json and the agents' song_status say the same. A notice goes by itself once fixed, or when
 // Eugene marks it known (by its keys, kept on the server).
 
@@ -36,9 +38,16 @@ export interface AttentionSong {
   releaseCheck: ReleaseCheck | null
   /** Its link platforms' published posts. */
   links: Array<{ platform: string; visibility: string | null; checkedAt: string | null; reading: PageReading | null }>
+  /** The song has a description (the HyperFollow page's bio comes from it). */
+  hasDescription: boolean
+  /** Its published YouTube videos: the one for the HyperFollow page is a public one, the whole song first. */
+  youtube: Array<{ videoId: string; visibility: string | null; wholeSong: boolean }>
 }
 
-export type AttentionKind = 'store-late' | 'page-link' | 'page-late' | 'page-gone' | 'no-date'
+export type AttentionKind = 'store-late' | 'page-link' | 'page-late' | 'page-gone' | 'page-ready' | 'no-date'
+
+/** The kinds that are tasks (something to do now that it can be done), not problems. */
+export const ATTENTION_TASKS: AttentionKind[] = ['page-ready']
 
 export interface AttentionNotice {
   kind: AttentionKind
@@ -91,37 +100,73 @@ export function songAttention(song: AttentionSong, settings: AttentionSettings, 
     add('page-gone', () => `The ${label} page is gone${link.checkedAt ? ` (checked ${day(link.checkedAt)})` : ''}.`, [{ key: key('page-gone', link.platform), label }])
   }
 
-  const start = releaseStart(song)
   const hyperfollow = song.links.find((link) => link.platform === HYPERFOLLOW)
+  const reading = hyperfollow && hyperfollow.visibility !== 'gone' ? hyperfollow.reading : null
+  const { missing, unknown, unlinked } = storesOf(song, reading, key)
+  // A task, whatever the clock says: everything a finished page needs is there.
+  const ready = pageReady(song, reading, missing.length === 0 && unknown === 0)
+  if (ready) add('page-ready', () => ready, [{ key: key('page-ready', 'page'), label: '' }])
+
+  const start = releaseStart(song)
   if (!start) {
     // Released (codes, or a page) but no day to count from: a quiet note, not a problem.
     if (song.isrc || song.upc || hyperfollow) add('no-date', () => 'No submission day: write release.submittedOn in the package.', [{ key: key('no-date', 'day'), label: '' }])
     return notices
   }
   const days = daysSince(start.day, now)
-  if (days <= settings.graceDays) return notices
   const since = `${days} days since ${start.from === 'package' ? 'it was submitted' : 'the release date'}`
 
-  const reading = hyperfollow && hyperfollow.visibility !== 'gone' ? hyperfollow.reading : null
-  if (!hyperfollow) add('page-late', () => `${since}: no HyperFollow page.`, [{ key: key('page-late', 'page'), label: '' }])
-  else if (hyperfollow.visibility !== 'gone' && (!reading || !isCompletePage(reading))) {
-    const lacks = !reading ? 'never read' : [reading.videoId === null && 'no video', reading.bio === null && 'no bio'].filter(Boolean).join(' and ')
-    add('page-late', () => `${since}: the HyperFollow page is not finished (${lacks}).`, [{ key: key('page-late', 'page'), label: '' }])
+  // A page that is ready to finish is a task (above), not a problem as well.
+  if (!ready && days > settings.graceDays) {
+    if (!hyperfollow) add('page-late', () => `${since}: no HyperFollow page.`, [{ key: key('page-late', 'page'), label: '' }])
+    else if (hyperfollow.visibility !== 'gone' && (!reading || !isCompletePage(reading))) {
+      const lacks = !reading ? 'never read' : [reading.videoId === null && 'no video', reading.bio === null && 'no bio'].filter(Boolean).join(' and ')
+      add('page-late', () => `${since}: the HyperFollow page is not finished (${lacks}).`, [{ key: key('page-late', 'page'), label: '' }])
+    }
   }
+  if (days <= settings.graceDays) return notices
+  add('store-late', (labels) => `${since}: not on ${list(labels)}.`, missing)
+  add('page-link', (labels) => `The HyperFollow page has no link to ${list(labels)}, though the store has the release.`, unlinked)
+  return notices
+}
 
-  // Each expected store: the code check's answer where it asks (Deezer, Apple), else the page's links.
+type Part = { key: string; label: string }
+
+/** Each expected store: the code check's answer where it asks (Deezer, Apple), else the page's links. */
+function storesOf(
+  song: AttentionSong,
+  reading: PageReading | null,
+  key: (kind: AttentionKind, part: string) => string,
+): { missing: Part[]; unknown: number; unlinked: Part[] } {
   const expected = linkPlatform(HYPERFOLLOW)?.reads?.stores ?? []
-  const missing: Array<{ key: string; label: string }> = []
-  const unlinked: Array<{ key: string; label: string }> = []
+  const missing: Part[] = []
+  const unlinked: Part[] = []
+  let unknown = 0
   for (const store of expected) {
     const asked = CHECKED_STORES[store.id] ? song.releaseCheck?.stores.find((entry) => entry.store === CHECKED_STORES[store.id] && !entry.error) : undefined
     const onPage = reading ? reading.stores.includes(store.id) : null
     if (asked ? !asked.found : onPage === false) missing.push({ key: key('store-late', store.id), label: store.label })
+    else if (!asked && onPage === null) unknown++
     else if (asked?.found && onPage === false) unlinked.push({ key: key('page-link', store.id), label: store.label })
   }
-  add('store-late', (labels) => `${since}: not on ${list(labels)}.`, missing)
-  add('page-link', (labels) => `The HyperFollow page has no link to ${list(labels)}, though the store has the release.`, unlinked)
-  return notices
+  return { missing, unknown, unlinked }
+}
+
+const HIDDEN = ['private', 'unlisted', 'scheduled', 'processing', 'inbox', 'draft', 'restricted', 'gone']
+
+/**
+ * The page-ready task's message, or null: the release is in every store, the song has a public YouTube video and a
+ * description, and its HyperFollow page (there, read) lacks the video, shows another one, or lacks the bio.
+ */
+function pageReady(song: AttentionSong, reading: PageReading | null, inEveryStore: boolean): string | null {
+  if (!reading || !inEveryStore || !song.hasDescription) return null
+  const shown = song.youtube.filter((video) => !HIDDEN.includes(video.visibility ?? ''))
+  const video = shown.find((entry) => entry.wholeSong) ?? shown[0]
+  if (!video) return null
+  const videoMissing = !shown.some((entry) => entry.videoId === reading.videoId)
+  const todo = [videoMissing && `the video (youtu.be/${video.videoId})`, reading.bio === null && 'the bio (from the description)'].filter(Boolean)
+  if (todo.length === 0) return null
+  return `Ready to finish its HyperFollow page: in every store, with a YouTube video and a description. Add ${todo.join(' and ')}.`
 }
 
 export function attentionNotices(songs: AttentionSong[], settings: AttentionSettings, known: ReadonlySet<string>, now: Date): AttentionNotice[] {

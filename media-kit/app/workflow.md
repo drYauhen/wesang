@@ -42,6 +42,7 @@ A work in progress: steps are added as they come up. A step not listed here: ask
 ## A HyperFollow page updated (video, bio, stores)
 
 - **By itself:** if the page was unfinished (no video or no bio), the daily pass reads it the next morning. If it is missing a store (DistroKid's stores come in over days), the pass reads it every day until every expected store is there; after that, once a month.
+- **When:** Attention's `page-ready` says the page can be finished now (every store, a YouTube video, a description). Before that, an edit may have to be made again.
 - **Required:** if the page was already complete and nothing is missing (a new video, a new bio): such a page is never read again by itself. Open the song's HyperFollow tab (it reads the page), or **Check HyperFollow pages… → All** on the songs list for many. **An agent connected to the app (MCP `we-sang`) does it itself:** `check_link_page` with the song's title (it also writes `songs.json`). So an agent that changed a page ends with that call, and the step is closed.
 
 ## The song's package written or changed (texts, hooks, links)
@@ -61,7 +62,7 @@ A work in progress: steps are added as they come up. A step not listed here: ask
 
 ## Reading what is still open (`songs.json`)
 
-- `attention`: what should have happened by now and did not, as the app's Attention bar shows it — a store late after the release was submitted (`store-late`), a store's link missing on the HyperFollow page (`page-link`), the page missing or unfinished (`page-late`), a page gone (`page-gone`), no submission day to count from (`no-date`). Each `message` says what; tell Eugene, or fix what is yours to fix (a missing link on a page, a `release.submittedOn` to write). A line Eugene marked known is left out.
+- `attention`: what should have happened by now and did not, as the app's Attention bar shows it — a store late after the release was submitted (`store-late`), a store's link missing on the HyperFollow page (`page-link`), the page missing or unfinished (`page-late`), a page gone (`page-gone`), the HyperFollow page ready to be finished — every store, a YouTube video and a description are there, the page still lacks the video or the bio (`page-ready`, a task: [HyperFollow.md](../docs/publishing/HyperFollow.md), then `check_link_page`), no submission day to count from (`no-date`). Each `message` says what; tell Eugene, or fix what is yours to fix (a missing link on a page, a `release.submittedOn` to write). A line Eugene marked known is left out.
 - `release: null`: the codes are not in the app (see A release out).
 - A HyperFollow link whose `page` has no video or no bio, or is missing a store: the page is not finished, or was not read since it changed.
 - No `soundcloud` / `hyperfollow` link for a released song: not uploaded, or not picked up yet (see above).

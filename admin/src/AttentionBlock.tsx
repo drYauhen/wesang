@@ -14,6 +14,8 @@ function knownLabel(entry: KnownAttention): string {
       return `No ${store} link on the HyperFollow page`
     case 'page-late':
       return 'HyperFollow page missing or unfinished'
+    case 'page-ready':
+      return 'HyperFollow page ready to finish'
     case 'page-gone':
       return `${linkPlatform(entry.part)?.label ?? entry.part} page gone`
     case 'no-date':

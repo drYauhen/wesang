@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import { Banner, IconButton, Link, MenuItem, MoreMenu, TruncatedText } from '@wesang/ui'
-import type { AttentionNotice } from '@wesang/shared'
+import { ATTENTION_TASKS, type AttentionNotice } from '@wesang/shared'
 import { api } from './api'
 import { setAttention, useAttention } from './attentionStore'
 import { ConfirmModal } from './ConfirmModal'
@@ -45,8 +45,11 @@ export function AttentionBar() {
   }, [])
 
   if (!notices || notices.length === 0) return null
-  const problems = notices.filter((notice) => notice.kind !== 'no-date')
   const undated = notices.filter((notice) => notice.kind === 'no-date')
+  const tasks = notices.filter((notice) => ATTENTION_TASKS.includes(notice.kind))
+  const broken = notices.filter((notice) => notice.kind !== 'no-date' && !ATTENTION_TASKS.includes(notice.kind))
+  // Problems first, then the tasks (something can be done now), each line the same.
+  const problems = [...broken, ...tasks]
 
   const toggle = () => {
     writeFolded(!folded)
@@ -75,13 +78,13 @@ export function AttentionBar() {
 
   return (
     <>
-      <Banner className="attention-bar" variant={problems.length > 0 ? 'critical' : 'info'} title={title}>
+      <Banner className="attention-bar" variant={broken.length > 0 ? 'critical' : tasks.length > 0 ? 'warning' : 'info'} title={title}>
         {!folded && (
           <>
             {problems.length > 0 && (
               <ul className="attention-bar-list">
                 {problems.map((notice) => (
-                  <li key={notice.keys.join(' ')} className="attention-bar-item">
+                  <li key={notice.keys.join(' ')} className="attention-bar-item" data-task={ATTENTION_TASKS.includes(notice.kind) || undefined}>
                     <Link href={`/items/${notice.songId}`} className="attention-bar-song">
                       <TruncatedText>{notice.title || '(untitled)'}</TruncatedText>
                     </Link>
