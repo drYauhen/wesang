@@ -42,6 +42,29 @@ function pemToDer(pem: string): Uint8Array {
   return Uint8Array.from(atob(body), (char) => char.charCodeAt(0))
 }
 
+/** Google's answers worth asking again (Drive's "Unknown Error." is a 500): its guidance is to retry with a growing pause. */
+const TRANSIENT = new Set([429, 500, 502, 503, 504])
+const RETRY_PAUSES_MS = [500, 1500]
+
+/**
+ * `fetch` to Google, asked again up to twice on a transient answer or a network failure (with a short, jittered
+ * pause): parallel calls (an agent's tools run at once) sometimes get one. A request body must be re-sendable (a
+ * string or a form), as all of ours are.
+ */
+async function googleFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const pause = RETRY_PAUSES_MS[attempt]
+    try {
+      const res = await fetch(url, init)
+      if (!TRANSIENT.has(res.status) || pause === undefined) return res
+      await res.body?.cancel()
+    } catch (error) {
+      if (pause === undefined) throw error
+    }
+    await new Promise((resolve) => setTimeout(resolve, pause * (0.75 + Math.random() / 2)))
+  }
+}
+
 /** A short-lived access token: a JWT signed with the service account's key, exchanged at Google (OAuth 2.0 JWT bearer). */
 async function accessToken(env: Env, scope = SCOPE): Promise<string> {
   const account = serviceAccount(env)
@@ -52,7 +75,7 @@ async function accessToken(env: Env, scope = SCOPE): Promise<string> {
   )}`
   const key = await crypto.subtle.importKey('pkcs8', pemToDer(account.private_key), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign'])
   const signature = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned)))
-  const res = await fetch('https://oauth2.googleapis.com/token', {
+  const res = await googleFetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${base64url(signature)}` }),
@@ -63,7 +86,7 @@ async function accessToken(env: Env, scope = SCOPE): Promise<string> {
 }
 
 async function driveGet<T>(token: string, path: string, params: Record<string, string>): Promise<T> {
-  const res = await fetch(`${API}/${path}?${new URLSearchParams({ supportsAllDrives: 'true', ...params })}`, { headers: { authorization: `Bearer ${token}` } })
+  const res = await googleFetch(`${API}/${path}?${new URLSearchParams({ supportsAllDrives: 'true', ...params })}`, { headers: { authorization: `Bearer ${token}` } })
   if (res.status === 404) throw new DriveError('Not found, or not shared with the service account.')
   const data = (await res.json().catch(() => ({}))) as T & { error?: { message?: string } }
   if (!res.ok) throw new DriveError(`Google Drive: ${data.error?.message ?? `HTTP ${res.status}`}`)
@@ -215,7 +238,7 @@ export async function folderImages(env: Env, folderId: string, limits = { depth:
 /** Bytes start…end-1 of a Drive file, as a stream of known length (for passing on to an upload). */
 export async function driveRange(env: Env, fileId: string, start: number, end: number): Promise<ReadableStream<Uint8Array>> {
   const token = await accessToken(env)
-  const res = await fetch(`${API}/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, {
+  const res = await googleFetch(`${API}/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, {
     headers: { authorization: `Bearer ${token}`, range: `bytes=${start}-${end - 1}` },
   })
   if (res.status !== 206 && res.status !== 200) throw new DriveError(`Google Drive refused the download (HTTP ${res.status}).`)
@@ -233,7 +256,7 @@ export async function driveRange(env: Env, fileId: string, start: number, end: n
  */
 export async function driveStream(env: Env, fileId: string, range: string | null, method: 'GET' | 'HEAD'): Promise<Response> {
   const token = await accessToken(env)
-  const res = await fetch(`${API}/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, {
+  const res = await googleFetch(`${API}/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, {
     method,
     headers: { authorization: `Bearer ${token}`, ...(range ? { range } : {}) },
   })
@@ -266,7 +289,7 @@ export async function folderTextFiles(env: Env, folderId: string): Promise<Array
 /** A small file's content as text (refused above `maxBytes`). */
 export async function fileText(env: Env, fileId: string, maxBytes = 256 * 1024): Promise<string> {
   const token = await accessToken(env)
-  const res = await fetch(`${API}/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { headers: { authorization: `Bearer ${token}` } })
+  const res = await googleFetch(`${API}/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { headers: { authorization: `Bearer ${token}` } })
   if (!res.ok) throw new DriveError(`Google Drive: HTTP ${res.status} reading the file.`)
   if (Number(res.headers.get('content-length') ?? 0) > maxBytes) throw new DriveError('The file is too large for a song package.')
   return res.text()
@@ -275,7 +298,7 @@ export async function fileText(env: Env, fileId: string, maxBytes = 256 * 1024):
 /** Replaces a text file's content in place (it keeps its id); the file must be one the service account may edit. */
 export async function updateFileText(env: Env, fileId: string, text: string, contentType = 'application/json'): Promise<void> {
   const token = await accessToken(env, WRITE_SCOPE)
-  const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media&supportsAllDrives=true&fields=id`, {
+  const res = await googleFetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media&supportsAllDrives=true&fields=id`, {
     method: 'PATCH',
     headers: { authorization: `Bearer ${token}`, 'content-type': contentType },
     body: text,
@@ -362,7 +385,7 @@ export async function driveThumbnail(env: Env, fileId: string, size: number): Pr
   const file = await driveGet<{ mimeType: string; thumbnailLink?: string }>(token, `files/${encodeURIComponent(fileId)}`, { fields: 'mimeType,thumbnailLink' })
   if (!file.mimeType.startsWith('image/') || !file.thumbnailLink) return null
   const link = /=s\d+$/.test(file.thumbnailLink) ? file.thumbnailLink.replace(/=s\d+$/, `=s${size}`) : `${file.thumbnailLink}=s${size}`
-  const res = await fetch(link, { headers: { authorization: `Bearer ${token}` } })
+  const res = await googleFetch(link, { headers: { authorization: `Bearer ${token}` } })
   if (!res.ok || !res.body) throw new DriveError(`Google Drive refused the thumbnail (HTTP ${res.status}).`)
   return new Response(res.body, { headers: { 'content-type': res.headers.get('content-type') ?? 'image/jpeg' } })
 }
