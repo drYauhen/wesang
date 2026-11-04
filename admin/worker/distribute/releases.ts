@@ -10,6 +10,7 @@ import {
 } from '@wesang/shared'
 import type { AccessVariables } from '../access.ts'
 import { recordPost } from '../posts.ts'
+import { driveStream } from '../drive/google-drive.ts'
 import { mediaUrl } from '../media.ts'
 import { facebookFetchFile, facebookUrl, facebookVideo, finishFacebookUpload, reelState, startFacebookUpload, uploadPhase } from './facebook.ts'
 import { cleanTemp, containerStatus, createReelsContainer, publishContainer, setInstagramComments, tempPrefix } from './instagram.ts'
@@ -368,7 +369,34 @@ releases.post('/:id/instagram/upload', async (c) => {
 /** Instagram, step 2: one part (request body). Query: key, uploadId, part (1-based). */
 releases.put('/:id/instagram/part', (c) => putTempPart(c))
 
-/** Instagram, step 3: finish the R2 upload and hand its public URL to Instagram. Body: { key, uploadId, parts }. */
+/** Instagram takes a cover of at most 8 MB, JPEG (the library makes them so: _WeSang/docs/images.md). */
+const COVER_MAX_BYTES = 8 * 1024 * 1024
+
+/**
+ * The post's video cover, copied from Drive to the release's temporary files (a platform fetches it by URL, as the
+ * video); null when the post has none. Thrown when the chosen picture is no longer one of its video's covers, or does
+ * not suit (the publish stops: it never goes out silently without the cover asked for).
+ */
+async function tempCover(env: Env, releaseId: string, postId: string | null): Promise<string | null> {
+  if (!postId) return null
+  const post = await env.DB.prepare('SELECT item_id, video_file_id, cover_file_id FROM posts WHERE id = ?').bind(postId).first<{ item_id: string; video_file_id: string | null; cover_file_id: string | null }>()
+  if (!post?.cover_file_id) return null
+  const cover = await env.DB
+    .prepare('SELECT file_id, name, mime_type FROM song_video_covers WHERE item_id = ? AND video_file_id = ? AND file_id = ?')
+    .bind(post.item_id, post.video_file_id, post.cover_file_id)
+    .first<{ file_id: string; name: string; mime_type: string }>()
+  if (!cover) throw new Error('The chosen cover is no longer one of the video’s covers: pick another, or none (We Sang tab → Videos → Edit files…).')
+  if (cover.mime_type !== 'image/jpeg') throw new Error(`The cover “${cover.name}” is not a JPEG: Instagram takes JPEG only.`)
+  const res = await driveStream(env, cover.file_id, null, 'GET')
+  if (!res.ok) throw new Error(`Google Drive answered ${res.status} for the cover “${cover.name}”.`)
+  const bytes = await res.arrayBuffer()
+  if (bytes.byteLength > COVER_MAX_BYTES) throw new Error(`The cover “${cover.name}” is larger than 8 MB: Instagram refuses it.`)
+  const key = `${tempPrefix(releaseId)}cover-${crypto.randomUUID()}.jpg`
+  await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: 'image/jpeg' } })
+  return `${env.PUBLIC_ORIGIN}${mediaUrl(key)}`
+}
+
+/** Instagram, step 3: finish the R2 upload and hand its public URL to Instagram (with the post's cover, if any). Body: { key, uploadId, parts }. */
 releases.post('/:id/instagram/container', async (c) => {
   const id = c.req.param('id')
   const release = await loadRelease(c.env.DB, id)
@@ -389,6 +417,7 @@ releases.post('/:id/instagram/container', async (c) => {
       aiGenerated: options.aiGenerated !== false,
       audioName,
       coverAtSeconds: typeof options.coverAt === 'string' && options.coverAt ? Number(options.coverAt) : null,
+      coverUrl: await tempCover(c.env, id, target.postId),
       collaborators: instagramCollaborators(options.collaborators),
       trial: options.trial === 'manual' || options.trial === 'performance' ? options.trial : 'off',
     })

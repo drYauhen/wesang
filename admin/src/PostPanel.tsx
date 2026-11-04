@@ -15,6 +15,7 @@ import {
   parseTags,
   publicAtOnce,
   validateRelease,
+  VIDEO_COVER_PLATFORMS,
   type ClipKind,
   type FieldErrors,
   type OptionValues,
@@ -33,6 +34,7 @@ import { optionDefaults, optionSummary } from './postOptions'
 import { ReleaseHistory } from './ReleaseHistory'
 import { PostFinder } from './PostFinder'
 import { INFO_TIMEOUT, toasts } from './toasts'
+import { coverMismatch, VideoCoverChoice } from './VideoCoverChoice'
 import { VideoSourcePicker } from './VideoSourcePicker'
 import { labelFromVideo, postVideo, problemsFor, sourceIsShort, sourceName, sourceProblems } from './videoFacts'
 
@@ -106,6 +108,10 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const [errors, setErrors] = useState<FieldErrors>({})
   const [message, setMessage] = useState<string | null>(null)
   const [source, setSource] = useState<VideoSource | null>(null)
+  /** One of the video's covers to go with it (Drive file id); null: none, the platform's own frame. */
+  const [coverId, setCoverId] = useState<string | null>(post.coverFileId)
+  const takesCover = VIDEO_COVER_PLATFORMS.has(post.platform)
+  const sourceVideo = source?.kind === 'drive' ? source.video : null
   /** What the clip is: the template's closing line follows it. */
   const [clipKind, setClipKind] = useState<ClipKind>(post.clipKind ?? DEFAULT_CLIP_KIND)
   /** Chosen here: a video's name no longer guesses it. */
@@ -124,7 +130,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const shape = isDraft ? null : (post.remoteVideo ?? ownVideo ?? null)
   const isShort = post.platform === 'youtube' && (source ? sourceIsShort(source) : shape !== null && isYoutubeShort({ name: '', ...shape }) === true)
   /** A publish waiting for a second yes: it goes public at once, or the video does not fit. */
-  const [confirming, setConfirming] = useState<{ input: ReleaseInput; live: string | null; problems: string[] } | null>(null)
+  const [confirming, setConfirming] = useState<{ input: ReleaseInput; live: string | null; problems: string[]; cover: string | null } | null>(null)
   const [progress, setProgress] = useState<Progress | null>(null)
   const [history, setHistory] = useState<Release[]>([])
   const [historyVersion, setHistoryVersion] = useState(0)
@@ -227,6 +233,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   const isDirty =
     label.trim() !== post.label ||
     (isDraft && clipKind !== (post.clipKind ?? DEFAULT_CLIP_KIND)) ||
+    (isDraft && takesCover && coverId !== post.coverFileId) ||
     (isEditable && hook !== post.hook) ||
     (isEditable &&
     (title !== post.title ||
@@ -263,6 +270,8 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
    */
   function chooseSource(next: VideoSource | null) {
     setSource(next)
+    // A cover belongs to its video: another video (or a file from the computer) drops one it does not have.
+    if (next && coverId && !(next.kind === 'drive' && next.video.covers.some((cover) => cover.fileId === coverId))) setCoverId(null)
     // A video marked Teaser ("[Video, Teaser, 9x16]") is a teaser of the song, until the tab says otherwise.
     const kind = !kindChosen.current && next ? (/\bteaser\b/i.test(sourceName(next)) ? 'song-teaser' : DEFAULT_CLIP_KIND) : clipKind
     if (kind !== clipKind) setClipKind(kind)
@@ -347,6 +356,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
         options,
         label: label.trim(),
         ...(source ? { videoName: sourceName(source), videoFileId: source.kind === 'drive' ? source.video.fileId : null } : {}),
+        ...(takesCover ? { coverFileId: coverId } : {}),
         clipKind,
         hook,
         ...extra,
@@ -383,8 +393,9 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
     }
     const live = publicAtOnce(post.platform, result.value.targets[post.platform] ?? {})
     const problems = sourceProblems(source, post.platform)
-    if (live || problems.length > 0) {
-      setConfirming({ input: result.value, live, problems })
+    const cover = takesCover && sourceVideo && coverId ? coverMismatch(sourceVideo, coverId) : null
+    if (live || problems.length > 0 || cover) {
+      setConfirming({ input: result.value, live, problems, cover })
       return
     }
     await send(result.value, source)
@@ -854,6 +865,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
       {isDraft && (
         <>
           {visited && <VideoSourcePicker platform={post.platform} platformLabel={spec.label} videos={videos} value={source} onChange={chooseSource} isDisabled={isBusy} />}
+          {visited && takesCover && <VideoCoverChoice video={sourceVideo} platformLabel={spec.label} value={coverId} onChange={setCoverId} isDisabled={isBusy} />}
           {spec.note && <p className="editor-hint">{spec.note}</p>}
           {!isConnected && <p className="editor-error">Connect {spec.label} in Settings first.</p>}
         </>
@@ -903,7 +915,13 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
       )}
 
       <Modal
-        title={confirming?.live ? `Publish on ${spec.label} now?` : `Publish a video that does not fit ${spec.label}?`}
+        title={
+          confirming?.live
+            ? `Publish on ${spec.label} now?`
+            : confirming?.problems.length
+              ? `Publish a video that does not fit ${spec.label}?`
+              : 'Publish with a cover of other proportions?'
+        }
         isOpen={confirming !== null}
         onOpenChange={(isOpen) => !isOpen && setConfirming(null)}
       >
@@ -916,6 +934,11 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
                   ⚠ The video does not fit {spec.label}: {confirming.problems.join('; ')}. {spec.label} will likely refuse it.
                 </p>
               )}
+              {confirming.cover && (
+                <p className="editor-error">
+                  ⚠ The cover does not have the video&rsquo;s proportions: {confirming.cover}. {spec.label} may crop it or show it framed.
+                </p>
+              )}
               <div className="editor-actions">
                 <Button
                   onPress={() => {
@@ -924,7 +947,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
                     if (source) void send(input, source)
                   }}
                 >
-                  {confirming.problems.length > 0 ? 'Publish anyway' : 'Publish now'}
+                  {confirming.problems.length > 0 || confirming.cover ? 'Publish anyway' : 'Publish now'}
                 </Button>
                 {/* Cancel is the safe default. */}
                 <Button variant="secondary" autoFocus onPress={close}>

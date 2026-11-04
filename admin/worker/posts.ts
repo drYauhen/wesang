@@ -70,6 +70,7 @@ interface PostRow {
   label: string
   video_name: string | null
   video_file_id: string | null
+  cover_file_id: string | null
   remote_video: string | null
   clip_kind: string | null
   hook: string | null
@@ -97,6 +98,7 @@ const toPost = (row: PostRow): Post => ({
   label: row.label,
   videoName: row.video_name,
   videoFileId: row.video_file_id,
+  coverFileId: row.cover_file_id,
   remoteVideo: row.remote_video ? (JSON.parse(row.remote_video) as Post['remoteVideo']) : null,
   clipKind: isClipKind(row.clip_kind) ? row.clip_kind : null,
   hook: row.hook,
@@ -191,13 +193,13 @@ posts.post('/:id/posts', async (c) => {
   if (!(await isSong(db, id))) return fail(404, 'No such song.')
   const result = validatePostInput(platform, body)
   if (!result.ok) return fail(422, 'Invalid input', result.errors as Record<string, string>)
-  const { title, description, tags, options, label = '', videoName = null, videoFileId = null, clipKind = null, hook = null } = result.value
+  const { title, description, tags, options, label = '', videoName = null, videoFileId = null, coverFileId = null, clipKind = null, hook = null } = result.value
   const postId = crypto.randomUUID()
   await db
     .prepare(
-      'INSERT INTO posts (id, item_id, platform, label, title, description, tags, options, video_name, video_file_id, clip_kind, hook) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO posts (id, item_id, platform, label, title, description, tags, options, video_name, video_file_id, cover_file_id, clip_kind, hook) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     )
-    .bind(postId, id, platform, label, title, description, JSON.stringify(tags), JSON.stringify(options), videoName, videoFileId, clipKind, hook)
+    .bind(postId, id, platform, label, title, description, JSON.stringify(tags), JSON.stringify(options), videoName, videoFileId, coverFileId, clipKind, hook)
     .run()
   return c.json<{ post: Post }>({ post: (await loadPost(db, id, postId))! }, 201)
 })
@@ -437,12 +439,13 @@ posts.put('/:id/posts/:postId', async (c) => {
   }
   const result = validatePostInput(platform, body)
   if (!result.ok) return fail(422, 'Invalid input', result.errors as Record<string, string>)
-  const { title, description, tags, options, label, videoName, videoFileId, clipKind, hook } = result.value
+  const { title, description, tags, options, label, videoName, videoFileId, coverFileId, clipKind, hook } = result.value
   await db
     .prepare(
       `UPDATE posts SET title = ?, description = ?, tags = ?, options = ?, label = COALESCE(?, label),
          video_name = CASE WHEN ? THEN ? ELSE video_name END,
          video_file_id = CASE WHEN ? THEN ? ELSE video_file_id END,
+         cover_file_id = CASE WHEN ? THEN ? ELSE cover_file_id END,
          clip_kind = CASE WHEN ? THEN ? ELSE clip_kind END,
          hook = CASE WHEN ? THEN ? ELSE hook END, updated_at = ${NOW} WHERE id = ?`,
     )
@@ -456,6 +459,8 @@ posts.put('/:id/posts/:postId', async (c) => {
       videoName ?? null,
       videoFileId !== undefined ? 1 : 0,
       videoFileId ?? null,
+      coverFileId !== undefined ? 1 : 0,
+      coverFileId ?? null,
       clipKind !== undefined ? 1 : 0,
       clipKind ?? null,
       hook !== undefined ? 1 : 0,

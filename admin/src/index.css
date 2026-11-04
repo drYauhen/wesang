@@ -696,6 +696,25 @@ body {
   }
 }
 
+/* A post's video cover: the checkbox, then the chosen picture beside its choice. */
+.video-cover-choice {
+  display: grid;
+  gap: var(--ws-space-2);
+  min-width: 0;
+}
+
+.video-cover-picked {
+  display: flex;
+  align-items: end;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+
+.video-cover-select {
+  flex: 1;
+  min-width: 0;
+}
+
 /* A bound video with its covers below it (Videos block, Edit files…). */
 .video-bind {
   display: grid;

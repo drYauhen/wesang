@@ -99,6 +99,8 @@ export interface ReelsInput {
   audioName: string
   /** The cover frame; null: the first frame. */
   coverAtSeconds: number | null
+  /** A picture as the cover (the post's video cover, a public URL); wins over the frame. */
+  coverUrl: string | null
   collaborators: string[]
   trial: 'off' | 'manual' | 'performance'
 }
@@ -117,7 +119,8 @@ export async function createReelsContainer(env: Env, input: ReelsInput) {
     access_token: accessToken,
   }
   if (input.audioName) params.audio_name = input.audioName
-  if (input.coverAtSeconds !== null) params.thumb_offset = String(Math.round(input.coverAtSeconds * 1000))
+  if (input.coverUrl) params.cover_url = input.coverUrl
+  else if (input.coverAtSeconds !== null) params.thumb_offset = String(Math.round(input.coverAtSeconds * 1000))
   if (input.collaborators.length > 0) params.collaborators = JSON.stringify(input.collaborators)
   if (input.trial !== 'off') params.trial_params = JSON.stringify({ graduation_strategy: GRADUATION[input.trial] })
   const { id } = await graph<{ id: string }>(`${GRAPH}/${userId}/media`, form(params))

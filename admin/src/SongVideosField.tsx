@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Button, Checkbox, DialogTrigger, IconButton, MenuItem, Modal, MoreMenu, Thumbnail, Tooltip, TooltipTrigger, TruncatedText } from '@wesang/ui'
-import { aspectLabel, coversByName, type DriveImage, type DriveSongFolder, type DriveVideo, type SongVideosResponse } from '@wesang/shared'
-import { api, driveThumbnailUrl, type AdminItem } from './api'
+import { coversByName, type DriveImage, type DriveSongFolder, type DriveVideo, type SongVideosResponse } from '@wesang/shared'
+import { api, type AdminItem } from './api'
 import { ConfirmModal } from './ConfirmModal'
 import { coverIds, type PendingMedia } from './pendingMedia'
-import { compatibility, facts, fullName } from './videoFacts'
+import { compatibility, coverThumbnail, facts, fullName, pictureFacts } from './videoFacts'
 import { PlayVideoButton } from './VideoPlayer'
 
 /** ⚠ with the reasons when a file does not fit some platforms (from the compatibility registry). */
@@ -30,11 +30,6 @@ export function CompatibilityMark({ video }: { video: DriveVideo }) {
     </TooltipTrigger>
   )
 }
-
-/** A video cover's size and proportions ("2160 × 3840 · 9:16"). */
-const pictureFacts = (cover: DriveImage) => (cover.width && cover.height ? `${cover.width} × ${cover.height} · ${aspectLabel(cover.width, cover.height)}` : 'Drive has no size yet')
-
-const coverThumbnail = (cover: DriveImage) => driveThumbnailUrl({ fileId: cover.fileId, modifiedTime: cover.modifiedTime ?? '' })
 
 interface BindDialogProps {
   /** For the hint; a new song may have no title yet. */

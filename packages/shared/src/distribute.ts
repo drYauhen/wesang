@@ -508,6 +508,8 @@ export interface Post {
   videoName: string | null
   /** That video among the song's videos (its Drive file id), as chosen for the draft and sent; null = not known. */
   videoFileId: string | null
+  /** One of that video's covers (its Drive file id), picked to go with it; null = none (the platform's own frame). */
+  coverFileId: string | null
   /** The video as the platform reports it once out (YouTube: frame and length; never changes there); null = not read yet. */
   remoteVideo: RemoteVideo | null
   /** What the clip is (ours): the template's closing line follows it; null = not said (the whole song). */
@@ -566,11 +568,15 @@ export interface PostInput {
   label?: string
   videoName?: string | null
   videoFileId?: string | null
+  coverFileId?: string | null
   clipKind?: ClipKind | null
   hook?: string | null
 }
 
 export const POST_LABEL_MAX = 40
+
+/** The platforms a post's video cover goes to (Instagram: at publish, `cover_url`). YouTube and Facebook take one too, not built yet; TikTok takes none. */
+export const VIDEO_COVER_PLATFORMS: ReadonlySet<string> = new Set(['instagram'])
 
 /** A post's text and options as saved (a draft may be incomplete: completeness is checked on publish). */
 export function validatePostInput(platform: string, raw: unknown): Validation<PostInput> {
@@ -590,13 +596,14 @@ export function validatePostInput(platform: string, raw: unknown): Validation<Po
   if (label && label.length > POST_LABEL_MAX) errors.label = `At most ${POST_LABEL_MAX} characters.`
   const videoName = typeof data.videoName === 'string' ? data.videoName.slice(0, 300) : data.videoName === null ? null : undefined
   const videoFileId = typeof data.videoFileId === 'string' ? data.videoFileId.slice(0, 200) : data.videoFileId === null ? null : undefined
+  const coverFileId = typeof data.coverFileId === 'string' ? data.coverFileId.slice(0, 200) : data.coverFileId === null ? null : undefined
   const clipKind = isClipKind(data.clipKind) ? data.clipKind : data.clipKind === null ? null : undefined
   if (data.clipKind !== undefined && clipKind === undefined) errors.clipKind = 'Unknown kind of clip.'
   // A kind, or `none` (no hook); null = the song's first.
   const hook = typeof data.hook === 'string' && HOOK_KIND_ID.test(data.hook) ? data.hook : data.hook === null ? null : undefined
   if (data.hook !== undefined && hook === undefined) errors.hook = 'Unknown hook.'
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { title, description, tags, options, label, videoName, videoFileId, clipKind, hook } }
+  return { ok: true, value: { title, description, tags, options, label, videoName, videoFileId, coverFileId, clipKind, hook } }
 }
 
 /**

@@ -7,10 +7,12 @@ import {
   PLATFORM_REQUIREMENTS,
   requirementsFor,
   videoProblems,
+  type DriveImage,
   type DriveVideo,
   type Post,
   type SongVideo,
 } from '@wesang/shared'
+import { driveThumbnailUrl } from './api'
 import type { LocalFacts, VideoSource } from './deliver'
 
 // What a Drive video is, in words, and what does not fit where (from the compatibility registry).
@@ -114,3 +116,10 @@ export function compatibility(video: DriveVideo): Array<{ platform: string; prob
 /** A post's video among the song's videos: by its Drive id, or — older posts — by the name it was saved with. */
 export const postVideo = (post: Post, videos: SongVideo[]) =>
   videos.find((video) => video.fileId === post.videoFileId) ?? (post.videoName ? videos.find((video) => fullName(video) === post.videoName) : undefined)
+
+/** A picture's size and proportions ("2160 × 3840 · 9:16"). */
+export const pictureFacts = (picture: DriveImage) =>
+  picture.width && picture.height ? `${picture.width} × ${picture.height} · ${aspectLabel(picture.width, picture.height)}` : 'Drive has no size yet'
+
+/** Drive's small picture of a video cover. */
+export const coverThumbnail = (cover: DriveImage) => driveThumbnailUrl({ fileId: cover.fileId, modifiedTime: cover.modifiedTime ?? '' })
