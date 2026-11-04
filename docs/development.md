@@ -11,7 +11,6 @@ Technical reminders for working on the code.
 ## Workers
 
 - **Subrequests (Workers Free plan):** at most 50 per invocation, and D1, R2 and Drive calls all count (paid: 10,000). A request or cron step that touches many songs, files or pages either caps its work (`readSubmissionDays`: 10 a pass) or hands the rest to the queue `admin-jobs` (`admin/worker/jobs.ts`, an invocation of its own: `songs.json` after the MCP tools and the daily pass, codes found by themselves). Running out fails with "Too many subrequests by single Worker invocation".
-
 - **Google's transient answers** (429, 5xx — Drive's "Unknown Error." is a 500; seen when an agent ran three tools at once) are asked again up to twice with a short pause (`googleFetch` in `admin/worker/drive/google-drive.ts`). Each retry is a subrequest.
 
 ## Local dev
