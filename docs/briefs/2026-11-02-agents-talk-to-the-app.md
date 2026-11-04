@@ -50,4 +50,5 @@ Rules for the tools:
 4. ✅ The HyperFollow step closed by the agent itself: `load_package_links` (the package's new links in, their pages read), and both tools have `songs.json` written after (since Nov 4 through the queue `admin-jobs`).
 5. ✅ (2026-11-03) A new song from its folder: `check_song_folder`, `create_song_from_folder` — the agent that prepared the folder and the release creates the song itself.
 6. ✅ (2026-11-04) Find codes: by itself after the daily pass and after `create_song_from_folder` (level 1), and the tool `find_codes` (level 2); it asks the stores as soon as it takes the codes. A separate `check_stores` is not needed so far: the daily pass asks every day until the release is everywhere.
-7. Then Codex and Antigravity with the same token; the Claude app (OAuth).
+7. ✅ (by 2026-11-04) The Claude desktop app: a custom connector to `https://admin.wesang.workers.dev/mcp`; connecting opens the browser (Claude's Connect, sometimes Cloudflare Access's login), Eugene signs in, and the app's calls carry Access's JWT with his email — `requireAgent` lets the admin in, no code was needed. Its calls are logged as Eugene's (`caller` = his email), not told apart from his own.
+8. Then Codex and Antigravity with the service token.
