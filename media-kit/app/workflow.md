@@ -8,6 +8,16 @@ What has to happen in the We Sang app after something is done outside it (by Eug
 
 Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `check_link_page`, `load_package_links`, `find_codes`, `check_song_folder`, `create_song_from_folder`) does what its tools can instead of asking Eugene to press it; the tools that change something have `songs.json` written right after (within a minute; its `updatedAt` tells when). **If the server is not available or a call fails, do not skip the step and do not work around it:** tell Eugene what failed (the error as given), so the connection can be fixed; until then the step stays his, in the app. To see what is still open, read `_WeSang/songs.json` (see the end).
 
+## The app first (Eugene, 2026-11-04)
+
+The app is being built and tested now, and agents are its first users: **every gap an agent meets is a bug or a missing feature to find, not something to get around.**
+
+- **Whatever the app knows or can find, take it through the app.** A song's state, its release codes, its stores, its link pages: `song_status` (or `songs.json`) first, then the tool that does the job (`find_codes`, `check_link_page`, `load_package_links`…). Not from the web, a store's site or a dashboard (DistroKid, Deezer, HyperFollow) when the app has a tool for it.
+- **When the app cannot do it, stop and discuss it with Eugene before any other step.** A tool missing, a call failing, an answer that looks wrong or stale, a job no tool covers: say what was needed, which tool, and what happened (the error as given). Go another way (the browser, a manual step) only after Eugene says so. A silent workaround hides the bug the testing is for.
+- **A tool named in these docs but missing from the agent's tools:** the session holds an old tool list. Say so: Eugene reconnects the connector (the server may already have it), or a new chat picks it up.
+- **The browser stays for what lies outside the app by design:** filling the DistroKid and SoundCloud upload forms, editing HyperFollow pages. Their results go back through the app (the package, then `load_package_links`, `check_link_page`, `find_codes`).
+- Seen 2026-11-04: `find_codes` was in these docs but not in the agent's session; the agent read the ISRC from DistroKid's release page instead of stopping. After the connector was reconnected, `find_codes` took the codes in one call, and it also found the release on Deezer, which `songs.json` from the morning still listed as missing.
+
 The app's daily pass runs at 06:40 UTC: the due HyperFollow pages are read, new songs' packages are read for the day their release was submitted, the stores are asked about the releases, the songs' missing pages are searched, then `songs.json` is written. So whatever the pass picks up is in `songs.json` the same morning.
 
 A work in progress: steps are added as they come up. A step not listed here: ask Eugene, then add it.
