@@ -58,7 +58,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
 
 The package fills the song's record in the app; every platform's post is built from that record:
 
-- the description goes inside each platform's template (set in the app, per platform), which adds the title where the platform has no title field (TikTok, Instagram, Facebook), the song's links where they are clickable (YouTube) — elsewhere a closing line that invites to the profile, whose links lead to every platform (by default `Full songs and more videos — links to all platforms in my profile.`; set per kind of clip in the app, chosen per post) —, and the hashtags; so the description never says what the clip is (a song, a teaser, a video);
+- the description goes inside each platform's template (set in the app), which adds the title where the platform has no title field (TikTok, Instagram, Facebook), the song's links where they are clickable (YouTube) or else a closing line inviting to the profile (per kind of clip, chosen per post), and the hashtags; so the description never carries links or calls to action, and never says what the clip is;
 - the title takes the post's hook (by default the song's first) through the platform's title template, by default `{title} — {hook}`: `Faster Than Light — 70s retro pop`; it is YouTube's title, and the first line of a caption elsewhere; a post may choose another hook, or none;
 - the title, where a template puts it at the top of a caption, is ended like a sentence (`Starlight` → `Starlight.`; `Why?`, `And then…` stay);
 - tags become `#Hashtags` at the end of the text on every platform — YouTube too, videos and Shorts, where they also fill its tags field: words joined, each capitalised, anything but letters and digits removed (`progressive rock` → `#ProgressiveRock`; `7/8` → `#78`);
@@ -128,7 +128,7 @@ Where the song lives that the app does not publish to itself: a page someone mad
 - `links`: each published post (YouTube, TikTok, Instagram, Facebook, HyperFollow, SoundCloud): `platform`, `url`, `label` (which clip, when there are several), `visibility` as last checked (`public`, `private`, `unlisted`, `gone`…) and when, `publishedAt`; for the platforms the app publishes to, the texts as published — `title` (YouTube's; elsewhere the title is the caption's first line), `description` (the whole caption), `tags`, `hook` (the hook's kind the title uses); for a read page (HyperFollow), `page`: its video, bio and store links when last read, and `storesSeen`: when a store's link first turned up after an earlier reading lacked it. Then the song's other links for the site (`platform`, `url`).
 - `attention`: what should have happened by now and did not, `{ kind, message }` (see [workflow.md](workflow.md) → Reading what is still open); absent = nothing.
 - A field with nothing to say is left out. New fields may be added (the same `version`); `version` changes only when a field changes its meaning or goes.
-- Written once a day (after the app's daily pass: the HyperFollow pages, the stores) and on request in the app or by an agent's tool, only when something changed.
+- Written after the app's daily pass, after an agent's tool changed something (within a minute), and on request in the app — only when something changed.
 
 ## Hooks
 

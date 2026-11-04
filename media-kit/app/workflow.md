@@ -31,7 +31,7 @@ The automation works best when a song moves along one chain, each link before th
 3. **The song created in the app** from its folder (below): from then on the app follows it by itself — its HyperFollow and SoundCloud pages, the stores, Attention when something is late — and `songs.json` has it.
 4. **Then everything else**: SoundCloud, finishing the HyperFollow page (when Attention says `page-ready`), the posts on the platforms.
 
-**For an agent, before any step of the chain** (a SoundCloud upload, a HyperFollow edit, a post…): check that the links before it are there — `check_song_folder` for the folder and whether the song is in the app, `song_status` once it is (or `songs.json`). If one is missing, say so plainly before going on: "all set, but the folder has no video", "the song is not in the app yet: create it first?". **It is not a blocker:** Eugene may skip a link on purpose (no video yet is fine) — then go on as asked. What matters is that nothing is skipped without being said, so the chain stays clear instead of steps done out of order (a SoundCloud upload for a song the app does not know, content that is not ready).
+**For an agent, before any step of the chain** (a SoundCloud upload, a HyperFollow edit, a post…): check the links before it — `check_song_folder` (the folder, and whether the song is in the app), `song_status` once it is. If one is missing, say so plainly before going on ("all set, but the folder has no video"; "the song is not in the app yet: create it first?"). **Not a blocker:** Eugene may skip a link on purpose; nothing is skipped without being said.
 
 ## A song's folder ready (package, video, cover)
 
@@ -67,7 +67,6 @@ The automation works best when a song moves along one chain, each link before th
 ## A song's cover made or replaced (`[Cover]`)
 
 - **Required:** the app does not take a new `[Cover]` by itself (only a song created from its folder gets one). An agent connected to the app calls `take_cover` with the song's title **when Eugene asks** (it replaces the app's cover; `file` picks one of several); otherwise Eugene uploads it on the song's We Sang tab (Cover).
-- Seen 2026-11-04: Off Duty (a YouTube thumbnail, 1280 × 720), Mr. Handyman (300 × 400) and Promise Me the Moon (none) had a `[Cover]` in their folders the app had not taken.
 
 ## Video covers made (`[CoverVideo, 9x16]`…)
 
@@ -82,7 +81,7 @@ The automation works best when a song moves along one chain, each link before th
 
 ## A release out (ISRC and UPC exist)
 
-- **By itself:** the app looks for the codes of a song that is out (a submission day or a HyperFollow page) on Deezer — every morning, and right after an agent creates the song — and takes them when one release answers, then asks the stores. The daily pass then asks the stores (Deezer, Apple Music) every day until the release is in both, then once a month; `release.stores` and the facts are in `songs.json` the same morning. Until the codes are there, the song's `release` in `songs.json` is `null`, and nothing filled in from it (SoundCloud's form) has the store facts.
+- **By itself:** the app looks for a released song's codes on Deezer (every morning, and right after an agent creates the song) and takes them when one release answers; then it asks the stores (Deezer, Apple Music) daily until the release is in both, then monthly. Until the codes are there, `release` in `songs.json` is `null` (and a SoundCloud form has no store facts).
 - **Not to wait for the morning:** an agent connected to the app calls `find_codes` with the song's title (it answers with the song's `release` as of now); without one, Eugene presses **Find codes → Use these → Save** on the song's We Sang tab.
 - **Required only when several releases answer** (the codes are not taken then, `find_codes` says so): Eugene picks them in the app, as above.
 - **Good practice:** **Check the stores** right after a manual Save: the song's page shows the stores at once.
