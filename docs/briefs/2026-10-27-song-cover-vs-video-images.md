@@ -1,6 +1,6 @@
 # Song cover vs video images
 
-Status: **draft** (thinking; nothing to build yet)
+Status: **done** (2026-11-04, audit with Eugene) — the split holds and lives elsewhere now: the song cover is the folder's square `[Cover]` (media-kit/app/contract.md; stored at 1024 px; an existing song takes it by `take_cover`), video covers are `[CoverVideo, <aspect>]` in the library (Drive `_WeSang/docs/images.md`), the app's use of them is the next step. What the public site shows: [open-questions.md](../open-questions.md) (the site waits). Kept for the record.
 
 ## The idea
 
