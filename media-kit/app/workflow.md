@@ -12,11 +12,16 @@ The app's daily pass runs at 06:40 UTC: the due HyperFollow pages are read, new 
 
 A work in progress: steps are added as they come up. A step not listed here: ask Eugene, then add it.
 
-## The usual order for a new song
+## The healthy order for a new song
 
-1. **The song's folder in the library**: the package (description, tags, hooks), at least one video, the `[Cover]` ([song-folder.md](../docs/song-folder.md), [song-package.md](../docs/song-package.md)).
-2. **The release submitted to DistroKid**, and its day written into the package (below).
+The automation works best when a song moves along one chain, each link before the next:
+
+1. **The song's folder in the library, complete**: the package (description, tags, hooks), at least one video, the `[Cover]` ([song-folder.md](../docs/song-folder.md), [song-package.md](../docs/song-package.md)).
+2. **The release submitted to DistroKid** — always the first step outward —, and its day written into the package (below).
 3. **The song created in the app** from its folder (below): from then on the app follows it by itself — its HyperFollow and SoundCloud pages, the stores, Attention when something is late — and `songs.json` has it.
+4. **Then everything else**: SoundCloud, finishing the HyperFollow page (when Attention says `page-ready`), the posts on the platforms.
+
+**For an agent, before any step of the chain** (a SoundCloud upload, a HyperFollow edit, a post…): check that the links before it are there — `check_song_folder` for the folder and whether the song is in the app, `song_status` once it is (or `songs.json`). If one is missing, say so plainly before going on: "all set, but the folder has no video", "the song is not in the app yet: create it first?". **It is not a blocker:** Eugene may skip a link on purpose (no video yet is fine) — then go on as asked. What matters is that nothing is skipped without being said, so the chain stays clear instead of steps done out of order (a SoundCloud upload for a song the app does not know, content that is not ready).
 
 ## A song's folder ready (package, video, cover)
 
