@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BrandIcon, Button, FilterChip, Icon, MenuItem, MenuSection, MenuSeparator, MoreMenu, SortableList, SplitButton } from '@wesang/ui'
+import { BrandIcon, Button, FilterChip, Icon, MenuItem, MenuSection, MenuSeparator, MoreMenu, SearchField, SortableList, SplitButton } from '@wesang/ui'
 import { LINK_PLATFORMS, SONG_SOURCES, youtubeVideoId, type PostReach } from '@wesang/shared'
 import { api, titleOf, type AdminItem } from './api'
 import { ConfirmModal } from './ConfirmModal'
 import { LinkPagesCheck } from './LinkPagesCheck'
 import { NewSongDialog } from './NewSongDialog'
-import { FILTER_PLATFORMS, matchesFilter, whyNotPublic, type ReachFilter } from './songFilters'
+import { FILTER_PLATFORMS, matchesFilter, titleMatches, whyNotPublic, type ReachFilter } from './songFilters'
 import { SongSummary } from './SongSummary'
 
 interface ItemsPageProps {
   items: AdminItem[]
-  /** The quick filters (kept in the URL). */
+  /** The quick filters and the title search (both kept in the URL). */
   filter: ReachFilter
-  onFilterChange: (filter: ReachFilter) => void
+  query: string
+  onViewChange: (next: { filter?: ReachFilter; query?: string }) => void
   onItemsChange: (items: AdminItem[]) => void
 }
 
@@ -21,7 +22,7 @@ interface ItemsPageProps {
  * The songs list. Editing and importing are their own routes (see routes.tsx). Profiles (the project's own accounts)
  * are not listed: they will be links in Settings → Profiles (see docs/ideas.md).
  */
-export function ItemsPage({ items, filter, onFilterChange, onItemsChange }: ItemsPageProps) {
+export function ItemsPage({ items, filter, query, onViewChange, onItemsChange }: ItemsPageProps) {
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   // The item asked about stays while the modal closes (its title must not blink).
@@ -42,7 +43,9 @@ export function ItemsPage({ items, filter, onFilterChange, onItemsChange }: Item
   const readPlatforms = LINK_PLATFORMS.filter((spec) => spec.reads && reach?.some((post) => post.platform === spec.id))
   const [checkingPages, setCheckingPages] = useState<string | null>(null)
   const filtering = Object.keys(filter).length > 0
-  const visible = filtering ? (reach ? songs.filter((song) => matchesFilter(reach, song.id, filter)) : []) : songs
+  const searching = query.trim() !== ''
+  const found = searching ? songs.filter((song) => titleMatches(titleOf(song), query)) : songs
+  const visible = filtering ? (reach ? found.filter((song) => matchesFilter(reach, song.id, filter)) : []) : found
   const notPublicOn = Object.keys(filter).filter((platform) => filter[platform] === 'is-not')
   const missingFrames = items.filter(
     (item) => item.frameKeys.length === 0 && item.links.some((link) => youtubeVideoId(link.url)),
@@ -117,6 +120,15 @@ export function ItemsPage({ items, filter, onFilterChange, onItemsChange }: Item
   return (
     <section className="page">
       <div className="page-toolbar">
+        {/* Narrows the list as you type (with the quick filters). */}
+        <SearchField
+          label="Find a song"
+          isLabelHidden
+          placeholder="Find a song"
+          value={query}
+          onChange={(next) => onViewChange({ query: next })}
+          className="song-search"
+        />
         <div className="song-filters" role="group" aria-label="Quick filters">
           {FILTER_PLATFORMS.map((platform) => (
             <FilterChip
@@ -124,7 +136,7 @@ export function ItemsPage({ items, filter, onFilterChange, onItemsChange }: Item
               value={filter[platform.id] ?? 'any'}
               onChange={(value) => {
                 const rest = Object.fromEntries(Object.entries(filter).filter(([id]) => id !== platform.id))
-                onFilterChange(value === 'any' ? rest : { ...rest, [platform.id]: value })
+                onViewChange({ filter: value === 'any' ? rest : { ...rest, [platform.id]: value } })
               }}
               labels={{ any: platform.label, is: `Public on ${platform.label}`, 'is-not': `Not public on ${platform.label}` }}
               icon={<BrandIcon brand={platform.id} />}
@@ -186,10 +198,10 @@ export function ItemsPage({ items, filter, onFilterChange, onItemsChange }: Item
 
       {error && <p className="editor-error" role="alert">{error}</p>}
 
-      {filtering && (
+      {(filtering || searching) && (
         <p className="song-filters-summary editor-hint" role="status">
-          {reach ? `${visible.length} of ${songs.length} songs` : 'Reading the posts…'}
-          <Button variant="secondary" onPress={() => onFilterChange({})}>
+          {!filtering || reach ? `${visible.length} of ${songs.length} songs` : 'Reading the posts…'}
+          <Button variant="secondary" onPress={() => onViewChange({ filter: {}, query: '' })}>
             Show all
           </Button>
         </p>
@@ -200,8 +212,10 @@ export function ItemsPage({ items, filter, onFilterChange, onItemsChange }: Item
         items={visible}
         getTextValue={(item) => titleOf(item)}
         onReorder={reorder}
-        renderEmptyState={() => <p className="editor-hint">{filtering ? (reach ? 'No song matches the filters.' : '') : 'Nothing here yet.'}</p>}
-        dependencies={[reach, filter]}
+        renderEmptyState={() => (
+          <p className="editor-hint">{filtering && !reach ? '' : filtering || searching ? 'No song matches.' : 'Nothing here yet.'}</p>
+        )}
+        dependencies={[reach, filter, query]}
       >
         {(item) => (
           <>

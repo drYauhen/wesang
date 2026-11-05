@@ -10,6 +10,7 @@ import { postName } from './postOptions'
 import { RefreshDraftsButton } from './RefreshDrafts'
 import { UnsavedGuard } from './UnsavedGuard'
 import { SongStatsButton } from './SongStatsDialog'
+import { titleMatches } from './songFilters'
 import { SongSummary } from './SongSummary'
 
 /** Tab of the song's own record: how it shows on the We Sang site. */
@@ -146,6 +147,7 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
             aria-label={`${titleOf(song)}: switch to another song`}
             className="song-switch"
             popoverClassName="song-switch-menu"
+            search={{ label: 'Find a song', filter: titleMatches }}
             disabledKeys={[song.id]}
             onAction={(key) => navigate(`/items/${String(key)}`)}
           >

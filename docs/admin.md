@@ -36,6 +36,7 @@ A song (`items.kind = 'song'`) is the core record of one piece of music: title, 
 
 - A row (`SongSummary.tsx`, also the song switcher's item): small cover, title (one link; muted when hidden), 👁 when on the site, the platforms' icons, ⋯ with **Hidden on the site** (a toggle) and Delete….
 - Publish / hide: `items.is_published`. A hidden song may have no title ("Untitled song"); publishing needs one (`PUT /api/items/:id/published` answers 409). The public API returns published items only. Manual new items default to published; songs from a platform or a folder start hidden.
+- **Find a song** (`SearchField`, `titleMatches` in `songFilters.ts`): narrows the list as you type, by the title (case, accents, punctuation aside), with the quick filters; kept in the URL (`?q=`). The song switcher (the song page's title) has the same field at its top (`MenuButton` `search`): it takes the focus, Enter opens the first match.
 - **Quick filters** (`songFilters.ts`, `FilterChip`): a chip per publishing platform and per link platform; a press steps off → **Not public on X** → **Public on X** → off; several combine; kept in the URL (`?not-public=youtube&public=instagram`). "Public" = a post there is public as the platform last said (`postVisibility`: `posts.visibility` from a check or the statistics run, else what we sent); anything else is "not public", and each row says why. Reads `GET /api/post-reach` (no platform calls). Drag still works when filtered.
 
 ### The song's editor

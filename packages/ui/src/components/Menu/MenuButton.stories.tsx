@@ -30,3 +30,15 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 export const Primary: Story = { args: { variant: 'primary', label: '+ Platform' } }
 export const WithDisabledItem: Story = { args: { disabledKeys: ['tiktok'] } }
+/** A long menu narrowed as you type: the field takes the focus when it opens; arrows and Enter pick, Escape clears then closes. */
+export const WithSearch: Story = {
+  args: {
+    label: 'Switch song',
+    search: { label: 'Find a song' },
+    children: ['One Yes', 'Off Duty', 'Mr. Handyman', 'Promise Me the Moon', 'The Strongest Chains', 'On My Guest List'].map((title) => (
+      <MenuItem key={title} id={title} textValue={title}>
+        {title}
+      </MenuItem>
+    )),
+  },
+}

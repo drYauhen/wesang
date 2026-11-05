@@ -1,5 +1,5 @@
 import type { FilterChipValue } from '@wesang/ui'
-import { DISTRIBUTION_PLATFORMS, LINK_PLATFORMS, VISIBILITY_LABELS, type PostReach, type PostVisibility } from '@wesang/shared'
+import { DISTRIBUTION_PLATFORMS, LINK_PLATFORMS, songSlug, VISIBILITY_LABELS, type PostReach, type PostVisibility } from '@wesang/shared'
 
 // The songs list's quick filters: per platform, "public there" or "not public there" (viewers cannot see it:
 // not posted, a draft, private / unlisted / scheduled, waiting in an inbox, deleted…). Several combine (all must
@@ -49,3 +49,9 @@ export function whyNotPublic(reach: PostReach[], itemId: string, platform: strin
 
 export const matchesFilter = (reach: PostReach[], itemId: string, filter: ReachFilter) =>
   Object.entries(filter).every(([platform, value]) => isPublicOn(reach, itemId, platform) === (value === 'is'))
+
+/** A song's title against what was typed to find it: case, accents and punctuation aside ("one y" finds One Yes). */
+export function titleMatches(title: string, query: string): boolean {
+  const typed = songSlug(query)
+  return typed === '' || songSlug(title).includes(typed)
+}

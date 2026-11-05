@@ -26,11 +26,17 @@ function useUpsert() {
 export function ItemsRoute() {
   const { items, setItems } = useAdmin()
   const [params, setParams] = useSearchParams()
+  const filter = readFilter(params)
+  const query = params.get('q') ?? ''
   return (
     <ItemsPage
       items={items}
-      filter={readFilter(params)}
-      onFilterChange={(filter) => setParams(writeFilter(filter), { replace: true })}
+      filter={filter}
+      query={query}
+      onViewChange={(next) => {
+        const q = next.query ?? query
+        setParams({ ...writeFilter(next.filter ?? filter), ...(q ? { q } : {}) }, { replace: true })
+      }}
       onItemsChange={(next) => setItems(() => next)}
     />
   )

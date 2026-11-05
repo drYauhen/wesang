@@ -1,0 +1,34 @@
+.ws-search-box {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+
+.ws-search-icon {
+  position: absolute;
+  inset-inline-start: var(--ws-space-3);
+  color: var(--ws-text-muted);
+  pointer-events: none;
+}
+
+.ws-search-input {
+  padding-inline: calc(var(--ws-space-3) + 1em + var(--ws-space-2)) calc(28px + var(--ws-space-2));
+
+  /* The browser's own clear button: ours is the one shown. */
+  &::-webkit-search-cancel-button {
+    appearance: none;
+  }
+}
+
+.ws-search-clear {
+  position: absolute;
+  inset-inline-end: var(--ws-space-1);
+  width: 28px;
+  height: 28px;
+}
+
+/* Nothing to clear. */
+.ws-search-field[data-empty] .ws-search-clear {
+  display: none;
+}

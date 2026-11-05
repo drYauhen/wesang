@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-import { Popover as AriaPopover, type Key, type PopoverProps as AriaPopoverProps } from 'react-aria-components'
+import { Autocomplete, Popover as AriaPopover, useFilter, type Key, type PopoverProps as AriaPopoverProps } from 'react-aria-components'
 import { cx } from '../../utils/cx'
 import { Button } from '../Button'
+import { SearchField } from '../SearchField'
 import { Menu, MenuTrigger } from './Menu'
 
 export interface MenuButtonProps {
@@ -19,10 +20,25 @@ export interface MenuButtonProps {
   className?: string
   /** On the menu's popover (e.g. a wider menu for long rows). */
   popoverClassName?: string
+  /**
+   * A field at the menu's top that narrows the items as you type (by each item's `textValue`), for a long menu.
+   * `filter`: whether an item's text matches what was typed; default: contains it, case and accents aside.
+   */
+  search?: { label: string; filter?: (textValue: string, inputValue: string) => boolean }
 }
 
 /** A button that opens a menu of actions. */
-export function MenuButton({ label, children, onAction, variant = 'secondary', isDisabled, disabledKeys, placement = 'bottom start', className, popoverClassName, ...rest }: MenuButtonProps) {
+export function MenuButton({ label, children, onAction, variant = 'secondary', isDisabled, disabledKeys, placement = 'bottom start', className, popoverClassName, search, ...rest }: MenuButtonProps) {
+  const { contains } = useFilter({ sensitivity: 'base' })
+  const menu = (
+    <Menu
+      onAction={onAction}
+      disabledKeys={disabledKeys}
+      renderEmptyState={search ? () => <p className="ws-menu-empty">Nothing matches.</p> : undefined}
+    >
+      {children}
+    </Menu>
+  )
   return (
     <MenuTrigger>
       <Button variant={variant} isDisabled={isDisabled} aria-label={rest['aria-label']} className={className}>
@@ -32,9 +48,14 @@ export function MenuButton({ label, children, onAction, variant = 'secondary', i
         </svg>
       </Button>
       <AriaPopover placement={placement} offset={4} className={cx('ws-menu-popover', popoverClassName)}>
-        <Menu onAction={onAction} disabledKeys={disabledKeys}>
-          {children}
-        </Menu>
+        {search ? (
+          <Autocomplete filter={search.filter ?? contains}>
+            <SearchField label={search.label} isLabelHidden placeholder={search.label} autoFocus className="ws-menu-search" />
+            {menu}
+          </Autocomplete>
+        ) : (
+          menu
+        )}
       </AriaPopover>
     </MenuTrigger>
   )
