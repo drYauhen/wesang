@@ -294,10 +294,19 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
    * Another hook: a quick edit of the title — it is rewritten at once (the title field, or the title line of a caption),
    * whatever was typed there. Saved with the post: Save draft, or Update for a post that went out (only while editing).
    */
+  const titleTemplate = settings?.templates[templateKey(post.platform, isShort)]?.title ?? TITLE_TEMPLATE_DEFAULT
+  const chosenHook = hook ?? song.hooks[0]?.kind ?? NO_HOOK
+  /**
+   * The hook the title field actually has: the choice, unless the title is another hook's (a draft made before the song
+   * had hooks is the bare title) — so picking the hook it lacks rewrites it. A title edited by hand shows the choice.
+   */
+  const shownHook =
+    !spec.text.title || title === renderTitle(titleTemplate, song.title, postHook(song.hooks, hook))
+      ? chosenHook
+      : ([...song.hooks.map((entry) => entry.kind), NO_HOOK].find((kind) => title === renderTitle(titleTemplate, song.title, postHook(song.hooks, kind))) ?? chosenHook)
   function chooseHook(next: string) {
-    const template = settings?.templates[templateKey(post.platform, isShort)]?.title ?? TITLE_TEMPLATE_DEFAULT
-    const before = renderTitle(template, song.title, postHook(song.hooks, hook))
-    const after = renderTitle(template, song.title, postHook(song.hooks, next))
+    const before = renderTitle(titleTemplate, song.title, postHook(song.hooks, hook))
+    const after = renderTitle(titleTemplate, song.title, postHook(song.hooks, next))
     setHook(next)
     if (spec.text.title) {
       setTitle(after)
@@ -681,7 +690,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
             ...(hook && hook !== NO_HOOK && !song.hooks.some((entry) => entry.kind === hook) ? [{ id: hook, label: `${hook} (not in the song any more)` }] : []),
             { id: NO_HOOK, label: 'No hook: the title alone' },
           ]}
-          value={hook ?? song.hooks[0]?.kind ?? NO_HOOK}
+          value={shownHook}
           isDisabled={isBusy || !isEditable}
           onChange={chooseHook}
         />
