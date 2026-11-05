@@ -6,6 +6,7 @@ import { LINK_PLATFORMS, pageReading, songSlug, type Post } from '@wesang/shared
 import { requireAgent, type AgentVariables } from './access.ts'
 import { songsRegistry } from './drive/songs-registry.ts'
 import { coverFromFolder, createSongFromFolder, songFolderReport } from './drive/new-song.ts'
+import { applyPackageLoad, planPackageLoad } from './drive/package-load.ts'
 import { applyPackageLinks, bindVideoCoversByName } from './drive/songs.ts'
 import { queueFindCodes, queueFindTracks, queueSongsRegistry } from './jobs.ts'
 import { checkAndRecord, songLinkPosts } from './posts.ts'
@@ -14,7 +15,8 @@ import { findMissingCodes, findMissingTracks } from './release.ts'
 /**
  * The agents' way into the admin (MCP, Streamable HTTP, stateless: a server per request, JSON answers): the same
  * actions as the admin's buttons, over the same code. Reading, refreshing, adding links from a package, creating a song
- * from its folder (hidden from the site): nothing published, replaced or removed. A tool that changes what the app knows has
+ * from its folder (hidden from the site): nothing published or removed, nothing replaced but by load_package (after
+ * Eugene saw it) and take_cover (on his request). A tool that changes what the app knows has
  * `_WeSang/songs.json` written after it (within seconds), so the library sees it and the agent can finish a step itself. See docs/briefs/2026-11-02-agents-talk-to-the-app.md.
  */
 export const mcp = new Hono<{ Bindings: Env; Variables: AgentVariables }>()
@@ -123,6 +125,49 @@ function server(env: Env, caller: string, isLocal: boolean) {
         differsFromTheApp: result.changed.map((platform) => `${platform}: the package has another link than the app; Eugene replaces it in the app (Load from the package → Links) if it is right.`),
         nothingNew: added.length === 0 && result.changed.length === 0,
         songsJson: added.length > 0 ? await registryAfter(env, isLocal, caller) : 'unchanged',
+      })
+    },
+  )
+
+  server.registerTool(
+    'load_package',
+    {
+      description:
+        "Loads the song's package (<Song>.json) into the app, as Load from the package then Refresh drafts do in the admin: the song's description, tags, languages and hooks (fields the package leaves out stay), then every draft whose text the new song changes — drafts edited by hand too (marked handEdited: the write replaces those edits). Sent and published posts are never touched; the title is only reported (titleInPackage: Eugene renames in the app); the package's new links are added, as load_package_links does. Two steps: without apply it only shows the changes (from → to) and a fingerprint — show them to Eugene; with apply and that fingerprint (after his yes) it writes them, refusing if anything changed since. keepDrafts leaves drafts as they are (a platform, a draft's name or post id). Answers the old values too. A draft open in the admin with unsaved edits would overwrite this on its Save: say so.",
+      inputSchema: {
+        song: z.string().describe("The song's title"),
+        apply: z.boolean().optional().describe('Write what was shown (needs fingerprint). Default: only show.'),
+        fingerprint: z.string().optional().describe('From the answer that showed the changes'),
+        keepDrafts: z.array(z.string()).optional().describe('Drafts to leave as they are: a platform (tiktok), a draft name or a post id'),
+      },
+    },
+    async ({ song, apply, fingerprint, keepDrafts }) => {
+      const found = await findSong(env.DB, song)
+      if (typeof found === 'string') return fail(found)
+      if (!apply) {
+        const plan = await planPackageLoad(env, found.id)
+        if (typeof plan === 'string') return fail(`"${found.title}": ${plan}`)
+        const nothing = plan.fields.length === 0 && plan.drafts.length === 0 && !plan.links.some((link) => link.change === 'new')
+        return json({ ...plan, nothingToLoad: nothing })
+      }
+      if (!fingerprint) return fail('apply needs the fingerprint of the answer that showed the changes: call without apply first.')
+      const result = await applyPackageLoad(env, found.id, fingerprint, keepDrafts ?? [], caller)
+      if (!result.ok) return fail(`"${found.title}": ${result.error}`)
+      const links = await applyPackageLinks(env, found.id, [], caller)
+      const added = []
+      if (links.ok) for (const post of links.posts) added.push(await checkPage(env, post))
+      console.log(JSON.stringify({ message: 'MCP: package loaded', caller, song: found.title, fields: result.plan.fields.map((field) => field.field), drafts: result.drafts, links: added.map((page) => page.platform) }))
+      const changed = result.plan.fields.length > 0 || result.drafts.length > 0 || added.length > 0
+      return json({
+        song: found.title,
+        fields: result.plan.fields,
+        draftsWritten: result.drafts,
+        draftsKept: result.kept,
+        draftsRefused: result.refused,
+        oldDrafts: result.plan.drafts.filter((draft) => result.drafts.includes(draft.name)).map((draft) => ({ name: draft.name, was: Object.fromEntries(draft.changes.map((change) => [change.field, change.from])) })),
+        linksAdded: added,
+        titleInPackage: result.plan.titleInPackage,
+        songsJson: changed ? await registryAfter(env, isLocal, caller) : 'unchanged',
       })
     },
   )

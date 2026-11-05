@@ -18,13 +18,14 @@ Worker `admin` (workspace `admin/`) at `admin.wesang.workers.dev`. Only Eugene u
 - **Tools** (each reuses the route's code):
   - `list_songs`; `song_status` — a song's `songs.json` record as of now.
   - `check_link_page` — re-reads a HyperFollow / SoundCloud page, as its tab does.
+  - `load_package` — Load from the package + Refresh drafts (`admin/worker/drive/package-load.ts`): without `apply` shows the changes (fields, drafts with `handEdited`, new links) and a `fingerprint`; with `apply` + that fingerprint writes them, refused when the plan changed since. Drafts only (hand-edited too, unless `keepDrafts`); the title only reported.
   - `load_package_links` — Load from the package → Links (`applyPackageLinks`): new links added and read; a changed one is only reported.
   - `find_codes` — `findMissingCodes` and `findMissingTracks` for one song (see Release); what the song has is left as it is.
   - `check_song_folder` — reads only: what a library folder would give a new song, and `missing` (what good practice still wants).
   - `create_song_from_folder` — New song from a folder, on the server (`admin/worker/drive/new-song.ts`): hidden, filled from the package, all videos bound (`bindSongVideos`) with the covers named for each, the `[Cover]` at 1024 px (Images binding, `shrinkCoverBytes`), the package's links taken in and read, then the codes looked for (queued). Refused for a song or folder already in the app, or an unusable package.
   - `bind_video_covers` — each bound video's covers set to the folder's `[CoverVideo…]` named for it (`bindVideoCoversByName`); lists covers named for no video.
   - `take_cover` — only on Eugene's request: the song's cover replaced by its folder's `[Cover]` (`coverFromFolder`).
-- Nothing is published, replaced (except `take_cover`) or removed; a song is created hidden.
+- Nothing is published, replaced (except `take_cover`, and `load_package` after Eugene's yes) or removed; a song is created hidden.
 - A tool that changed something has `songs.json` written after it, through the queue `admin-jobs` (`admin/worker/jobs.ts`; never from local dev) — see [development.md](development.md) → Subrequests.
 
 ## Songs

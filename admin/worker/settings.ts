@@ -4,12 +4,12 @@ import type { AccessVariables } from './access.ts'
 
 export const settings = new Hono<{ Bindings: Env; Variables: AccessVariables }>()
 
-async function read(db: D1Database) {
+export async function readSettings(db: D1Database) {
   const { results } = await db.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
   return settingsFromRows(results)
 }
 
-settings.get('/', async (c) => c.json<SettingsResponse>({ settings: await read(c.env.DB) }))
+settings.get('/', async (c) => c.json<SettingsResponse>({ settings: await readSettings(c.env.DB) }))
 
 /** Body: the full settings object. */
 settings.put('/', async (c) => {
@@ -25,5 +25,5 @@ settings.put('/', async (c) => {
     ),
   )
   console.log(JSON.stringify({ message: 'Settings updated', settings: result.value, by: c.get('email') }))
-  return c.json<SettingsResponse>({ settings: await read(db) })
+  return c.json<SettingsResponse>({ settings: await readSettings(db) })
 })

@@ -178,10 +178,13 @@ async function isSong(db: D1Database, id: string) {
 
 export const posts = new Hono<AdminEnv>()
 
-posts.get('/:id/posts', async (c) => {
-  const { results } = await c.env.DB.prepare('SELECT * FROM posts WHERE item_id = ? ORDER BY created_at').bind(c.req.param('id')).all<PostRow>()
-  return c.json<{ posts: Post[] }>({ posts: results.map(toPost) })
-})
+/** A song's posts, oldest first. */
+export async function songPosts(db: D1Database, itemId: string): Promise<Post[]> {
+  const { results } = await db.prepare('SELECT * FROM posts WHERE item_id = ? ORDER BY created_at').bind(itemId).all<PostRow>()
+  return results.map(toPost)
+}
+
+posts.get('/:id/posts', async (c) => c.json<{ posts: Post[] }>({ posts: await songPosts(c.env.DB, c.req.param('id')) }))
 
 /** Body: { platform } + PostInput. A new draft of the song on that platform (one more, if it has posts there already). */
 posts.post('/:id/posts', async (c) => {

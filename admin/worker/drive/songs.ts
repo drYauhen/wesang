@@ -474,7 +474,7 @@ export async function keepSubmittedOn(db: D1Database, itemId: string, pkg: SongP
  * The song's package (its bound folder's), with its links against the song's. Whenever the app reads it, it keeps
  * its submission day (release.submittedOn).
  */
-async function songPackage(env: Env, itemId: string): Promise<SongPackageResponse | null> {
+export async function songPackage(env: Env, itemId: string): Promise<SongPackageResponse | null> {
   const item = await env.DB.prepare(`SELECT drive_folder_id, drive_folder_name, release_submitted_on FROM items WHERE id = ? AND kind = 'song'`)
     .bind(itemId)
     .first<{ drive_folder_id: string | null; drive_folder_name: string | null; release_submitted_on: string | null }>()

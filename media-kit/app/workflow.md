@@ -6,7 +6,7 @@ What has to happen in the We Sang app after something is done outside it (by Eug
 - **By itself**: the app picks it up; how long it takes.
 - **Good practice**: not needed, but closes it sooner or more surely.
 
-Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `check_link_page`, `load_package_links`, `find_codes`, `take_cover`, `bind_video_covers`, `check_song_folder`, `create_song_from_folder`) does what its tools can instead of asking Eugene to press it — see The app first, below, for when it cannot; the tools that change something have `songs.json` written right after (within a minute; its `updatedAt` tells when). To see what is still open, read `_WeSang/songs.json` (see the end).
+Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `check_link_page`, `load_package`, `load_package_links`, `find_codes`, `take_cover`, `bind_video_covers`, `check_song_folder`, `create_song_from_folder`) does what its tools can instead of asking Eugene to press it — see The app first, below, for when it cannot; the tools that change something have `songs.json` written right after (within a minute; its `updatedAt` tells when). To see what is still open, read `_WeSang/songs.json` (see the end).
 
 The app's daily pass runs at 06:40 UTC: the due HyperFollow pages are read, new songs' packages are read for the day their release was submitted, the stores are asked about the releases, the songs' missing pages are searched, the codes of released songs without them are looked for, then `songs.json` is written. So whatever the pass picks up is in `songs.json` the same morning.
 
@@ -63,6 +63,7 @@ The automation works best when a song moves along one chain, each link before th
 ## The song's package written or changed (texts, hooks, links)
 
 - **Required:** **Load from the package** on the song's page (texts into the We Sang tab, links under Links), then **Refresh drafts** for the platform drafts. The app never reads a package by itself.
+- **An agent connected to the app:** `load_package` with the song's title shows what changes — the song's fields and each draft (`handEdited`: Eugene's edits there would be replaced), from → to. Show it to Eugene; after his yes, call it again with `apply` and the `fingerprint` it gave (`keepDrafts` for drafts he keeps). It refuses if anything changed in between: show again. The title is never changed (`titleInPackage`: Eugene renames in the app). Mention that a draft open in the admin with unsaved edits would overwrite this on its Save.
 
 ## A song's cover made or replaced (`[Cover]`)
 

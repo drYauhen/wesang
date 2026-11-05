@@ -172,3 +172,25 @@ export function packageLinkChanges(links: PackageLink[] | undefined, song: Array
 
 /** The package among a folder's files: the one JSON without a role in brackets (`Mr Handyman.json`). */
 export const isPackageFileName = (name: string) => /\.json$/i.test(name) && !name.includes('[')
+
+/** The song's fields the package fills (Load from the package; the agents' load_package). */
+export interface SongFields {
+  title: string
+  description: string | null
+  tags: string[]
+  language: string | null
+  audioLanguage: string | null
+  hooks: SongHook[]
+}
+
+/** The song's values the package would change; fields it leaves out keep the song's. */
+export function fromPackage(pkg: SongPackage, current: SongFields): SongFields {
+  return {
+    title: pkg.song.title,
+    description: pkg.song.description ?? current.description,
+    tags: pkg.song.tags ?? current.tags,
+    language: pkg.song.language ?? current.language,
+    audioLanguage: pkg.song.audioLanguage ?? current.audioLanguage,
+    hooks: pkg.song.hooks ?? current.hooks,
+  }
+}

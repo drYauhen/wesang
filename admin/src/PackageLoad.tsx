@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Checkbox, Modal, TruncatedText } from '@wesang/ui'
-import { linkPlatform, type PackageLinkChange, type Post, type SongHook, type SongPackage, type SongPackageResponse } from '@wesang/shared'
+import { fromPackage, linkPlatform, type PackageLinkChange, type Post, type SongFields, type SongPackageResponse } from '@wesang/shared'
 import { hookLabel } from './hookKinds'
 import { api } from './api'
 
@@ -9,29 +9,8 @@ import { api } from './api'
 // edits are unsaved until Save, like typing them; the platforms are not touched
 // (they are refreshed from the saved song).
 
-export interface SongFields {
-  title: string
-  description: string | null
-  tags: string[]
-  language: string | null
-  audioLanguage: string | null
-  hooks: SongHook[]
-}
-
 const sameList = (a: string[], b: string[]) => a.join('\n') === b.join('\n')
 const short = (text: string | null) => (text ? (text.length > 80 ? `${text.slice(0, 80)}…` : text) : '(empty)')
-
-/** The form's values the package would change; fields it leaves out keep the form's. */
-export function fromPackage(pkg: SongPackage, current: SongFields): SongFields {
-  return {
-    title: pkg.song.title,
-    description: pkg.song.description ?? current.description,
-    tags: pkg.song.tags ?? current.tags,
-    language: pkg.song.language ?? current.language,
-    audioLanguage: pkg.song.audioLanguage ?? current.audioLanguage,
-    hooks: pkg.song.hooks ?? current.hooks,
-  }
-}
 
 const CHANGES: Record<PackageLinkChange['change'], string> = {
   new: 'New: added to the song',
