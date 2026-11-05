@@ -25,7 +25,7 @@ export async function attentionSongs(db: D1Database): Promise<AttentionSong[]> {
   const marks = ATTENTION_PLATFORMS.map(() => '?').join(', ')
   const [{ results: songs }, { results: posts }, { results: videos }] = (await db.batch([
     db.prepare(
-      `SELECT id, title, description, isrc, upc, release_check, release_submitted_on FROM items WHERE kind = 'song' ORDER BY sort_order, created_at`,
+      `SELECT id, title, description, isrc, upc, release_check, release_submitted_on, youtube_track FROM items WHERE kind = 'song' ORDER BY sort_order, created_at`,
     ),
     db.prepare(`SELECT item_id, platform, visibility, visibility_checked_at, options FROM posts WHERE status = 'published' AND platform IN (${marks})`).bind(...ATTENTION_PLATFORMS),
     db.prepare(`SELECT item_id, remote_id, remote_url, visibility, clip_kind FROM posts WHERE status = 'published' AND platform = 'youtube'`),
@@ -38,6 +38,7 @@ export async function attentionSongs(db: D1Database): Promise<AttentionSong[]> {
       upc: string | null
       release_check: string | null
       release_submitted_on: string | null
+      youtube_track: string | null
     }>,
     D1Result<{ item_id: string; platform: string; visibility: string | null; visibility_checked_at: string | null; options: string }>,
     D1Result<{ item_id: string; remote_id: string | null; remote_url: string | null; visibility: string | null; clip_kind: string | null }>,
@@ -49,6 +50,7 @@ export async function attentionSongs(db: D1Database): Promise<AttentionSong[]> {
     upc: song.upc,
     submittedOn: song.release_submitted_on,
     releaseCheck: song.release_check ? (JSON.parse(song.release_check) as ReleaseCheck) : null,
+    youtubeTrack: song.youtube_track,
     links: posts
       .filter((post) => post.item_id === song.id)
       .map((post) => ({ platform: post.platform, visibility: post.visibility, checkedAt: post.visibility_checked_at, reading: pageReading(JSON.parse(post.options) as Record<string, unknown>) })),

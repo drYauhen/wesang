@@ -77,7 +77,7 @@ A bar under the header (`AttentionBar.tsx`, `GET /api/attention`, `admin/worker/
 
 - **The clock**: the submission day, else the earliest release date a store reports (`releaseStart`); the wait is **Settings → Attention → Wait (days)** (`attention.graceDays`, default 5).
 - **Problems** (`critical`), past the wait:
-  - **store-late** — an expected store (the HyperFollow page's six) without the release (the code check where it asks, else the page's links);
+  - **store-late** — an expected store (the HyperFollow page's six) without the release, asked of the store itself where it can be (Deezer and Apple by the codes, iTunes by Apple's answer, YouTube Music by a found Art Track; `STORE_CHECKS`), else known from the page's links (Amazon Music: no public API; YouTube Music while no Art Track is found);
   - **page-link** — the store has it, the page does not link it;
   - **page-late** — no HyperFollow page, or an unfinished one.
 - **At once**: **page-gone** — a HyperFollow / SoundCloud link whose visibility is `gone`.

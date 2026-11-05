@@ -36,6 +36,8 @@ export interface AttentionSong {
   /** release.submittedOn from its package (YYYY-MM-DD). */
   submittedOn: string | null
   releaseCheck: ReleaseCheck | null
+  /** The song's Art Track on YouTube (items.youtube_track): found = it is on YouTube Music. */
+  youtubeTrack: string | null
   /** Its link platforms' published posts. */
   links: Array<{ platform: string; visibility: string | null; checkedAt: string | null; reading: PageReading | null }>
   /** The song has a description (the HyperFollow page's bio comes from it). */
@@ -78,8 +80,22 @@ export function isOverdue(song: Pick<AttentionSong, 'submittedOn' | 'releaseChec
 }
 
 const HYPERFOLLOW = 'hyperfollow'
-/** The release stores the code check asks, by the HyperFollow page's store ids. */
-const CHECKED_STORES: Record<string, 'deezer' | 'apple'> = { deezer: 'deezer', applemusic: 'apple' }
+/**
+ * The expected stores asked directly, by the HyperFollow page's store ids: true / false = the store has the release or
+ * not, undefined = not asked (or no answer). The rest (Amazon Music: no public API) is known only from the page's links.
+ */
+const STORE_CHECKS: Record<string, (song: AttentionSong) => boolean | undefined> = {
+  deezer: (song) => codeCheck(song, 'deezer'),
+  applemusic: (song) => codeCheck(song, 'apple'),
+  // One catalog: Apple's answer covers the iTunes Store too.
+  itunes: (song) => codeCheck(song, 'apple'),
+  // An Art Track not found yet may still be there (no search, or not indexed): no answer, the page's link decides.
+  youtubemusic: (song) => (song.youtubeTrack ? true : undefined),
+}
+
+function codeCheck(song: AttentionSong, store: 'deezer' | 'apple'): boolean | undefined {
+  return song.releaseCheck?.stores.find((entry) => entry.store === store && !entry.error)?.found
+}
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 const list = (labels: string[]) => labels.join(', ')
@@ -132,7 +148,7 @@ export function songAttention(song: AttentionSong, settings: AttentionSettings, 
 
 type Part = { key: string; label: string }
 
-/** Each expected store: the code check's answer where it asks (Deezer, Apple), else the page's links. */
+/** Each expected store: the store's own answer where it is asked (STORE_CHECKS), else the page's links. */
 function storesOf(
   song: AttentionSong,
   reading: PageReading | null,
@@ -143,11 +159,11 @@ function storesOf(
   const unlinked: Part[] = []
   let unknown = 0
   for (const store of expected) {
-    const asked = CHECKED_STORES[store.id] ? song.releaseCheck?.stores.find((entry) => entry.store === CHECKED_STORES[store.id] && !entry.error) : undefined
+    const found = STORE_CHECKS[store.id]?.(song)
     const onPage = reading ? reading.stores.includes(store.id) : null
-    if (asked ? !asked.found : onPage === false) missing.push({ key: key('store-late', store.id), label: store.label })
-    else if (!asked && onPage === null) unknown++
-    else if (asked?.found && onPage === false) unlinked.push({ key: key('page-link', store.id), label: store.label })
+    if (found === undefined ? onPage === false : !found) missing.push({ key: key('store-late', store.id), label: store.label })
+    else if (found === undefined && onPage === null) unknown++
+    else if (found && onPage === false) unlinked.push({ key: key('page-link', store.id), label: store.label })
   }
   return { missing, unknown, unlinked }
 }
