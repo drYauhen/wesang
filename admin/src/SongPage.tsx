@@ -36,7 +36,7 @@ interface SongPageProps {
  * by default; one tab per platform the song is on (or prepared for) on the right,
  * and inside it one sub-tab per post there (a song may have several posts on a
  * platform: another video, a teaser…). "+ Platform" prepares the first post on a
- * new platform, "+ Post" another one on this platform. Every panel stays mounted,
+ * new platform, "+ <Platform> post" another one on this platform. Every panel stays mounted,
  * so unsaved edits survive a switch; a tab with unsaved edits shows a dot, and
  * leaving the song with any asks first.
  */
@@ -279,8 +279,9 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
                         </Tab>
                       ))}
                     </TabList>
+                    {/* Names its platform: a post on this one, not a new platform (that is "+ Platform"). */}
                     <Button variant="secondary" onPress={() => void newPost(platform)} aria-label={`Another ${platformLabel(platform)} post of this song`}>
-                      + Post
+                      + <BrandIcon brand={platform} /> {platformLabel(platform)} post
                     </Button>
                   </div>
                   {list.map((post) => (

@@ -6,7 +6,7 @@
 
 - **Tabs**: **We Sang** first (`site`: the song itself — title, description, tags, cover, frames, links, Drive videos), then **one tab per platform** the song has posts on, and inside it **a sub-tab per post** (`posts`, several per song and platform). `/items/<id>/<platform>` opens the platform's newest post.
 - **A post**: its own title (where the platform has one), text, tags, options, status `draft` / `sent` / `published`, link, date, its video (`video_file_id` + `video_name`), and our **label** ("Teaser", "Clip v2"; empty → `#1`, `#2`…; on publish it takes the video's free marks, `[Video, Teaser, 9x16]` → `Teaser`).
-- **+ Platform** adds the first post on a platform, **+ Post** another one there, both filled from the song.
+- **+ Platform** adds the first post on a platform, **+ <Platform> post** (e.g. + TikTok post) another one there, both filled from the song.
 - Every panel stays mounted (`TabPanel shouldForceMount`, inactive = `inert`), so unsaved edits survive a switch; a panel's requests wait for its first visit. A tab with unsaved edits shows ●; leaving the song asks first (`UnsavedGuard.tsx`: `useBlocker`, `beforeunload`), also via the title's song switcher or Close.
 - **Save saves the current tab and stays**; Close leaves.
 

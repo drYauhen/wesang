@@ -798,7 +798,7 @@ body {
   margin-inline-end: auto;
 }
 
-/* A platform's posts: their sub-tabs, then "+ Post". */
+/* A platform's posts: their sub-tabs, then "+ <Platform> post". */
 .post-tabs-row {
   display: flex;
   align-items: center;
