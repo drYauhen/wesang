@@ -153,6 +153,8 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
   /** Back to a draft: a sent post, or a published one the platform says is gone (the server asks it again). */
   const canGoBack = post.status === 'sent' || (post.status === 'published' && check !== null && 'state' in check && check.state === 'missing')
   // The latest callbacks, without making the check depend on functions that are new on every render.
+  const editing = useRef(isEditing)
+  editing.current = isEditing
   const postChanged = useRef(onPostChange)
   const songChanged = useRef(onSongChange)
   useEffect(() => {
@@ -198,6 +200,9 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
         // The check moved the post on (a draft found public): show it as it is now, and the song with its new link.
         if (current && result.post) {
           postChanged.current(result.post)
+          // Its settings too (a visibility changed on the platform by hand), unless they are being edited.
+          const taken = result.post.options
+          if (!editing.current) setOptions({ ...optionDefaults(spec), ...taken })
           void api
             .items()
             .then((items) => items.find((candidate) => candidate.id === song.id))

@@ -618,12 +618,16 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
     // The video's frame and length, once (they never change on YouTube): the tab picks the Shorts or videos template by them.
     const shape = post.remoteVideo ? null : youtubeShape(video)
     if (shape) await env.DB.prepare('UPDATE posts SET remote_video = ? WHERE id = ?').bind(JSON.stringify(shape), post.id).run()
-    const learned = shape ? { post: { ...post, remoteVideo: shape } } : {}
+    const remote = youtubeOptions(video)
+    // Visibility is changed on YouTube by hand (sent private, made public after a look): the post takes it, so an
+    // Update from its tab does not put the old one back.
+    const visibilityMoved = Boolean(post.options.privacy) && (remote.privacy !== post.options.privacy || (remote.publishAt ?? null) !== (post.options.publishAt ?? null))
+    const options = visibilityMoved ? { ...post.options, privacy: remote.privacy, publishAt: remote.publishAt ?? null } : post.options
+    if (visibilityMoved) await env.DB.prepare(`UPDATE posts SET options = ?, updated_at = ${NOW} WHERE id = ?`).bind(JSON.stringify(options), post.id).run()
+    const learned = shape || visibilityMoved ? { post: { ...post, options, remoteVideo: shape ?? post.remoteVideo } } : {}
     const differences: string[] = []
     if (video.snippet.title !== post.title) differences.push(`Title on YouTube: “${video.snippet.title}”`)
     if (!sameTags(video.snippet.tags ?? [], post.tags)) differences.push(`Tags on YouTube: ${(video.snippet.tags ?? []).join(', ') || '(none)'}`)
-    const remote = youtubeOptions(video)
-    if (post.options.privacy && remote.privacy !== post.options.privacy) differences.push(`Visibility on YouTube: ${String(remote.privacy)}`)
     if (typeof post.options.madeForKids === 'boolean' && remote.madeForKids !== post.options.madeForKids) differences.push(`Made for kids on YouTube: ${remote.madeForKids ? 'yes' : 'no'}`)
     if (typeof post.options.syntheticMedia === 'boolean' && typeof remote.syntheticMedia === 'boolean' && remote.syntheticMedia !== post.options.syntheticMedia) differences.push(`Altered or synthetic content on YouTube: ${remote.syntheticMedia ? 'yes' : 'no'}`)
     if (norm(video.snippet.description) !== norm(post.description)) differences.push('Description: YouTube has a different text.')
