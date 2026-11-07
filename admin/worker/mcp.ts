@@ -2,14 +2,14 @@ import { Hono } from 'hono'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { z } from 'zod'
-import { LINK_PLATFORMS, pageReading, songSlug, type Post } from '@wesang/shared'
+import { DISTRIBUTION_PLATFORMS, LINK_PLATFORMS, pageReading, postVisibility, songSlug, type Post } from '@wesang/shared'
 import { requireAgent, type AgentVariables } from './access.ts'
 import { songsRegistry } from './drive/songs-registry.ts'
 import { coverFromFolder, createSongFromFolder, songFolderReport } from './drive/new-song.ts'
 import { applyPackageLoad, planPackageLoad } from './drive/package-load.ts'
 import { applyPackageLinks, bindVideoCoversByName } from './drive/songs.ts'
 import { queueFindCodes, queueFindTracks, queueSongsRegistry } from './jobs.ts'
-import { checkAndRecord, songLinkPosts } from './posts.ts'
+import { checkAndRecord, postsOut, songLinkPosts } from './posts.ts'
 import { findMissingCodes, findMissingTracks } from './release.ts'
 
 /**
@@ -41,6 +41,9 @@ const fail = (message: string) => ({ content: [{ type: 'text' as const, text: me
  * written here: a tool that read Drive and the pages has spent much of its invocation's subrequests (jobs.ts). Never
  * from local dev: its test data would overwrite the library's real file.
  */
+/** Posts checked per sync_posts call: each check costs a few subrequests (the account, the platform, D1) of the 50. */
+const SYNC_PER_CALL = 8
+
 async function registryAfter(env: Env, isLocal: boolean, caller: string) {
   if (isLocal) return 'not written (local dev)'
   await queueSongsRegistry(env, `mcp: ${caller}`)
@@ -125,6 +128,54 @@ function server(env: Env, caller: string, isLocal: boolean) {
         differsFromTheApp: result.changed.map((platform) => `${platform}: the package has another link than the app; Eugene replaces it in the app (Load from the package → Links) if it is right.`),
         nothingNew: added.length === 0 && result.changed.length === 0,
         songsJson: added.length > 0 ? await registryAfter(env, isLocal, caller) : 'unchanged',
+      })
+    },
+  )
+
+  server.registerTool(
+    'sync_posts',
+    {
+      description:
+        "Asks the platforms about the posts that went out (published, or sent: a TikTok inbox draft, a Facebook draft or schedule) and keeps what they say, as each post's check does in the app: its visibility now (public, private, unlisted, scheduled, gone…), a sent post found posted (then published, with its link), and how it differs from the app (title, text, tags, settings: reported, never overwritten). Use it when the app may be behind: Eugene made a video public by hand. song and platform narrow it (both optional: neither = every post). At most a few posts a call: when `remaining` > 0, call again with `after` = the answer's `after`. What each platform can tell: YouTube everything; TikTok only public or not (private, friends and deleted look the same); Instagram only that the Reel is there; Facebook a draft or schedule turning public; HyperFollow / SoundCloud the page. Then songs.json is written.",
+      inputSchema: {
+        song: z.string().optional().describe("A song's title: only its posts"),
+        platform: z.string().optional().describe(`Only this platform: ${[...DISTRIBUTION_PLATFORMS.filter((spec) => spec.status === 'available'), ...LINK_PLATFORMS].map((spec) => spec.id).join(', ')}`),
+        after: z.string().optional().describe('From the previous answer, to go on'),
+      },
+    },
+    async ({ song, platform, after }) => {
+      const found = song ? await findSong(env.DB, song) : null
+      if (typeof found === 'string') return fail(found)
+      const { results: titles } = await env.DB.prepare(`SELECT id, title FROM items`).all<{ id: string; title: string }>()
+      const titleOf = (id: string) => titles.find((row) => row.id === id)?.title ?? id
+      const page = await postsOut(env.DB, { itemId: found?.id, platform, after }, SYNC_PER_CALL)
+      const posts = []
+      for (const post of page.posts) {
+        const before = { status: post.status, visibility: postVisibility(post) }
+        const check = await checkAndRecord(env, post).catch((error: unknown) => ({ state: 'unchecked' as const, message: `Could not check: ${error instanceof Error ? error.message : String(error)}`, differences: [] as string[] }))
+        const now = 'post' in check && check.post ? check.post : post
+        const then = { status: now.status, visibility: 'visibility' in check && check.visibility ? check.visibility : before.visibility, url: now.remoteUrl }
+        posts.push({
+          song: titleOf(post.itemId),
+          platform: post.platform,
+          label: post.label || undefined,
+          changed: before.status !== then.status || before.visibility !== then.visibility,
+          before,
+          after: then,
+          check: check.state,
+          message: check.message,
+          differences: check.differences.length > 0 ? check.differences : undefined,
+        })
+      }
+      const changed = posts.filter((entry) => entry.changed).length
+      console.log(JSON.stringify({ message: 'MCP: posts synced', caller, song: found?.title, platform, checked: posts.length, changed, remaining: page.remaining }))
+      return json({
+        checked: posts.length,
+        changed,
+        posts,
+        remaining: page.remaining,
+        after: page.remaining > 0 ? page.posts.at(-1)?.id : undefined,
+        songsJson: changed > 0 ? await registryAfter(env, isLocal, caller) : 'unchanged',
       })
     },
   )

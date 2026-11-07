@@ -795,6 +795,27 @@ export async function checkAndRecord(env: Env, post: Post): Promise<PostCheck> {
   return check
 }
 
+/**
+ * The posts that went out (published or sent), of a song and/or a platform, a page at a time in a stable order (by id):
+ * `after` = the last id of the previous page. For the agents' sync_posts.
+ */
+export async function postsOut(db: D1Database, filter: { itemId?: string; platform?: string; after?: string }, limit: number): Promise<{ posts: Post[]; remaining: number }> {
+  const conditions: Array<[string, string | undefined]> = [
+    ['item_id = ?', filter.itemId],
+    ['platform = ?', filter.platform],
+    ['id > ?', filter.after],
+  ]
+  const used = conditions.filter(([, value]) => value)
+  const where = [`status IN ('published', 'sent')`, ...used.map(([condition]) => condition)]
+  const binds = used.map(([, value]) => value!)
+  const [{ results }, count] = await db.batch([
+    db.prepare(`SELECT * FROM posts WHERE ${where.join(' AND ')} ORDER BY id LIMIT ?`).bind(...binds, limit),
+    db.prepare(`SELECT COUNT(*) AS n FROM posts WHERE ${where.join(' AND ')}`).bind(...binds),
+  ])
+  const total = (count.results[0] as { n: number }).n
+  return { posts: (results as PostRow[]).map(toPost), remaining: Math.max(0, total - results.length) }
+}
+
 /** The sent posts (a TikTok draft in the inbox, a Facebook draft or schedule) the statistics run follows up. */
 export async function sentPosts(db: D1Database): Promise<Post[]> {
   const { results } = await db.prepare(`SELECT * FROM posts WHERE status = 'sent' AND remote_id IS NOT NULL AND platform IN ('tiktok', 'facebook') ORDER BY visibility_checked_at IS NOT NULL, visibility_checked_at`).all<PostRow>()
