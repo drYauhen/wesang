@@ -10,15 +10,15 @@ interface PostFinderProps {
   onTake: (candidate: PostCandidate) => Promise<void>
 }
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
+const when = (day: string | null) => (day ? new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '')
 
 /**
- * A draft or sent post published on the platform by hand: the account's new videos that may be it, the ones with the
- * song's title in their caption first; Take it links the post. Asked on mount and with Look again; nothing is taken
- * without a press.
+ * A draft or sent post already on the platform (published there by hand, or before the app): the account's videos on
+ * no song, the ones with the song's title first; Take it links the post. Asked on mount and with Look again; nothing is
+ * taken without a press.
  */
 export function PostFinder({ post, label, onTake }: PostFinderProps) {
-  const [found, setFound] = useState<PostCandidate[] | { error: string } | null>(null)
+  const [found, setFound] = useState<{ candidates: PostCandidate[]; note: string | null } | { error: string } | null>(null)
   const [version, setVersion] = useState(0)
   const [taking, setTaking] = useState<string | null>(null)
 
@@ -26,7 +26,7 @@ export function PostFinder({ post, label, onTake }: PostFinderProps) {
     let current = true
     api
       .findPost(post.itemId, post.id)
-      .then((candidates) => current && setFound(candidates))
+      .then((result) => current && setFound(result))
       .catch((cause: Error) => current && setFound({ error: cause.message }))
     return () => {
       current = false
@@ -59,31 +59,33 @@ export function PostFinder({ post, label, onTake }: PostFinderProps) {
 
   return (
     <div className="post-found" aria-busy={found === null}>
-      <h3 className="link-log-heading">Published on {label} by hand?</h3>
+      <h3 className="link-log-heading">Already on {label}?</h3>
       {found === null ? (
         <Skeleton shape="text" className="post-found-skeleton" />
       ) : 'error' in found ? (
         <p className="editor-hint" data-state="error">
           Could not look on {label}: {found.error} {lookAgain}
         </p>
-      ) : found.length === 0 ? (
+      ) : found.candidates.length === 0 ? (
         <p className="editor-hint">
-          Nothing new on {label} since this tab (only public videos show; a private one: paste its link). {lookAgain}
+          Every video on {label} belongs to a song already.{found.note ? ` ${found.note}` : ''} Not listed: paste its link below. {lookAgain}
         </p>
       ) : (
         <>
           <p className="editor-hint">
-            {found.some((candidate) => candidate.byTitle) ? `Found on ${label}:` : `New on ${label} since this tab, none with the song’s title:`}
+            {found.candidates.some((candidate) => candidate.byTitle) ? `Found on ${label}:` : `On ${label}, on no song, none with the song’s title (the newest):`}
+            {found.note ? ` ${found.note}` : ''}
           </p>
           <ul className="post-found-list">
-            {found.map((candidate) => (
+            {found.candidates.map((candidate) => (
               <li key={candidate.remoteId} className="post-found-row">
                 {candidate.thumbnailUrl ? <img className="post-found-cover" src={candidate.thumbnailUrl} alt="" /> : <span className="post-found-cover" />}
                 <span className="post-found-text">
-                  <TruncatedText>{candidate.caption.split('\n')[0] || '(no caption)'}</TruncatedText>
+                  <TruncatedText>{candidate.title || '(no caption)'}</TruncatedText>
                   <span className="editor-hint">
                     {when(candidate.publishedAt)}
                     {candidate.durationSeconds ? ` · ${candidate.durationSeconds} s` : ''}
+                    {candidate.privacy && candidate.privacy !== 'public' ? ` · ${candidate.privacy}` : ''}
                     {candidate.byTitle ? ' · has the song’s title' : ''} ·{' '}
                     <Link variant="inline" className="post-status-link" href={candidate.url}>
                       Open

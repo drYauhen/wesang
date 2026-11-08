@@ -34,7 +34,9 @@ A published tab compares the post with the platform on open (`GET …/check` →
 
 ### Published by hand
 
-The TikTok inbox upload is unreliable and TikTok's caption, cover and AI label are set by hand anyway, so a TikTok video is usually posted in the TikTok app. The tab gives the caption to copy and the checklist; then **Published on TikTok by hand?** (`PostFinder.tsx`, `GET …/posts/:postId/find`, `tiktokCandidates`) lists the account's public videos newer than the tab and on no song, those with the song's title in the caption first; **Take it** saves link, id and caption. A private video is not listed: paste its link in the field below (any platform's draft, or a sent post). Such a post gets `source` `hand`, then lives like any published post. A pasted Instagram link has no media id: its check cannot read it. Find for other platforms: not built.
+The TikTok inbox upload is unreliable and TikTok's caption, cover and AI label are set by hand anyway, so a TikTok video is usually posted in the TikTok app. The tab gives the caption to copy and the checklist.
+
+**Already on <Platform>?** (`PostFinder.tsx`, `GET …/posts/:postId/find`, `postCandidates` in `sources.ts`) — on a draft or sent tab of a platform whose spec is `findable` (YouTube, TikTok, Instagram): the account's videos on no song (the same listing as New song → From a platform), those with the song's title in their title or caption first, then the 10 newest others. For a video posted by hand, or one uploaded before the app. **Take it** saves link and id; TikTok and Instagram also take the caption (what went out), YouTube keeps the tab's text (the check shows what differs: Take YouTube's version, or Update). TikTok lists public videos only, YouTube private and unlisted too when connected. Not listed: paste its link in the field below (any platform's draft, or a sent post). Such a post gets `source` `hand`, then lives like any published post. A pasted Instagram link has no media id: its check cannot read it. Facebook: not built (no listing yet). A new platform: give it a listing in `platformVideos` and `findable: true`.
 
 ## Texts and templates
 

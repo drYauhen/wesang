@@ -47,7 +47,7 @@ import { NotConnectedError } from './distribute/google.ts'
 import { tiktokDraftStatus, tiktokVideos } from './distribute/tiktok.ts'
 import { deleteYoutubeVideo, updateYoutubeVideo, youtubeOptions, youtubeShape, youtubeVideo } from './distribute/youtube-upload.ts'
 import { pageState } from './links.ts'
-import { tiktokCandidates } from './sources.ts'
+import { postCandidates } from './sources.ts'
 
 // Posts: a song on one platform (its own text, options and state). The song
 // editor shows one tab per post. A published post on a platform whose posts
@@ -330,16 +330,17 @@ posts.put('/:id/posts/:postId/link', async (c) => {
 })
 
 /** The changes of a post's link, newest first. */
-/** A draft or sent post published on the platform by hand: the account's videos that may be it (TikTok so far). Nothing saved. */
+/** A draft or sent post already on the platform (published by hand, or before the app): the account's videos that may be it. Nothing saved. */
 posts.get('/:id/posts/:postId/find', async (c) => {
   const { id, postId } = c.req.param()
   const post = await loadPost(c.env.DB, id, postId)
   if (!post) return fail(404, 'No such post.')
   if (post.status === 'published') return fail(409, 'This post is published already.')
-  if (post.platform !== 'tiktok') return fail(501, 'Finding a post is built for TikTok only so far.')
   const song = await c.env.DB.prepare('SELECT title FROM items WHERE id = ?').bind(id).first<{ title: string }>()
   try {
-    return c.json<{ candidates: PostCandidate[] }>({ candidates: await tiktokCandidates(c.env, post, song?.title ?? '') })
+    const found = await postCandidates(c.env, post.platform, song?.title ?? '')
+    if (!found) return fail(501, `Finding a post is not built for ${post.platform}.`)
+    return c.json<{ candidates: PostCandidate[]; note: string | null }>(found)
   } catch (error) {
     return upstreamFail(error)
   }
@@ -389,7 +390,8 @@ posts.put('/:id/posts/:postId', async (c) => {
           typeof body.remoteId === 'string' ? body.remoteId : null,
           existing.status === 'draft' ? 'hand' : existing.source,
           // A found video's caption is what went out; the tab's text stays when the words are the same (its line breaks: TikTok drops them).
-          typeof body.caption === 'string' && words(body.caption) !== words(existing.description) ? body.caption : existing.description,
+          // With a title of its own (YouTube) the text stays the tab's: the check shows what differs, Take YouTube's version takes it.
+          typeof body.caption === 'string' && !spec.text.title && words(body.caption) !== words(existing.description) ? body.caption : existing.description,
           existing.id,
         ),
       db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), id, platform, url.toString()),

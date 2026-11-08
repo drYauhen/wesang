@@ -850,7 +850,7 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
 
       {spec.appSteps && (isDraft || post.status === 'sent') && <AppSteps platform={spec.label} steps={spec.appSteps} />}
 
-      {visited && post.platform === 'tiktok' && (isDraft || post.status === 'sent') && (
+      {visited && spec.findable && (isDraft || post.status === 'sent') && (
         <PostFinder post={post} label={spec.label} onTake={(candidate) => saveLink(candidate)} />
       )}
 

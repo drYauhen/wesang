@@ -130,31 +130,81 @@ const tiktokSource = (video: TiktokVideo, itemId: string | null): SourceVideo =>
 /** Letters and digits only, lower case, single spaces: a title and a caption compared as words. */
 const words = (text: string) => ` ${songSlug(text).replaceAll('-', ' ')} `
 
+/** A platform's own videos, each with the song that has it (if any); null = listing it is not built. */
+async function platformVideos(env: Env, platform: string): Promise<{ accountName: string | null; videos: SourceVideo[]; note: string | null } | null> {
+  if (platform === 'youtube') {
+    const { auth, channel, ownOnly } = await youtubeSource(env)
+    const { title, uploads } = await channelUploads(channel, auth)
+    const details = await videoDetails(await playlistVideoIds(uploads, auth), auth)
+    const known = await knownVideos(env.DB, 'youtube')
+    return {
+      accountName: title,
+      videos: details
+        .filter((video) => ownOnly || video.privacy === 'public')
+        .map((video) => ({
+          remoteId: video.id,
+          title: video.title,
+          description: video.description,
+          publishedAt: video.publishedAt,
+          thumbnailUrl: video.thumbnailUrl,
+          durationSeconds: video.durationSeconds,
+          privacy: video.privacy,
+          url: youtubeUrl(video.id, false),
+          itemId: known.get(video.id) ?? null,
+        })),
+      note: ownOnly ? null : 'Public videos only (API key). Connect YouTube in Settings to see private and unlisted ones too.',
+    }
+  }
+  if (platform === 'instagram') {
+    const { username, media } = await instagramOwnVideos(env)
+    const known = await knownVideos(env.DB, 'instagram')
+    return {
+      accountName: username ? `@${username}` : null,
+      videos: media.map((item) => instagramVideo(item, known.get(item.id) ?? (item.permalink ? (known.get(item.permalink) ?? null) : null))),
+      note: null,
+    }
+  }
+  if (platform === 'tiktok') {
+    const known = await knownVideos(env.DB, 'tiktok')
+    const videos = await tiktokOwnVideos(env)
+    const account = await connectedAccount(env, 'tiktok').catch(() => null)
+    return {
+      accountName: account?.name ?? null,
+      videos: videos.map((video) => tiktokSource(video, known.get(video.id) ?? null)),
+      note: 'Public videos only: drafts and private videos are not listed by TikTok.',
+    }
+  }
+  return null
+}
+
+const OTHER_CANDIDATES = 10
+
 /**
- * The account's public TikTok videos that may be this post, published in the app by hand: newer than the tab (an hour's
- * margin for clocks), on no song yet; those whose caption has the song's title first. The list holds public posts only:
- * a private one or a draft is not there.
+ * The account's videos that may be this post — published there by hand, or before the app: on no song yet; those
+ * whose title or caption has the song's title first, then the newest others. null = finding is not built for it.
  */
-export async function tiktokCandidates(env: Env, post: { createdAt: string }, title: string): Promise<PostCandidate[]> {
-  const known = await knownVideos(env.DB, 'tiktok')
-  const since = Date.parse(post.createdAt) - 60 * 60 * 1000
+export async function postCandidates(env: Env, platform: string, title: string): Promise<{ candidates: PostCandidate[]; note: string | null } | null> {
+  const listed = await platformVideos(env, platform)
+  if (!listed) return null
   const name = words(title)
-  return (await tiktokOwnVideos(env, 40))
-    .filter((video) => !known.has(video.id) && (video.create_time ?? 0) * 1000 >= since)
-    .map((video) => {
-      const source = tiktokSource(video, null)
-      return {
-        remoteId: video.id,
-        url: source.url,
-        caption: source.description,
-        publishedAt: video.create_time ? new Date(video.create_time * 1000).toISOString() : null,
-        thumbnailUrl: source.thumbnailUrl,
-        durationSeconds: source.durationSeconds,
-        byTitle: name.trim() !== '' && words(`${video.title ?? ''} ${source.description}`).includes(name),
-      }
-    })
-    .filter((candidate) => candidate.url)
-    .sort((a, b) => Number(b.byTitle) - Number(a.byTitle))
+  const free = listed.videos
+    .filter((video) => !video.itemId && video.url)
+    .map(
+      (video): PostCandidate => ({
+        remoteId: video.remoteId,
+        url: video.url,
+        title: video.title,
+        caption: video.description,
+        publishedAt: video.publishedAt,
+        thumbnailUrl: video.thumbnailUrl,
+        durationSeconds: video.durationSeconds,
+        privacy: video.privacy,
+        byTitle: name.trim() !== '' && words(`${video.title} ${video.description}`).includes(name),
+      }),
+    )
+    .sort((a, b) => Number(b.byTitle) - Number(a.byTitle) || (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
+  const byTitle = free.filter((candidate) => candidate.byTitle)
+  return { candidates: [...byTitle, ...free.filter((candidate) => !candidate.byTitle).slice(0, OTHER_CANDIDATES)], note: listed.note }
 }
 
 /** Creates the song and its published post; returns the song id. */
@@ -200,58 +250,20 @@ export const sources = new Hono<AdminEnv>()
 sources.get('/:platform', async (c) => {
   const platform = c.req.param('platform')
   try {
-    if (platform === 'youtube') {
-      const { auth, channel, ownOnly } = await youtubeSource(c.env)
-      const { title, uploads } = await channelUploads(channel, auth)
-      const details = await videoDetails(await playlistVideoIds(uploads, auth), auth)
-      const known = await knownVideos(c.env.DB, 'youtube')
-      const videos: SourceVideo[] = details
-        .filter((video) => ownOnly || video.privacy === 'public')
-        .map((video) => ({
-          remoteId: video.id,
-          title: video.title,
-          description: video.description,
-          publishedAt: video.publishedAt,
-          thumbnailUrl: video.thumbnailUrl,
-          durationSeconds: video.durationSeconds,
-          privacy: video.privacy,
-          url: youtubeUrl(video.id, false),
-          itemId: known.get(video.id) ?? null,
-        }))
+    const listed = await platformVideos(c.env, platform)
+    if (listed) {
       return c.json<SourceListResponse>({
         platform,
-        accountName: title,
-        videos,
-        note: ownOnly ? null : 'Public videos only (API key). Connect YouTube in Settings to see private and unlisted ones too.',
-        waiting: [],
-      })
-    }
-    if (platform === 'instagram') {
-      const { username, media } = await instagramOwnVideos(c.env)
-      const known = await knownVideos(c.env.DB, 'instagram')
-      return c.json<SourceListResponse>({
-        platform,
-        accountName: username ? `@${username}` : null,
-        videos: media.map((item) => instagramVideo(item, known.get(item.id) ?? (item.permalink ? (known.get(item.permalink) ?? null) : null))),
-        note: null,
-        waiting: [],
-      })
-    }
-    if (platform === 'tiktok') {
-      const known = await knownVideos(c.env.DB, 'tiktok')
-      const videos = await tiktokOwnVideos(c.env)
-      const account = await connectedAccount(c.env, 'tiktok').catch(() => null)
-      return c.json<SourceListResponse>({
-        platform,
-        accountName: account?.name ?? null,
-        videos: videos.map((video) => tiktokSource(video, known.get(video.id) ?? null)),
-        note: 'Public videos only: drafts and private videos are not listed by TikTok.',
-        waiting: (
-          await c.env.DB.prepare(
-            `SELECT i.id AS itemId, p.id AS postId, i.title || CASE WHEN p.label <> '' THEN ' · ' || p.label ELSE '' END AS title
-             FROM posts p JOIN items i ON i.id = p.item_id WHERE p.platform = 'tiktok' AND p.status = 'sent' ORDER BY p.updated_at DESC`,
-          ).all<{ itemId: string; postId: string; title: string }>()
-        ).results,
+        ...listed,
+        waiting:
+          platform === 'tiktok'
+            ? (
+                await c.env.DB.prepare(
+                  `SELECT i.id AS itemId, p.id AS postId, i.title || CASE WHEN p.label <> '' THEN ' · ' || p.label ELSE '' END AS title
+                   FROM posts p JOIN items i ON i.id = p.item_id WHERE p.platform = 'tiktok' AND p.status = 'sent' ORDER BY p.updated_at DESC`,
+                ).all<{ itemId: string; postId: string; title: string }>()
+              ).results
+            : [],
       })
     }
     return fail(c, 501, `Starting a song from ${platform} is not built yet.`)

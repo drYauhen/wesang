@@ -119,7 +119,7 @@ export const api = {
   backfillFrames: () => request<{ candidates: number; filled: number }>('/frames/backfill', { method: 'POST' }),
   postReach: async () => (await request<{ posts: PostReach[] }>('/post-reach')).posts,
   /** The platform's videos that may be this draft or sent post, published there by hand. */
-  findPost: async (itemId: string, postId: string) => (await request<{ candidates: PostCandidate[] }>(`/items/${itemId}/posts/${postId}/find`)).candidates,
+  findPost: (itemId: string, postId: string) => request<{ candidates: PostCandidate[]; note: string | null }>(`/items/${itemId}/posts/${postId}/find`),
   linkPages: async () => (await request<{ pages: LinkPage[] }>('/link-pages')).pages,
   cadence: () => request<CadenceFacts>('/cadence'),
   /** What should have happened by now and did not (the rules: attention.ts of @wesang/shared). */

@@ -79,6 +79,8 @@ export interface PlatformSpec {
   sent?: { status: string; next: string; linkExample: string }
   /** Settings only the platform's own app can set (its API takes none of them here): a checklist in the tab. */
   appSteps?: string[]
+  /** The account's videos can be listed: a draft finds its video already there (published by hand, or before the app). */
+  findable?: boolean
 }
 
 /** Title / description limits from the compatibility registry (0 = the platform takes no such field). */
@@ -96,6 +98,7 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     id: 'youtube',
     label: 'YouTube',
     status: 'available',
+    findable: true,
     delivery: 'browser-direct',
     oauth: 'google',
     limits: registryLimits('youtube'),
@@ -189,6 +192,7 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     id: 'tiktok',
     label: 'TikTok',
     status: 'available',
+    findable: true,
     delivery: 'server-stream',
     oauth: 'tiktok',
     // Inbox drafts take no metadata: the caption is kept here to copy into the TikTok app.
@@ -211,6 +215,7 @@ export const DISTRIBUTION_PLATFORMS: PlatformSpec[] = [
     id: 'instagram',
     label: 'Instagram',
     status: 'available',
+    findable: true,
     delivery: 'temporary-url',
     oauth: 'instagram',
     // The caption is the text as it is (hashtags included).
@@ -673,11 +678,15 @@ export function validateRelease(raw: unknown): Validation<ReleaseInput> {
 export interface PostCandidate {
   remoteId: string
   url: string
+  /** Its title, or its caption's first line where the platform has no title. */
+  title: string
   caption: string
-  /** ISO. */
+  /** YYYY-MM-DD. */
   publishedAt: string | null
   thumbnailUrl: string | null
   durationSeconds: number | null
-  /** Its caption has the song's title (else it is only new since the tab). */
+  /** As the platform says it (YouTube's private / unlisted / public), when it lists more than public videos. */
+  privacy: string | null
+  /** Its title or caption has the song's title. */
   byTitle: boolean
 }
