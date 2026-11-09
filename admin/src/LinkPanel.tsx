@@ -145,9 +145,10 @@ function PageSummary({ spec, reading }: { spec: LinkPlatformSpec; reading: PageR
             <ul className="link-page-stores">
               {expected.map((store) => {
                 const linked = reading.stores.includes(store.id)
+                const twice = reading.doubled.includes(store.id)
                 return (
-                  <li key={store.id} className="link-page-store" data-missing={linked ? undefined : true}>
-                    {linked ? '✓' : '✕'} {store.label}
+                  <li key={store.id} className="link-page-store" data-missing={linked && !twice ? undefined : true}>
+                    {twice ? '×2' : linked ? '✓' : '✕'} {store.label}
                   </li>
                 )
               })}

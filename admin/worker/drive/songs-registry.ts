@@ -77,7 +77,7 @@ function link(post: PostRow): RegistryLink {
     ...(tags.length > 0 ? { tags } : {}),
     ...(post.hook ? { hook: post.hook } : {}),
     ...(reading
-      ? { page: { videoId: reading.videoId, bio: reading.bio, stores: reading.stores, ...(Object.keys(reading.storesSeen).length > 0 ? { storesSeen: reading.storesSeen } : {}), readAt: reading.readAt } }
+      ? { page: { videoId: reading.videoId, bio: reading.bio, stores: reading.stores, ...(Object.keys(reading.storesSeen).length > 0 ? { storesSeen: reading.storesSeen } : {}), ...(reading.doubled.length > 0 ? { doubled: reading.doubled } : {}), readAt: reading.readAt } }
       : {}),
   }
 }

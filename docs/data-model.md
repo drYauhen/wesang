@@ -15,7 +15,7 @@ D1 database `wesang`; schema in `migrations/` (each file says what it does). The
   - video_name, video_file_id (one of the song's `song_videos`), cover_file_id (one of that video's covers), remote_video (frame and length as the platform reports, JSON), clip_kind (`CLIP_KINDS`; NULL = the whole song), hook (a kind, `none`, or NULL = the song's first).
   - visibility + visibility_checked_at: what viewers see as the platform last said (`PostVisibility`: public / unlisted / private / scheduled / processing / inbox / draft / restricted / gone), written by a check and the statistics run, cleared when the post goes out again — then `postVisibility` falls back to what we sent.
   - source + added_by: how the link got here (`LinkSource`: `api` / `hand` / `package` / `search`) and who added it.
-  - A link platform's post keeps its last page reading in `options` (`pageReadAt`, `pageVideo`, `pageBio`, `pageStores`, `pageStoresSeen`).
+  - A link platform's post keeps its last page reading in `options` (`pageReadAt`, `pageVideo`, `pageBio`, `pageStores`, `pageStoresSeen`, `pageStoresDoubled`).
 - **`song_videos`**: the Drive files confirmed for a song — file_id, name, path, mime_type, size, duration, width / height, md5 (as confirmed), modified_time.
 - **`song_video_covers`**: the covers confirmed for a bound video — video_file_id (→ `song_videos (item_id, file_id)`, ON DELETE CASCADE), file_id, name, path, mime_type, size, width / height, modified_time.
 - **`releases`** + **`release_targets`**: the upload log (one release = one publish; a target per platform with its post, status, error, result).

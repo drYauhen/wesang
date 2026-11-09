@@ -46,7 +46,7 @@ export interface AttentionSong {
   youtube: Array<{ videoId: string; visibility: string | null; wholeSong: boolean }>
 }
 
-export type AttentionKind = 'store-late' | 'page-link' | 'page-late' | 'page-gone' | 'page-ready' | 'no-date'
+export type AttentionKind = 'store-late' | 'page-link' | 'page-double' | 'page-late' | 'page-gone' | 'page-ready' | 'no-date'
 
 /** The kinds that are tasks (something to do now that it can be done), not problems. */
 export const ATTENTION_TASKS: AttentionKind[] = ['page-ready']
@@ -119,6 +119,12 @@ export function songAttention(song: AttentionSong, settings: AttentionSettings, 
   const hyperfollow = song.links.find((link) => link.platform === HYPERFOLLOW)
   const reading = hyperfollow && hyperfollow.visibility !== 'gone' ? hyperfollow.reading : null
   const { missing, unknown, unlinked, distributorDone } = storesOf(song, reading, key)
+  // A store linked twice: at once, no grace (ours added before DistroKid's own came).
+  add(
+    'page-double',
+    (labels) => `The HyperFollow page links ${list(labels)} twice: remove ours, keep DistroKid's.`,
+    (reading?.doubled ?? []).map((id) => ({ key: key('page-double', id), label: linkPlatform(HYPERFOLLOW)?.reads?.stores.find((store) => store.id === id)?.label ?? id })),
+  )
   // A task, whatever the clock says: everything a finished page needs is there.
   const ready = pageReady(song, reading, missing.length === 0 && unknown === 0, unlinked)
   if (ready) add('page-ready', () => ready, [{ key: key('page-ready', 'page'), label: '' }])

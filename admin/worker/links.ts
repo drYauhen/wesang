@@ -78,8 +78,10 @@ const BIO_CHARS = 300
 /**
  * A HyperFollow release page (seen 2026-11-01): the video is `<div class="… youtubeEmbed …"><iframe src=
  * "https://www.youtube.com/embed/<id>…">`, the bio `<div class="bioContainer">…</div>`, each store link calls
- * `hfKinesisClick('dsp-click', …, {store:'<name>'…`. Every page has the CSS rule `.youtubeEmbed iframe`, with a video
- * or without: no rule = the format changed, and nothing read is trusted (null).
+ * `hfKinesisClick('dsp-click', …, {store:'<name>'…});" … href="<link>"` on its `<a>`. Every page has the CSS rule
+ * `.youtubeEmbed iframe`, with a video or without: no rule = the format changed, and nothing read is trusted (null).
+ * A store linked twice — two buttons (DistroKid's `amazon` beside a hand-added `amazon music`), or two buttons to one
+ * address — is kept in `doubled`.
  */
 export function readPage(spec: LinkPlatformSpec, html: string): PageReading | null {
   if (!html.includes('.youtubeEmbed iframe')) return null
@@ -87,10 +89,19 @@ export function readPage(spec: LinkPlatformSpec, html: string): PageReading | nu
   const bioHtml = /<div class="bioContainer">([\s\S]*?)<\/div>/.exec(html)?.[1]
   const bioText = bioHtml === undefined ? '' : decode(bioHtml.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')).trim()
   const stores = new Set<string>()
-  for (const [, raw] of html.matchAll(/hfKinesisClick\('dsp-click'[^{]*\{[^}]*?store:'([^']*)'/g)) {
+  const doubled = new Set<string>()
+  const targets = new Map<string, string>()
+  for (const [, raw, href] of html.matchAll(/hfKinesisClick\('dsp-click'[^{]*\{[^}]*?store:'([^']*)'[^"]*"[^>]*?\bhref="([^"]*)"/g)) {
     const name = decode(raw).toLowerCase().replace(/[^a-z0-9]/g, '')
     if (!name) continue
-    stores.add(spec.reads?.stores.find((store) => store.id === name || store.aliases?.includes(name))?.id ?? name)
+    const id = spec.reads?.stores.find((store) => store.id === name || store.aliases?.includes(name))?.id ?? name
+    // One address with or without https / www (Apple Music and iTunes differ by their query: kept).
+    const target = decode(href).toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
+    if (stores.has(id)) doubled.add(id)
+    const same = targets.get(target)
+    if (same !== undefined) doubled.add(same)
+    else targets.set(target, id)
+    stores.add(id)
   }
   return {
     readAt: new Date().toISOString(),
@@ -98,5 +109,6 @@ export function readPage(spec: LinkPlatformSpec, html: string): PageReading | nu
     bio: bioText ? (bioText.length > BIO_CHARS ? `${bioText.slice(0, BIO_CHARS - 1)}…` : bioText) : null,
     stores: [...stores],
     storesSeen: {},
+    doubled: [...doubled],
   }
 }

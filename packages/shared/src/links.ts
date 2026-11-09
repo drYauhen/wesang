@@ -60,6 +60,7 @@ const RELEASE_STORES: StoreSpec[] = [
  *   pageStores  — the stores linked, comma-separated ids (StoreSpec.id, or the page's own name for others)
  *   pageStoresSeen — when a store's link first turned up, after an earlier reading lacked it: `id=ISO time`,
  *                 comma-separated (a store there at the first reading has none: when it came is not known)
+ *   pageStoresDoubled — the stores linked more than once (two buttons, or two to one address), comma-separated
  */
 export interface PageReading {
   readAt: string
@@ -68,6 +69,8 @@ export interface PageReading {
   stores: string[]
   /** Store id → when its link first turned up (see above). */
   storesSeen: Record<string, string>
+  /** The stores linked more than once: one is to be removed (ours, when DistroKid added its own later). */
+  doubled: string[]
 }
 
 export function pageReading(options: Record<string, unknown>): PageReading | null {
@@ -80,6 +83,7 @@ export function pageReading(options: Record<string, unknown>): PageReading | nul
     storesSeen: Object.fromEntries(
       (typeof options.pageStoresSeen === 'string' && options.pageStoresSeen ? options.pageStoresSeen.split(',') : []).map((entry) => entry.split('=') as [string, string]),
     ),
+    doubled: typeof options.pageStoresDoubled === 'string' && options.pageStoresDoubled ? options.pageStoresDoubled.split(',') : [],
   }
 }
 
@@ -97,6 +101,7 @@ export const readingOptions = (reading: PageReading) => ({
   pageBio: reading.bio,
   pageStores: reading.stores.join(','),
   pageStoresSeen: Object.entries(reading.storesSeen).map(([store, at]) => `${store}=${at}`).join(','),
+  pageStoresDoubled: reading.doubled.join(','),
 })
 
 /** Complete = a video and a bio (what Eugene adds by hand); a complete page is checked only on request. */

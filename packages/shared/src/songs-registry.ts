@@ -45,7 +45,7 @@ export interface RegistryLink {
   /** The hook's kind the title uses. */
   hook?: string
   /** A read link page (HyperFollow): what it held. */
-  page?: { videoId: string | null; bio: string | null; stores: string[]; storesSeen?: Record<string, string>; readAt: string }
+  page?: { videoId: string | null; bio: string | null; stores: string[]; storesSeen?: Record<string, string>; doubled?: string[]; readAt: string }
 }
 
 export interface RegistrySong {

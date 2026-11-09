@@ -720,7 +720,11 @@ async function checkReadPage(
     .bind(post.itemId)
     .all<{ remote_id: string; visibility: PostVisibility | null }>()
   const stores = missingStores(spec, reading)
-  const differences = stores.length > 0 ? [`No link to ${stores.map((store) => store.label).join(', ')}.`] : []
+  const label = (id: string) => spec.reads?.stores.find((store) => store.id === id)?.label ?? id
+  const differences = [
+    ...(stores.length > 0 ? [`No link to ${stores.map((store) => store.label).join(', ')}.`] : []),
+    ...reading.doubled.map((id) => `${label(id)} is on the page twice: remove ours, keep DistroKid's.`),
+  ]
   const done = (state: PostCheck['state'], message: string): PostCheck => ({ ...result(state, message, differences), visibility: 'public', post: saved })
 
   if (!isCompletePage(reading)) {
@@ -730,6 +734,7 @@ async function checkReadPage(
   const own = videos.find((video) => video.remote_id === reading.videoId)
   if (!own && videos.length > 0) return done('changed', `The page shows a video that is not the song’s on YouTube (${reading.videoId}).`)
   if (own && own.visibility && own.visibility !== 'public') return done('changed', `The page shows the song’s video, but it is ${own.visibility} on YouTube: visitors cannot watch it.`)
+  if (reading.doubled.length > 0) return done('changed', `The page is there on ${spec.label}, but links a store twice:`)
   return done('ok', own ? `The page is there on ${spec.label}, with the song’s video and a bio.` : `The page is there on ${spec.label}, with a video and a bio (the song has no YouTube video here to compare).`)
 }
 

@@ -12,6 +12,8 @@ function knownLabel(entry: KnownAttention): string {
       return `Late in ${store}`
     case 'page-link':
       return `No ${store} link on the HyperFollow page`
+    case 'page-double':
+      return `${store} twice on the HyperFollow page`
     case 'page-late':
       return 'HyperFollow page missing or unfinished'
     case 'page-ready':
