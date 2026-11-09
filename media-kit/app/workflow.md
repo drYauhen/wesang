@@ -59,6 +59,7 @@ The automation works best when a song moves along one chain, each link before th
 
 - **By itself:** if the page was unfinished (no video or no bio), the daily pass reads it the next morning. If it is missing a store (DistroKid's stores come in over days), the pass reads it every day until every expected store is there; after that, once a month.
 - **When:** Attention's `page-ready` says the page can be finished now (every store, a YouTube video, a description). Before that, an edit may have to be made again.
+- **Where the links come from:** `song_status` (or `songs.json`) → `release`: Apple Music and Deezer in `stores`, YouTube Music in `youtubeMusic`; the video among the song's public YouTube `links`; the bio from the package's description. No store's site is searched. Spotify, Amazon Music and iTunes come from DistroKid only: missing one, wait (Attention says when it is late).
 - **Required:** if the page was already complete and nothing is missing (a new video, a new bio): such a page is never read again by itself. Open the song's HyperFollow tab (it reads the page), or **Check HyperFollow pages… → All** on the songs list for many. **An agent connected to the app (MCP `we-sang`) does it itself:** `check_link_page` with the song's title (`songs.json` is written right after). So an agent that changed a page ends with that call, and the step is closed.
 
 ## The song's package written or changed (texts, hooks, links)

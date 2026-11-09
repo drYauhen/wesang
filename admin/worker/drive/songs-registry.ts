@@ -1,4 +1,4 @@
-import { pageReading, SONGS_REGISTRY_FILE, youtubeTrackUrl, type RegistryLink, type RegistryRelease, type ReleaseCheck, type ReleaseStore, type AttentionNotice, type SongsRegistry, type SongsRegistryResult } from '@wesang/shared'
+import { pageReading, SONGS_REGISTRY_FILE, youtubeMusicTrackUrl, youtubeTrackUrl, type RegistryLink, type RegistryRelease, type ReleaseCheck, type ReleaseStore, type AttentionNotice, type SongsRegistry, type SongsRegistryResult } from '@wesang/shared'
 import { childByName, fileText, updateFileText } from './google-drive.ts'
 import { currentAttention } from '../attention.ts'
 import { rootId, SERVICE_FOLDER } from './songs.ts'
@@ -58,7 +58,7 @@ function release(song: SongRow): RegistryRelease | null {
     explicit: first('explicit') as boolean | null,
     stores: found.map((store) => ({ store: store.store, url: store.url, ...(store.firstSeenAt ? { firstSeenAt: store.firstSeenAt } : {}) })),
     checkedAt: check?.checkedAt ?? null,
-    ...(song.youtube_track ? { youtube: youtubeTrackUrl(song.youtube_track) } : {}),
+    ...(song.youtube_track ? { youtube: youtubeTrackUrl(song.youtube_track), youtubeMusic: youtubeMusicTrackUrl(song.youtube_track) } : {}),
   }
 }
 

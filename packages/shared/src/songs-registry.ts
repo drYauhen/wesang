@@ -25,6 +25,8 @@ export interface RegistryRelease {
   checkedAt: string | null
   /** The song on YouTube (its Art Track, which YouTube Music plays too); absent = not found yet. */
   youtube?: string
+  /** The same Art Track on YouTube Music: the release page's YouTube Music link. */
+  youtubeMusic?: string
 }
 
 /** A published post or a link: where the song is, and what it says there. */

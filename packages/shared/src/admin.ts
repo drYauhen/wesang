@@ -156,6 +156,7 @@ export function youtubeTrackId(value: string): string | null {
 
 /** The song's link on YouTube (its Art Track). */
 export const youtubeTrackUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`
+export const youtubeMusicTrackUrl = (id: string) => `https://music.youtube.com/watch?v=${id}`
 
 /** 'qt-6hy-26-14304' → 'QT6HY2614304'; null if it is not an ISRC (CC XXX YY NNNNN). */
 export function normalizeIsrc(value: string): string | null {
