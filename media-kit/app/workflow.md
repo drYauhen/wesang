@@ -23,6 +23,16 @@ The app is being built and tested now, and agents are its first users: **every g
 - **The browser stays for what lies outside the app by design:** filling the DistroKid and SoundCloud upload forms, editing HyperFollow pages. Their results go back through the app (the package, then `load_package_links`, `check_link_page`, `find_codes`).
 - Seen 2026-11-04: an agent read the ISRC from DistroKid instead of stopping on a missing `find_codes` (an old tool list).
 
+## Waiting for Google Drive (Eugene, 2026-11-06)
+
+The library lives on Google Drive. An agent writes or renames a file on the Mac's Drive folder; the app reads the library through Drive. The two are not the same moment: Drive for desktop uploads the change, and until it has, the app still sees the old file. Seen many times: `load_package_links` answering `nothingNew` and `check_song_folder` showing the old package right after a write (Same Direction, 2026-11-06: about half a minute).
+
+- **After writing, renaming or moving anything in the library, wait about 30 seconds before the app tool that reads it:** `check_song_folder`, `create_song_from_folder`, `load_package`, `load_package_links`, `bind_video_covers`, `take_cover`. A big file (a video, a WAV) can take longer.
+- **Then check that the app sees the new state**, not only that the call worked: `check_song_folder` shows what the app reads; `load_package` / `load_package_links` show the change you made. An answer that shows nothing new or the old values right after a write is the sync, not "done": wait another 30 seconds and call again.
+- **Up to about 2 minutes** (3–4 tries). Still old after that: stop and tell Eugene what you wrote and what the app still shows (Drive for desktop may be paused or offline: `media_doctor` on the Mac checks it).
+- Never report a step as done from an answer that shows the old state.
+- **The other way too:** what the app writes (`songs.json`) appears on the Drive folder within a minute (its `updatedAt` tells when), and an admin page that is already open shows a change made through MCP only after a reload.
+
 ## The healthy order for a new song
 
 The automation works best when a song moves along one chain, each link before the next:
@@ -51,7 +61,8 @@ The automation works best when a song moves along one chain, each link before th
 
 ## A HyperFollow page made (DistroKid makes it with the release)
 
-- **Required:** nothing, when the address is `hyperfollow.com/wesang/<slug>` with the slug made from the song's title as above.
+- **Required (Eugene, 2026-11-08): add the release to the two hand-made pages as soon as its release page exists** — not later with the video: the **full catalogue** `hyperfollow.com/wesangreleases` (under its date, newest first) and **Latest releases** on the artist page `hyperfollow.com/wesang` (the six newest). DistroKid never updates them by itself. How: [HyperFollow.md → Page types](../docs/publishing/HyperFollow.md#page-types-who-makes-what). Found missing on 2026-11-08: six releases (2026-11-01 to 11-07) had never been added.
+- **Required for the link:** nothing, when the address is `hyperfollow.com/wesang/<slug>` with the slug made from the song's title as above.
 - **By itself:** the daily pass finds the page and adds the link. Then, while the page has no video or no bio, it is read every day (at most 7 pages a pass) until it has both.
 - **Good practice:** the link in the package (`links`), as for SoundCloud. **An agent connected to the app** then finishes it at once: `load_package_links` adds the link and reads the page.
 
