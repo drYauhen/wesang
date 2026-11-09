@@ -118,9 +118,9 @@ export function songAttention(song: AttentionSong, settings: AttentionSettings, 
 
   const hyperfollow = song.links.find((link) => link.platform === HYPERFOLLOW)
   const reading = hyperfollow && hyperfollow.visibility !== 'gone' ? hyperfollow.reading : null
-  const { missing, unknown, unlinked } = storesOf(song, reading, key)
+  const { missing, unknown, unlinked, distributorDone } = storesOf(song, reading, key)
   // A task, whatever the clock says: everything a finished page needs is there.
-  const ready = pageReady(song, reading, missing.length === 0 && unknown === 0)
+  const ready = pageReady(song, reading, missing.length === 0 && unknown === 0, unlinked)
   if (ready) add('page-ready', () => ready, [{ key: key('page-ready', 'page'), label: '' }])
 
   const start = releaseStart(song)
@@ -135,25 +135,33 @@ export function songAttention(song: AttentionSong, settings: AttentionSettings, 
   // A page that is ready to finish is a task (above), not a problem as well.
   if (!ready && days > settings.graceDays) {
     if (!hyperfollow) add('page-late', () => `${since}: no HyperFollow page.`, [{ key: key('page-late', 'page'), label: '' }])
-    else if (hyperfollow.visibility !== 'gone' && (!reading || !isCompletePage(reading))) {
+    // While DistroKid is still adding its links the page is left alone: its late link says so (store-late).
+    else if (hyperfollow.visibility !== 'gone' && (!reading || (distributorDone && !isCompletePage(reading)))) {
       const lacks = !reading ? 'never read' : [reading.videoId === null && 'no video', reading.bio === null && 'no bio'].filter(Boolean).join(' and ')
       add('page-late', () => `${since}: the HyperFollow page is not finished (${lacks}).`, [{ key: key('page-late', 'page'), label: '' }])
     }
   }
   if (days <= settings.graceDays) return notices
-  add('store-late', (labels) => `${since}: not on ${list(labels)}.`, missing)
-  add('page-link', (labels) => `The HyperFollow page has no link to ${list(labels)}, though the store has the release.`, unlinked)
+  // DistroKid's own links late: something to look at in DistroKid, never to add by hand (it would add its own too).
+  add('store-late', (labels) => `${since}: DistroKid has not put ${list(labels)} on the HyperFollow page — check the release in DistroKid; do not add it by hand.`, missing.filter((part) => part.byDistributor))
+  add('store-late', (labels) => `${since}: not on ${list(labels)}.`, missing.filter((part) => !part.byDistributor))
+  // Our links wait until DistroKid is done with the page; a page ready to finish says them in its task.
+  if (distributorDone && !ready) add('page-link', (labels) => `The HyperFollow page has no link to ${list(labels)}, though the store has the release.`, unlinked)
   return notices
 }
 
-type Part = { key: string; label: string }
+type Part = { key: string; label: string; byDistributor?: boolean }
 
-/** Each expected store: the store's own answer where it is asked (STORE_CHECKS), else the page's links. */
+/**
+ * Each expected store: the store's own answer where it is asked (STORE_CHECKS), else the page's links. `unlinked`: our
+ * links to add (the store has it, the page has no link; DistroKid's own are only ever waited for). `distributorDone`:
+ * every link DistroKid adds is on the page — the page is ours to edit.
+ */
 function storesOf(
   song: AttentionSong,
   reading: PageReading | null,
   key: (kind: AttentionKind, part: string) => string,
-): { missing: Part[]; unknown: number; unlinked: Part[] } {
+): { missing: Part[]; unknown: number; unlinked: Part[]; distributorDone: boolean } {
   const expected = linkPlatform(HYPERFOLLOW)?.reads?.stores ?? []
   const missing: Part[] = []
   const unlinked: Part[] = []
@@ -161,20 +169,23 @@ function storesOf(
   for (const store of expected) {
     const found = STORE_CHECKS[store.id]?.(song)
     const onPage = reading ? reading.stores.includes(store.id) : null
-    if (found === undefined ? onPage === false : !found) missing.push({ key: key('store-late', store.id), label: store.label })
+    if (store.byDistributor && onPage === false) missing.push({ key: key('store-late', store.id), label: store.label, byDistributor: true })
+    else if (found === undefined ? onPage === false : !found) missing.push({ key: key('store-late', store.id), label: store.label })
     else if (found === undefined && onPage === null) unknown++
     else if (found && onPage === false) unlinked.push({ key: key('page-link', store.id), label: store.label })
   }
-  return { missing, unknown, unlinked }
+  const distributorDone = reading !== null && expected.every((store) => !store.byDistributor || reading.stores.includes(store.id))
+  return { missing, unknown, unlinked, distributorDone }
 }
 
 const HIDDEN = ['private', 'unlisted', 'scheduled', 'processing', 'inbox', 'draft', 'restricted', 'gone']
 
 /**
- * The page-ready task's message, or null: the release is in every store, the song has a public YouTube video and a
- * description, and its HyperFollow page (there, read) lacks the video, shows another one, or lacks the bio.
+ * The page-ready task's message, or null: the release is in every store (DistroKid's links all on the page), the song
+ * has a public YouTube video and a description, and its HyperFollow page (there, read) lacks the video, shows another
+ * one, or lacks the bio. Our missing store links go into the same edit.
  */
-function pageReady(song: AttentionSong, reading: PageReading | null, inEveryStore: boolean): string | null {
+function pageReady(song: AttentionSong, reading: PageReading | null, inEveryStore: boolean, unlinked: Part[]): string | null {
   if (!reading || !inEveryStore || !song.hasDescription) return null
   const shown = song.youtube.filter((video) => !HIDDEN.includes(video.visibility ?? ''))
   const video = shown.find((entry) => entry.wholeSong) ?? shown[0]
@@ -182,7 +193,9 @@ function pageReady(song: AttentionSong, reading: PageReading | null, inEveryStor
   const videoMissing = !shown.some((entry) => entry.videoId === reading.videoId)
   const todo = [videoMissing && `the video (youtu.be/${video.videoId})`, reading.bio === null && 'the bio (from the description)'].filter(Boolean)
   if (todo.length === 0) return null
-  return `Ready to finish its HyperFollow page: in every store, with a YouTube video and a description. Add ${todo.join(' and ')}.`
+  if (unlinked.length > 0) todo.push(`the ${list(unlinked.map((part) => part.label))} link${unlinked.length > 1 ? 's' : ''} (from songs.json → release)`)
+  const adds = todo.length > 1 ? `${todo.slice(0, -1).join(', ')} and ${todo.at(-1)}` : todo[0]
+  return `Ready to finish its HyperFollow page: in every store, with a YouTube video and a description. Add ${adds}.`
 }
 
 export function attentionNotices(songs: AttentionSong[], settings: AttentionSettings, known: ReadonlySet<string>, now: Date): AttentionNotice[] {

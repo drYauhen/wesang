@@ -34,16 +34,22 @@ export interface StoreSpec {
   label: string
   /** Other names the page uses for it. */
   aliases?: string[]
+  /** DistroKid puts its link on the page by itself (never added by hand); the others are ours, once DistroKid is done. */
+  byDistributor?: boolean
 }
 
-/** The agreed release-page stores (Eugene, 2026-10-29): five streaming services + iTunes to buy. */
+/**
+ * The agreed release-page stores (Eugene, 2026-10-29): five streaming services + iTunes to buy. DistroKid adds Spotify,
+ * Apple Music and iTunes with the page and Amazon Music days later (seen on every page, Nov 2026); YouTube Music and
+ * Deezer never.
+ */
 const RELEASE_STORES: StoreSpec[] = [
-  { id: 'spotify', label: 'Spotify' },
-  { id: 'applemusic', label: 'Apple Music' },
+  { id: 'spotify', label: 'Spotify', byDistributor: true },
+  { id: 'applemusic', label: 'Apple Music', byDistributor: true },
   { id: 'youtubemusic', label: 'YouTube Music' },
   { id: 'deezer', label: 'Deezer' },
-  { id: 'amazonmusic', label: 'Amazon Music', aliases: ['amazon'] },
-  { id: 'itunes', label: 'iTunes' },
+  { id: 'amazonmusic', label: 'Amazon Music', aliases: ['amazon'], byDistributor: true },
+  { id: 'itunes', label: 'iTunes', byDistributor: true },
 ]
 
 /**

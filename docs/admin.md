@@ -81,10 +81,11 @@ A bar under the header (`AttentionBar.tsx`, `GET /api/attention`, `admin/worker/
 - **The clock**: the submission day, else the earliest release date a store reports (`releaseStart`); the wait is **Settings → Attention → Wait (days)** (`attention.graceDays`, default 5).
 - **Problems** (`critical`), past the wait:
   - **store-late** — an expected store (the HyperFollow page's six) without the release, asked of the store itself where it can be (Deezer and Apple by the codes, iTunes by Apple's answer, YouTube Music by a found Art Track; `STORE_CHECKS`), else known from the page's links (Amazon Music: no public API; YouTube Music while no Art Track is found);
-  - **page-link** — the store has it, the page does not link it;
-  - **page-late** — no HyperFollow page, or an unfinished one.
+    DistroKid's own links (`StoreSpec.byDistributor`: Spotify, Apple Music, iTunes with the page, Amazon Music days later) missing from the page: a store-late of its own — check the release in DistroKid, never add it by hand;
+  - **page-link** — the store has it, the page does not link it (YouTube Music, Deezer: ours to add); only once DistroKid's links are all on the page (`distributorDone`), so we never edit a page DistroKid is still filling;
+  - **page-late** — no HyperFollow page, or an unfinished one (once DistroKid is done).
 - **At once**: **page-gone** — a HyperFollow / SoundCloud link whose visibility is `gone`.
-- **A task** (`warning` when the bar has only tasks): **page-ready** — the release is in every expected store, there is a public YouTube video of the song and a description, but the page lacks the video or the bio. It replaces page-late while it holds.
+- **A task** (`warning` when the bar has only tasks): **page-ready** — the release is in every expected store (DistroKid's links all on the page), there is a public YouTube video of the song and a description, but the page lacks the video or the bio; our missing store links join the same edit. It replaces page-late and page-link while it holds.
 - **Quiet, at the end**: **no-date** — codes or a HyperFollow page but no day to count from.
 - Song names are links. A line goes when fixed, or by **⋯ → Known, don't show…** (keys `<kind>:<song>:<store or page>` in the settings key `attentionKnown`; agents do not see it either); **Settings → Attention** lists them with **Show again**. The bar folds (▾, this browser).
 - The song's page shows its own lines under Release; both read one copy (`attentionStore.ts`), refreshed on a page change, a return to the tab, and when the song changes.
