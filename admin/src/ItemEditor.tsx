@@ -6,6 +6,7 @@ import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
 import { PackageLoadModal } from './PackageLoad'
 import { HooksField } from './HooksField'
+import { tidyVideoTexts, VideoTextsField } from './VideoTextsField'
 import { ReleaseField } from './ReleaseField'
 import { coverIds, NO_PENDING_MEDIA, type PendingMedia } from './pendingMedia'
 import { SongVideosField } from './SongVideosField'
@@ -61,6 +62,7 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
         upc: item.upc ?? null,
         youtubeTrack: item.youtubeTrack ?? null,
         hooks: item.hooks,
+        videoTexts: item.videoTexts,
       }
     : {
         kind,
@@ -76,6 +78,7 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
         upc: null,
         youtubeTrack: null,
         hooks: [],
+        videoTexts: [],
       }
 }
 
@@ -222,7 +225,7 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    const input = { ...draft, tags: tagsText.split(',') }
+    const input = { ...draft, tags: tagsText.split(','), ...(draft.videoTexts ? { videoTexts: tidyVideoTexts(draft.videoTexts) } : {}) }
     const result = validateItemInput(input)
     if (!result.ok) {
       setErrors(result.errors)
@@ -291,9 +294,10 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
               language: draft.language ?? null,
               audioLanguage: draft.audioLanguage ?? null,
               hooks: draft.hooks ?? [],
+              videoTexts: draft.videoTexts ?? [],
             }}
             onFill={(fields) => {
-              update({ title: fields.title, description: fields.description, language: fields.language, audioLanguage: fields.audioLanguage, hooks: fields.hooks })
+              update({ title: fields.title, description: fields.description, language: fields.language, audioLanguage: fields.audioLanguage, hooks: fields.hooks, videoTexts: fields.videoTexts })
               setTagsText(fields.tags.join(', '))
             }}
             onLinksApplied={(posts) => onPostsChange?.(posts)}
@@ -388,6 +392,15 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
           hooks={draft.hooks ?? []}
           onChange={(hooks) => setDraft((current) => ({ ...current, hooks }))}
           onRowsChange={() => setErrors((current) => omit(current, Object.keys(current).filter((field) => field.startsWith('hooks'))))}
+        />
+      )}
+
+      {draft.kind === 'song' && (
+        <VideoTextsField
+          texts={draft.videoTexts ?? []}
+          onChange={(videoTexts) => setDraft((current) => ({ ...current, videoTexts }))}
+          errors={errors}
+          onRowsChange={() => setErrors((current) => omit(current, Object.keys(current).filter((field) => field.startsWith('videoTexts'))))}
         />
       )}
 

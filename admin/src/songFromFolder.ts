@@ -1,4 +1,4 @@
-import { coversByName, type AdminItem, type DriveFolderContents, type DriveImage } from '@wesang/shared'
+import { cleanVideoTexts, coversByName, type AdminItem, type DriveFolderContents, type DriveImage } from '@wesang/shared'
 import type { ToastContent } from '@wesang/ui'
 import { api } from './api'
 import { COVER_SIZE, shrinkCover } from './coverImage'
@@ -37,6 +37,7 @@ export async function songFromFolder(contents: DriveFolderContents): Promise<{ s
     language: song?.language ?? null,
     audioLanguage: song?.audioLanguage ?? null,
     hooks: song?.hooks ?? [],
+    videoTexts: cleanVideoTexts(pkg.package?.videoTexts ?? []),
   })
   if (song) {
     filled.push('title')

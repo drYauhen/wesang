@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BrandIcon, Button, MenuButton, MenuItem, Tab, TabList, TabPanel, Tabs, Thumbnail, TruncatedText, VisuallyHidden } from '@wesang/ui'
-import { assemblePost, DISTRIBUTION_PLATFORMS, LINK_PLATFORMS, linkPlatform, type Connection, type LinkPlatformSpec, type Post, type SiteSettings } from '@wesang/shared'
+import { assemblePost, DISTRIBUTION_PLATFORMS, songForVideo, LINK_PLATFORMS, linkPlatform, type Connection, type LinkPlatformSpec, type Post, type SiteSettings } from '@wesang/shared'
 import { api, smallCoverUrl, titleOf, type AdminItem, type Platform } from './api'
 import { ItemEditor } from './ItemEditor'
 import { LinkDialog, LinkPanel } from './LinkPanel'
@@ -106,7 +106,7 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
   async function newPost(platform: string) {
     try {
       const draft = settings
-        ? assemblePost({ song, platform, settings, labels, currentOptions: null })
+        ? assemblePost({ song: songForVideo(song, null), platform, settings, labels, currentOptions: null })
         : { title: '', description: '', tags: [], options: {} }
       const created = await api.createPost(song.id, platform, draft)
       replacePost(created)

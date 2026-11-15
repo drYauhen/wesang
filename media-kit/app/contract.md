@@ -50,6 +50,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
 | `song.language` | | BCP-47 of the title and text (`en`) |
 | `song.audioLanguage` | | BCP-47 of what is sung, if it differs |
 | `song.hooks` | | additions to the title for the platforms, `{ "kind", "text" }`, **the first is the default** — see [Hooks](#hooks) |
+| `videoTexts` | | texts for the song's videos when a clip tells a story of its own: `{ "label", "marks", "description"?, "tags"?, "hooks"? }`, at most 10 — see [Texts for videos](#texts-for-videos) |
 | `links` | | the song's pages on **link platforms** — made by hand or by an agent, outside the app — `{ "platform", "url", "addedBy"?, "addedAt"? }`, at most one per platform — see [Links](#links) |
 | `release.submittedOn` | | the day the release was **submitted to DistroKid** (`YYYY-MM-DD`, Eugene's time zone) — not the stores' release date. Written when it is submitted (by the agent preparing the form, or by hand); the app takes it by itself and counts from it how long the stores take — see [workflow.md](workflow.md) → A release submitted |
 | `updatedAt`, `updatedBy` | | when and who (`claude-app`, `claude-code`, `eugene`, or the agent's name) |
@@ -64,6 +65,28 @@ The package fills the song's record in the app; every platform's post is built f
 - tags become `#Hashtags` at the end of the text on every platform — YouTube too, videos and Shorts, where they also fill its tags field: words joined, each capitalised, anything but letters and digits removed (`progressive rock` → `#ProgressiveRock`; `7/8` → `#78`);
 - the languages become YouTube's language and audio language;
 - the platforms' limits (caption length, at most 5 hashtags on Instagram…) are applied by the app.
+
+## Texts for videos
+
+`song` is about **the song itself**: what the audio pages (SoundCloud, HyperFollow), the site and the stores say. When a clip tells a story of its own (Faster Than Light: the song is a woman who reads her man's every move, the clip a 1970s Grand Prix), its text goes in `videoTexts`, and `song` stays about the song:
+
+```json
+"videoTexts": [
+  {
+    "label": "Grand Prix clip",
+    "marks": [],
+    "description": "A 1970s Grand Prix, and every man on the track works to keep her behind…",
+    "tags": ["retro pop", "grand prix", "motorsport", "girl power", "female vocals"],
+    "hooks": [{ "kind": "story", "text": "last on the grid, first at the flag" }]
+  }
+]
+```
+
+- **`marks`** say which videos it is for, by their file names ([Videos](#videos)), as video covers do: every mark must be in the video's name (`["Teaser"]` → `<song> [Video, Teaser, 9x16].mp4`); **empty = every video** of the song. Case does not matter. No two texts with the same marks.
+- A post takes the text whose marks are all its video's, **the one with the most marks**; none fits → `song`. A post with no video yet takes the one for every video.
+- **`description`, `tags`, `hooks`**: as in `song` (the same rules: no links or calls to action, at most 5 tags, hook kinds from the dictionary). Left out → the song's. At least one of them.
+- **`label`**: ours, to tell the texts apart (at most 40 characters); never sent.
+- No `videoTexts` → every video takes `song`, as before. The title and the languages are the song's, always.
 
 ## Links
 

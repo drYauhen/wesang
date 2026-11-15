@@ -203,6 +203,7 @@ export async function createSongFromFolder(env: Env, name: string, by: string): 
     language: song?.language ?? null,
     audioLanguage: song?.audioLanguage ?? null,
     hooks: song?.hooks ?? [],
+    videoTexts: read.package?.videoTexts ?? [],
   })
   if (!input.ok) return `The package's song does not fit the app: ${Object.entries(input.errors).map(([path, error]) => `${path}: ${error}`).join('; ')}.`
 

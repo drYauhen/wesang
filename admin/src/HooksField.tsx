@@ -3,6 +3,8 @@ import { HOOK_MAX_LENGTH, type SongHook } from '@wesang/shared'
 import { useHookKinds } from './hookKinds'
 
 interface HooksFieldProps {
+  /** The fields' name prefix, as the errors have it: `hooks`, or a text for videos' `videoTexts.0.hooks`. */
+  name?: string
   hooks: SongHook[]
   onChange: (hooks: SongHook[]) => void
   /** Clears the hooks' errors (indexes shift on remove / move). */
@@ -13,7 +15,7 @@ interface HooksFieldProps {
  * The song's hooks (We Sang tab): additions to its title for the platforms, of kinds from the library's dictionary
  * (_WeSang/hook-kinds.json). Usually filled from the package; the first is a post's default.
  */
-export function HooksField({ hooks, onChange, onRowsChange }: HooksFieldProps) {
+export function HooksField({ name = 'hooks', hooks, onChange, onRowsChange }: HooksFieldProps) {
   const dictionary = useHookKinds()
   const kinds = dictionary?.kinds ?? null
   const options = (current: string) => {
@@ -34,9 +36,9 @@ export function HooksField({ hooks, onChange, onRowsChange }: HooksFieldProps) {
       {dictionary && kinds?.length === 0 && <p className="editor-hint">No kinds yet: add them to _WeSang/hook-kinds.json.</p>}
       {hooks.map((hook, index) => (
         <div className="editor-hook" key={index}>
-          <Select name={`hooks.${index}.kind`} label="Kind" options={options(hook.kind)} value={hook.kind || null} onChange={(kind) => set(index, { kind })} />
+          <Select name={`${name}.${index}.kind`} label="Kind" options={options(hook.kind)} value={hook.kind || null} onChange={(kind) => set(index, { kind })} />
           <TextField
-            name={`hooks.${index}.text`}
+            name={`${name}.${index}.text`}
             label="Text"
             value={hook.text}
             maxLength={HOOK_MAX_LENGTH}

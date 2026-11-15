@@ -83,6 +83,77 @@
         }
       }
     },
+    "videoTexts": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "Optional texts for the song's videos, when a clip tells a story of its own (Faster Than Light: a 70s Grand Prix; the song: a woman who reads her man's moves). `song` stays about the song itself: the audio pages (SoundCloud, HyperFollow), the site, the stores. A post takes the text whose marks are all in its video's name — the one with the most marks; none fits: the song's own. Fields left out (or empty) are the song's.",
+      "items": {
+        "type": "object",
+        "required": [
+          "label",
+          "marks"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "Ours, to tell the texts apart (\"Grand Prix clip\"); never sent."
+          },
+          "marks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^,\\[\\]]+$"
+            },
+            "description": "Marks of the video file names it is for, as in `<song> [Video, Teaser, 9x16].mp4` (case does not matter): every one must be the video's. Empty = every video of the song. No two texts with the same marks."
+          },
+          "description": {
+            "type": "string",
+            "description": "The text about the clip: the {body} of the video platforms' descriptions."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 5,
+            "description": "As song.tags, for the clip."
+          },
+          "hooks": {
+            "type": "array",
+            "description": "As song.hooks, for the clip's titles.",
+            "items": {
+              "type": "object",
+              "required": [
+                "kind",
+                "text"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                  "not": {
+                    "const": "none"
+                  },
+                  "description": "A kind id from _WeSang/hook-kinds.json, e.g. \"genre\"."
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "description": "The addition itself, without the separator (the template adds it)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "links": {
       "type": "array",
       "description": "The song's pages on link platforms, made by hand or by an agent (no API of ours): HyperFollow, SoundCloud. At most one per platform. The app adds a new one to the song, replaces a changed one only when Eugene confirms, and never removes one because the package left it out.",

@@ -145,6 +145,14 @@ body {
   }
 }
 
+/* A text for videos: its fields, then its hooks; one under another, set apart by a line. */
+.editor-video-text {
+  display: grid;
+  gap: var(--ws-space-3);
+  padding-block-start: var(--ws-space-3);
+  border-block-start: 1px solid var(--ws-border-subtle);
+}
+
 .editor-hook-actions {
   display: inline-flex;
   gap: var(--ws-space-2);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BrandIcon, Button, Checkbox, DialogTrigger, Modal } from '@wesang/ui'
-import { assemblePost, DISTRIBUTION_PLATFORMS, isYoutubeShort, type PlatformSpec, type Post, type PostInput, type SiteSettings, type SongVideo } from '@wesang/shared'
+import { assemblePost, DISTRIBUTION_PLATFORMS, isYoutubeShort, songForVideo, type PlatformSpec, type Post, type PostInput, type SiteSettings, type SongVideo } from '@wesang/shared'
 import { api, type AdminItem } from './api'
 import { postName } from './postOptions'
 import { postVideo } from './videoFacts'
@@ -73,11 +73,12 @@ function RefreshDialog({ song, posts, settings, labels, dirty, songTab, onApplie
       const onPlatform = posts.filter((post) => post.platform === spec.id)
       // Not on this platform yet: a first post, opt-in.
       if (onPlatform.length === 0) {
-        const next = assemblePost({ song, platform: spec.id, settings, labels, currentOptions: null })
+        const next = assemblePost({ song: songForVideo(song, null), platform: spec.id, settings, labels, currentOptions: null })
         return [{ key: `new:${spec.id}`, spec, name: spec.label, current: null, locked: false, next, lines: changes(null, next, fieldLabel) }]
       }
       return onPlatform.map((current, index) => {
-        const next = assemblePost({ song, platform: spec.id, settings, labels, currentOptions: current.options, short: isShort(current), clipKind: current.clipKind, hook: current.hook })
+        // The post's own video takes its text for videos (marks in the name), as the tab does.
+        const next = assemblePost({ song: songForVideo(song, current.videoName), platform: spec.id, settings, labels, currentOptions: current.options, short: isShort(current), clipKind: current.clipKind, hook: current.hook })
         const name = onPlatform.length > 1 ? `${spec.label} · ${postName(current, index)}` : spec.label
         return { key: current.id, spec, name, current, locked: current.status !== 'draft', next, lines: changes(current, next, fieldLabel) }
       })

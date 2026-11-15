@@ -131,6 +131,8 @@ function LoadDialog({
         next.audioLanguage !== current.audioLanguage && `Audio language: ${next.audioLanguage ?? '(not set)'}`,
         JSON.stringify(next.hooks) !== JSON.stringify(current.hooks) &&
           `Hooks: ${next.hooks.map((hook) => hookLabel(hook, loaded?.hookKinds ?? null)).join(' · ') || '(none)'}`,
+        JSON.stringify(next.videoTexts) !== JSON.stringify(current.videoTexts) &&
+          `Texts for videos: ${next.videoTexts.map((text) => `${text.label} (${text.marks.join(', ') || 'every video'})`).join(' · ') || '(none)'}`,
       ].filter((line): line is string => Boolean(line))
     : []
 

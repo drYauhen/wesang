@@ -5,9 +5,10 @@
 // links where they are clickable, limits) is the admin's job.
 // Schema: song-package.schema.json; the contract: media-kit/app/contract.md.
 
-import type { Validation } from '../admin.ts'
+import { LIMITS, type Validation } from '../admin.ts'
 import { hookErrors, type HookKind, type SongHook } from '../hooks.ts'
 import { linkPlatform, normalizeLink } from '../links.ts'
+import { cleanVideoTexts, videoTextErrors, type VideoText } from '../video-texts.ts'
 
 export const SONG_PACKAGE_VERSION = 1
 /** Tags per song (media-kit/app/contract.md; Instagram takes 5 hashtags). */
@@ -25,6 +26,11 @@ export interface SongPackage {
     /** Optional additions to the title, of kinds from _WeSang/hook-kinds.json; the first is a post's default. */
     hooks?: SongHook[]
   }
+  /**
+   * Texts for the song's videos when a clip tells its own story: `song` is about the song itself (the audio pages, the
+   * site), each of these about the videos whose names have all its marks (none = every video). Fields left out: the song's.
+   */
+  videoTexts?: PackageVideoText[]
   /** Where the song lives beyond our own publishing: link platforms' pages made by hand or by an agent (HyperFollow…). */
   links?: PackageLink[]
   /** The audio release (DistroKid). */
@@ -34,6 +40,16 @@ export interface SongPackage {
   }
   updatedAt?: string
   updatedBy?: string
+}
+
+/** A text for the song's videos, as the package has it (the app's VideoText, its fields optional). */
+export interface PackageVideoText {
+  label: string
+  /** Marks of the video names (`Teaser`, `9x16`); empty = every video. */
+  marks: string[]
+  description?: string
+  tags?: string[]
+  hooks?: SongHook[]
 }
 
 /** A song's page on a link platform, as the package lists it: one per platform. */
@@ -66,7 +82,7 @@ export function validateSongPackage(raw: unknown, hookKinds?: string[]): Validat
     if (object[key] !== undefined && typeof object[key] !== 'string') errors[`${path}.${key}`] = 'Text expected.'
   }
 
-  allowed(raw, ['$schema', 'version', 'song', 'links', 'release', 'updatedAt', 'updatedBy'], '')
+  allowed(raw, ['$schema', 'version', 'song', 'videoTexts', 'links', 'release', 'updatedAt', 'updatedBy'], '')
   if (raw.version !== SONG_PACKAGE_VERSION) errors.version = `Version ${SONG_PACKAGE_VERSION} expected.`
   for (const key of ['updatedAt', 'updatedBy']) text(raw, key, '')
 
@@ -81,6 +97,9 @@ export function validateSongPackage(raw: unknown, hookKinds?: string[]): Validat
     if (song.hooks !== undefined) Object.assign(errors, hookErrors(song.hooks, 'song.hooks', hookKinds))
   }
 
+  if (raw.videoTexts !== undefined) {
+    Object.assign(errors, videoTextErrors(raw.videoTexts, 'videoTexts', { description: LIMITS.description, tag: LIMITS.tag, tags: SONG_PACKAGE_MAX_TAGS }, hookKinds))
+  }
   if (raw.links !== undefined) Object.assign(errors, linkErrors(raw.links))
 
   const release = raw.release
@@ -181,6 +200,7 @@ export interface SongFields {
   language: string | null
   audioLanguage: string | null
   hooks: SongHook[]
+  videoTexts: VideoText[]
 }
 
 /** The song's values the package would change; fields it leaves out keep the song's. */
@@ -192,5 +212,6 @@ export function fromPackage(pkg: SongPackage, current: SongFields): SongFields {
     language: pkg.song.language ?? current.language,
     audioLanguage: pkg.song.audioLanguage ?? current.audioLanguage,
     hooks: pkg.song.hooks ?? current.hooks,
+    videoTexts: pkg.videoTexts ? cleanVideoTexts(pkg.videoTexts) : current.videoTexts,
   }
 }

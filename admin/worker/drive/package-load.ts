@@ -1,4 +1,4 @@
-import { assemblePost, distributionPlatform, fromPackage, isYoutubeShort, validatePostInput, type Post, type PostInput, type SongFields } from '@wesang/shared'
+import { assemblePost, distributionPlatform, fromPackage, isYoutubeShort, songForVideo, validatePostInput, type Post, type PostInput, type SongFields } from '@wesang/shared'
 import { loadItem } from '../items.ts'
 import { songPosts } from '../posts.ts'
 import { readSettings } from '../settings.ts'
@@ -11,7 +11,7 @@ import { songPackage } from './songs.ts'
 const NOW = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
 
 type Field = Exclude<keyof SongFields, 'title'>
-const FIELDS: Field[] = ['description', 'tags', 'language', 'audioLanguage', 'hooks']
+const FIELDS: Field[] = ['description', 'tags', 'language', 'audioLanguage', 'hooks', 'videoTexts']
 
 export interface PackageLoadPlan {
   song: string
@@ -82,6 +82,7 @@ async function plan(env: Env, itemId: string): Promise<{ plan: PackageLoadPlan; 
     language: song.language ?? null,
     audioLanguage: song.audioLanguage ?? null,
     hooks: song.hooks ?? [],
+    videoTexts: song.videoTexts ?? [],
   }
   const fields = { ...fromPackage(read.package, current), title: song.title }
   const nextSong = { ...song, ...fields }
@@ -98,7 +99,7 @@ async function plan(env: Env, itemId: string): Promise<{ plan: PackageLoadPlan; 
     const spec = distributionPlatform(post.platform)
     if (post.status !== 'draft' || spec?.status !== 'available') continue
     const made = (from: typeof song) =>
-      assemblePost({ song: from, platform: post.platform, settings, labels, currentOptions: post.options, short: isShort(post), clipKind: post.clipKind, hook: post.hook })
+      assemblePost({ song: songForVideo(from, post.videoName), platform: post.platform, settings, labels, currentOptions: post.options, short: isShort(post), clipKind: post.clipKind, hook: post.hook })
     const after = made(nextSong)
     const changes = postChanges(post, after)
     if (changes.length === 0) continue
@@ -147,8 +148,16 @@ export async function applyPackageLoad(
   const { fields } = made
   if (made.plan.fields.length > 0) {
     await db
-      .prepare(`UPDATE items SET description = ?, tags = ?, language = ?, audio_language = ?, hooks = ?, updated_at = ${NOW} WHERE id = ?`)
-      .bind(fields.description, JSON.stringify(fields.tags), fields.language, fields.audioLanguage, fields.hooks.length > 0 ? JSON.stringify(fields.hooks) : null, itemId)
+      .prepare(`UPDATE items SET description = ?, tags = ?, language = ?, audio_language = ?, hooks = ?, video_texts = ?, updated_at = ${NOW} WHERE id = ?`)
+      .bind(
+        fields.description,
+        JSON.stringify(fields.tags),
+        fields.language,
+        fields.audioLanguage,
+        fields.hooks.length > 0 ? JSON.stringify(fields.hooks) : null,
+        fields.videoTexts.length > 0 ? JSON.stringify(fields.videoTexts) : null,
+        itemId,
+      )
       .run()
   }
   const kept = (draft: PackageLoadPlan['drafts'][number]) => keep.some((entry) => [draft.post, draft.platform, draft.name.toLowerCase()].includes(entry.toLowerCase()))
