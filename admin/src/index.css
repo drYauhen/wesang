@@ -1469,3 +1469,117 @@ body {
 .song-switch-item {
   min-width: 0;
 }
+
+/* Tags (TagsPage, SongTagsField): the library by category; a song's tags with the unknown ones' line. */
+.song-tags {
+  display: grid;
+  gap: var(--ws-space-2);
+  min-width: 0;
+}
+
+.tags-add-list {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
+.tags-page {
+  container-type: inline-size;
+}
+
+.tags-search {
+  max-width: 420px;
+}
+
+.tags-category {
+  display: grid;
+  gap: var(--ws-space-2);
+  padding-block-start: var(--ws-space-4);
+  border-block-start: 1px solid var(--ws-border-subtle);
+}
+
+.tags-category-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ws-space-3);
+}
+
+.tags-category-title {
+  margin: 0;
+  font-size: var(--ws-font-size-md);
+}
+
+.tags-empty {
+  margin: 0;
+  color: var(--ws-text-muted);
+  font-size: var(--ws-font-size-sm);
+  font-style: italic;
+}
+
+.tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tags-item {
+  min-width: 0;
+}
+
+.tags-chip {
+  gap: var(--ws-space-2);
+  border-radius: var(--ws-radius-pill);
+
+  &[data-unused] {
+    color: var(--ws-text-muted);
+  }
+}
+
+.tags-chip-count {
+  min-width: 1.5em;
+  padding: 0 var(--ws-space-1);
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-bg-canvas);
+  color: var(--ws-text-muted);
+  font-size: var(--ws-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.tags-edit,
+.tags-edit-form {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
+.tags-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-2);
+}
+
+.tags-diff {
+  display: grid;
+  gap: var(--ws-space-3);
+  margin: 0;
+}
+
+.tags-diff-row {
+  display: grid;
+  gap: var(--ws-space-1);
+}
+
+.tags-diff-label {
+  font-weight: var(--ws-font-weight-medium);
+}
+
+.tags-diff-list {
+  margin: 0;
+  color: var(--ws-text-muted);
+  font-size: var(--ws-font-size-sm);
+  overflow-wrap: anywhere;
+}

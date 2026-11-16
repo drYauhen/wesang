@@ -26,11 +26,11 @@ type State =
   | { status: 'error'; message: string }
   | { status: 'ready'; email: string; items: AdminItem[]; platforms: Platform[] }
 
-type Section = 'items' | 'settings'
+type Section = 'items' | 'tags' | 'settings'
 
-const SECTION_PATHS: Record<Section, string> = { items: '/', settings: '/settings' }
+const SECTION_PATHS: Record<Section, string> = { items: '/', tags: '/tags', settings: '/settings' }
 
-const sectionOf = (pathname: string): Section => (pathname.startsWith('/settings') ? 'settings' : 'items')
+const sectionOf = (pathname: string): Section => (pathname.startsWith('/settings') ? 'settings' : pathname.startsWith('/tags') ? 'tags' : 'items')
 
 export function App() {
   const navigate = useNavigate()
@@ -73,6 +73,7 @@ export function App() {
                 onSelectionChange={(keys) => navigate(SECTION_PATHS[[...keys][0] as Section])}
               >
                 <ToggleButton id="items">Songs</ToggleButton>
+                <ToggleButton id="tags">Tags</ToggleButton>
                 <ToggleButton id="settings">Settings</ToggleButton>
               </ToggleButtonGroup>
               <span className="admin-user">

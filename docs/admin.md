@@ -17,6 +17,7 @@ Worker `admin` (workspace `admin/`) at `admin.wesang.workers.dev`. Only Eugene u
   - an **Access service token** (`wesang-agents`; the Access application has a Service Auth policy): its JWT's `common_name` must be in the secret `ADMIN_SERVICE_TOKENS`. `requireAdmin` wants an email, so the token opens nothing else. Clients send `CF-Access-Client-Id` / `CF-Access-Client-Secret` from Eugene's environment (`WESANG_ACCESS_CLIENT_ID`, `WESANG_ACCESS_CLIENT_SECRET`); Claude Code: `.mcp.json`.
 - **Tools** (each reuses the route's code):
   - `list_songs`; `song_status` — a song's `songs.json` record as of now.
+  - `list_tags` — the tag library as `tags.json` ([tags.md](tags.md)); reads only.
   - `check_link_page` — re-reads a HyperFollow / SoundCloud page, as its tab does.
   - `load_package` — Load from the package + Refresh drafts (`admin/worker/drive/package-load.ts`): without `apply` shows the changes (fields, drafts with `handEdited`, new links) and a `fingerprint`; with `apply` + that fingerprint writes them, refused when the plan changed since. Drafts only (hand-edited too, unless `keepDrafts`); the title only reported.
   - `load_package_links` — Load from the package → Links (`applyPackageLinks`): new links added and read; a changed one is only reported.
@@ -31,7 +32,7 @@ Worker `admin` (workspace `admin/`) at `admin.wesang.workers.dev`. Only Eugene u
 
 ## Songs
 
-A song (`items.kind = 'song'`) is the core record of one piece of music: title, description (the `{body}` of the templates), tags, date, cover, hover frames, links, posts (`posts`), uploads (`releases.item_id`), videos on Drive (`song_videos`). The other kind, `profile`, is unused ([ideas.md](ideas.md) → Profiles).
+A song (`items.kind = 'song'`) is the core record of one piece of music: title, description (the `{body}` of the templates), tags (from the tag library — [tags.md](tags.md)), date, cover, hover frames, links, posts (`posts`), uploads (`releases.item_id`), videos on Drive (`song_videos`). The other kind, `profile`, is unused ([ideas.md](ideas.md) → Profiles).
 
 ### The songs list
 

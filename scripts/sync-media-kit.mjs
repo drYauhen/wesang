@@ -1,4 +1,4 @@
-// Copies the app's part of the media library — media-kit/app/ + the package schema — into
+// Copies the app's part of the media library — media-kit/app/ + the package and tag library schemas — into
 // WeSang_Media/_WeSang/app/ through Google Drive for desktop. Writes nothing outside that folder:
 // the rest of _WeSang/ and the root README are the library's own, edited in place.
 // Writes only files that changed, in place (they keep their Drive file ids); never deletes.
@@ -14,7 +14,10 @@ import { join, relative } from 'node:path'
 
 const repo = join(import.meta.dirname, '..')
 const kit = join(repo, 'media-kit/app')
-const extra = { 'song-package.schema.json': join(repo, 'packages/shared/src/package/song-package.schema.json') }
+const extra = {
+  'song-package.schema.json': join(repo, 'packages/shared/src/package/song-package.schema.json'),
+  'tag-library.schema.json': join(repo, 'packages/shared/src/tag-library.schema.json'),
+}
 const MANIFEST = '.sync-manifest.json'
 const dryRun = process.argv.includes('--dry-run')
 const force = process.argv.includes('--force')

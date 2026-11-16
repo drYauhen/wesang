@@ -1,0 +1,254 @@
+/* The pills and the + in one box that looks like a field; the box is a container, so pills adapt to it. */
+.ws-tag-field-box {
+  container-type: inline-size;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-2);
+  min-width: 0;
+  padding: var(--ws-space-1);
+  border: 1px solid var(--ws-border-strong);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-bg-surface);
+
+  &[data-invalid] {
+    border-color: var(--ws-accent-default);
+  }
+}
+
+.ws-tag-field-list {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--ws-space-1);
+  min-width: 0;
+  outline: none;
+}
+
+.ws-tag-field-empty {
+  padding: var(--ws-space-1) var(--ws-space-2);
+  color: var(--ws-text-muted);
+  font-size: var(--ws-font-size-sm);
+}
+
+.ws-tag-field-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+  min-width: 0;
+  max-width: 100%;
+  padding-inline: var(--ws-space-3) var(--ws-space-1);
+  border: 1px solid var(--ws-border-strong);
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-bg-raised);
+  color: var(--ws-text-primary);
+  font-size: var(--ws-font-size-sm);
+  outline: none;
+
+  /* Not in the library: dashed, with a ? before the text (never told by the colour alone). */
+  &[data-unknown] {
+    border-style: dashed;
+    background: transparent;
+  }
+
+  &[data-focus-visible] {
+    outline: 2px solid var(--ws-focus-ring);
+    outline-offset: 1px;
+  }
+}
+
+.ws-tag-field-unknown {
+  color: var(--ws-text-muted);
+  font-weight: var(--ws-font-weight-bold);
+}
+
+.ws-tag-field-text {
+  min-width: 0;
+}
+
+/* 24 px targets (WCAG 2.5.8). */
+.ws-tag-field-remove,
+.ws-tag-field-add {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--ws-radius-pill);
+  background: transparent;
+  color: var(--ws-text-muted);
+  cursor: pointer;
+  outline: none;
+
+  &[data-hovered],
+  &[data-pressed] {
+    background: var(--ws-bg-canvas);
+    color: var(--ws-text-primary);
+  }
+
+  &[data-focus-visible] {
+    outline: 2px solid var(--ws-focus-ring);
+    outline-offset: 1px;
+  }
+
+  &[data-disabled] {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.ws-tag-field-add {
+  width: 28px;
+  height: 28px;
+  border: 1px dashed var(--ws-border-strong);
+}
+
+.ws-tag-field-popover {
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 2 * var(--ws-space-4)));
+  max-height: min(70vh, 520px);
+  overflow: hidden;
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-bg-surface);
+  box-shadow: var(--ws-shadow-overlay);
+  color: var(--ws-text-primary);
+  font-family: var(--ws-font-family-sans);
+
+  &[data-entering] {
+    animation: ws-tag-field-in var(--ws-duration-base) ease-out;
+  }
+}
+
+@keyframes ws-tag-field-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-tag-field-popover[data-entering] {
+    animation: none;
+  }
+}
+
+.ws-tag-field-dialog {
+  outline: none;
+}
+
+.ws-tag-field-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  max-height: min(70vh, 520px);
+  padding: var(--ws-space-2);
+  box-sizing: border-box;
+}
+
+.ws-tag-field-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-1);
+}
+
+.ws-tag-field-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+  min-height: 24px;
+  padding: 0 var(--ws-space-2);
+  border: 1px solid var(--ws-border-subtle);
+  border-radius: var(--ws-radius-pill);
+  background: transparent;
+  color: var(--ws-text-muted);
+  font: inherit;
+  font-size: var(--ws-font-size-sm);
+  cursor: pointer;
+  outline: none;
+
+  &[data-hovered] {
+    color: var(--ws-text-primary);
+  }
+
+  &[data-selected] {
+    border-color: var(--ws-accent-secondary);
+    color: var(--ws-text-primary);
+  }
+
+  &[data-focus-visible] {
+    outline: 2px solid var(--ws-focus-ring);
+    outline-offset: 1px;
+  }
+}
+
+.ws-tag-field-group-count {
+  padding: 0 var(--ws-space-1);
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-bg-raised);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-tag-field-options {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  outline: none;
+}
+
+.ws-tag-field-heading {
+  padding: var(--ws-space-2) var(--ws-space-3) var(--ws-space-1);
+  color: var(--ws-text-muted);
+  font-size: var(--ws-font-size-sm);
+  font-weight: var(--ws-font-weight-medium);
+}
+
+.ws-tag-field-option {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  min-width: 0;
+  padding: var(--ws-space-1) var(--ws-space-3);
+  border-radius: var(--ws-radius-sm);
+  font-size: var(--ws-font-size-sm);
+  cursor: pointer;
+  outline: none;
+
+  &[data-focused] {
+    background: var(--ws-bg-raised);
+  }
+
+  &[data-focus-visible] {
+    outline: 2px solid var(--ws-focus-ring);
+    outline-offset: -2px;
+  }
+
+  &[data-disabled] {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+/* The check keeps its place when off, so the tags line up. */
+.ws-tag-field-check {
+  display: inline-flex;
+  visibility: hidden;
+  color: var(--ws-accent-secondary);
+
+  .ws-tag-field-option[data-selected] > & {
+    visibility: visible;
+  }
+}
+
+.ws-tag-field-custom-text {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.ws-tag-field-note {
+  margin: 0;
+  padding: var(--ws-space-1) var(--ws-space-3);
+  color: var(--ws-text-muted);
+  font-size: var(--ws-font-size-sm);
+}

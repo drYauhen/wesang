@@ -20,6 +20,7 @@ import { mcp } from './mcp.ts'
 import { settings } from './settings.ts'
 import { collectStats } from './stats/collect.ts'
 import { stats } from './stats/routes.ts'
+import { tags } from './tags.ts'
 import { serveMedia } from './media.ts'
 import { platforms } from './platforms.ts'
 import { checkReleases, release } from './release.ts'
@@ -47,6 +48,7 @@ app.route('/api/small-covers', smallCovers)
 app.route('/api/link-preview', previews)
 app.route('/api/platforms', platforms)
 app.route('/api/settings', settings)
+app.route('/api/tags', tags)
 app.route('/api/sources', sources)
 app.route('/api/drive', drive)
 app.route('/api/stats', stats)

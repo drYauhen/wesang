@@ -6,6 +6,7 @@ import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
 import { PackageLoadModal } from './PackageLoad'
 import { HooksField } from './HooksField'
+import { SongTagsField } from './SongTagsField'
 import { tidyVideoTexts, VideoTextsField } from './VideoTextsField'
 import { ReleaseField } from './ReleaseField'
 import { coverIds, NO_PENDING_MEDIA, type PendingMedia } from './pendingMedia'
@@ -84,7 +85,6 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
 
 export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange, onCancel, showHeading = true, onDirtyChange, onPostsChange }: ItemEditorProps) {
   const [draft, setDraft] = useState(() => toDraft(item, defaultKind))
-  const [tagsText, setTagsText] = useState(() => draft.tags.join(', '))
 
   // Links the server added meanwhile (a publish, a check that found a draft posted) go into the form too:
   // saving replaces all of a song's links, so a form holding the old list would drop them.
@@ -106,7 +106,7 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
 
   // Unsaved = the form fields differ from the item as saved (cover / frames save at once and do not count).
   const saved = toDraft(item, defaultKind)
-  const isDirty = JSON.stringify({ ...draft, tags: [] }) !== JSON.stringify({ ...saved, tags: [] }) || tagsText !== saved.tags.join(', ')
+  const isDirty = JSON.stringify(draft) !== JSON.stringify(saved)
   useEffect(() => {
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
@@ -225,7 +225,7 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    const input = { ...draft, tags: tagsText.split(','), ...(draft.videoTexts ? { videoTexts: tidyVideoTexts(draft.videoTexts) } : {}) }
+    const input = { ...draft, ...(draft.videoTexts ? { videoTexts: tidyVideoTexts(draft.videoTexts) } : {}) }
     const result = validateItemInput(input)
     if (!result.ok) {
       setErrors(result.errors)
@@ -290,15 +290,14 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
             current={{
               title: draft.title,
               description: draft.description,
-              tags: tagsText.split(',').map((tag) => tag.trim()).filter(Boolean),
+              tags: draft.tags,
               language: draft.language ?? null,
               audioLanguage: draft.audioLanguage ?? null,
               hooks: draft.hooks ?? [],
               videoTexts: draft.videoTexts ?? [],
             }}
             onFill={(fields) => {
-              update({ title: fields.title, description: fields.description, language: fields.language, audioLanguage: fields.audioLanguage, hooks: fields.hooks, videoTexts: fields.videoTexts })
-              setTagsText(fields.tags.join(', '))
+              update({ title: fields.title, description: fields.description, tags: fields.tags, language: fields.language, audioLanguage: fields.audioLanguage, hooks: fields.hooks, videoTexts: fields.videoTexts })
             }}
             onLinksApplied={(posts) => onPostsChange?.(posts)}
           />
@@ -354,17 +353,16 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
           value={draft.publishedAt ?? ''}
           onChange={(publishedAt) => update({ publishedAt })}
         />
-        <TextField
-          name="tags"
-          label="Tags"
-          description="Comma separated"
-          value={tagsText}
-          onChange={(text) => {
-            setTagsText(text)
-            clearErrors('tags')
-          }}
-        />
       </div>
+
+      <SongTagsField
+        value={draft.tags}
+        errorMessage={errors.tags}
+        onChange={(tags) => {
+          update({ tags })
+          clearErrors('tags')
+        }}
+      />
 
       {draft.kind === 'song' && (
         <div className="editor-row">

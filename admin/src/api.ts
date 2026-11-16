@@ -39,6 +39,10 @@ import type {
   SongStatsResponse,
   SongPackageResponse,
   SongsRegistryResult,
+  LibraryTag,
+  TagInput,
+  TagLibraryDiff,
+  TagLibraryResponse,
 } from '@wesang/shared'
 import { askApple } from '@wesang/shared'
 import { API_HEADERS, isSessionEnd, sessionEnded } from './session'
@@ -251,6 +255,15 @@ export const api = {
   settings: async () => (await request<SettingsResponse>('/settings')).settings,
   updateSettings: async (settings: SiteSettings) =>
     (await request<SettingsResponse>('/settings', { method: 'PUT', body: json(settings) })).settings,
+
+  tagLibrary: () => request<TagLibraryResponse>('/tags'),
+  /** The text of a tags.json file, checked against the library: what an import would change. */
+  previewTagImport: async (file: string) => (await request<{ diff: TagLibraryDiff }>('/tags/import/preview', { method: 'POST', body: file })).diff,
+  importTags: (file: string) => request<TagLibraryResponse>('/tags/import', { method: 'POST', body: file }),
+  restoreTags: () => request<TagLibraryResponse>('/tags/restore', { method: 'POST' }),
+  addTag: (tag: TagInput) => request<LibraryTag>('/tags', { method: 'POST', body: json(tag) }),
+  updateTag: (key: string, tag: TagInput) => request<LibraryTag>(`/tags/${encodeURIComponent(key)}`, { method: 'PUT', body: json(tag) }),
+  removeTag: (key: string) => request<void>(`/tags/${encodeURIComponent(key)}`, { method: 'DELETE' }),
 
   platforms: async () => (await request<PlatformListResponse>('/platforms')).platforms,
   reorderPlatforms: (ids: string[]) => request<void>('/platforms/order', { method: 'PUT', body: json({ ids }) }),

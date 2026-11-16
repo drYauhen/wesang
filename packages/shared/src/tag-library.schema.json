@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tag-library.schema.json",
+  "title": "We Sang tag library",
+  "description": "tags.json: the app's tag library as exported from the admin (Tags → Export) and imported back (Tags → Import replaces the whole library after a preview; the previous one can be restored). The app keeps the library in its database; this file is only how it travels to an agent and back. MCP list_tags returns the same shape. Two tags making the same hashtag (\"progressive rock\" / \"ProgressiveRock\") are one tag. Songs keep their tags as text: removing a tag here never touches a song.",
+  "type": "object",
+  "required": ["version", "categories"],
+  "additionalProperties": false,
+  "$defs": {
+    "tag": {
+      "description": "A tag as written on a song (lower case words: \"woman power\"); its hashtag is derived (#WomanPower). Either the text alone, or with aliases (other spellings that find it in a search, never written on a song) and a note.",
+      "oneOf": [
+        { "$ref": "#/$defs/text" },
+        {
+          "type": "object",
+          "required": ["tag"],
+          "additionalProperties": false,
+          "properties": {
+            "tag": { "$ref": "#/$defs/text" },
+            "aliases": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+            "note": { "type": "string", "maxLength": 200 }
+          }
+        }
+      ]
+    },
+    "text": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[^,]+$" }
+  },
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "categories": {
+      "description": "In the order the admin shows them. Add, rename or remove categories here; a category keeps its id across imports.",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "tags"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "A stable slug: genre, people-identity." },
+          "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "description": { "type": "string", "description": "What belongs here." },
+          "tags": { "type": "array", "items": { "$ref": "#/$defs/tag" } }
+        }
+      }
+    },
+    "uncategorised": {
+      "description": "Tags of no category yet (added on the go in the admin): to sort.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/tag" }
+    }
+  }
+}

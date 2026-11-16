@@ -22,6 +22,7 @@ D1 database `wesang`; schema in `migrations/` (each file says what it does). The
 - **`connections`**: one account per platform — name, id, encrypted tokens.
 - **`link_log`**: every change of a post's link, append-only — item_id, post_id, platform, action (`known` / `added` / `changed` / `removed`), old_url, new_url, source, added_by, at. Written by triggers on `posts` (`link_log_insert` / `_update` / `_delete`), so no code path can forget it; no foreign keys, so it outlives the post.
 - **`post_snapshots`**, **`youtube_daily`**, **`stats_runs`**: statistics ([statistics.md](statistics.md)).
+- **`tag_categories`** (id slug, name, description, sort_order), **`tags`** (tag_key = `tagKey`, tag, category_id → `tag_categories`, NULL = Uncategorised; aliases JSON, note), **`tag_library_versions`** (the library as `tags.json` before each import, for undo): the tag library — [tags.md](tags.md).
 - **`settings`**: key → JSON (below).
 
 ## Rules

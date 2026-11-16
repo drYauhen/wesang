@@ -1,6 +1,7 @@
 import { Button, TextField } from '@wesang/ui'
 import { LIMITS, VIDEO_TEXT_LABEL_MAX, type FieldErrors, type VideoText } from '@wesang/shared'
 import { HooksField } from './HooksField'
+import { SongTagsField } from './SongTagsField'
 
 interface VideoTextsFieldProps {
   texts: VideoText[]
@@ -14,7 +15,7 @@ interface VideoTextsFieldProps {
 /** A comma list as typed: pieces kept (spaces inside a tag stay), the leading space after a comma dropped. */
 const pieces = (text: string) => text.split(',').map((piece) => piece.replace(/^\s+/, ''))
 
-/** The texts as the API takes them: marks and tags without the empty pieces a trailing comma leaves. */
+/** The texts as the API takes them: marks without the empty pieces a trailing comma leaves. */
 export const tidyVideoTexts = (texts: VideoText[]): VideoText[] =>
   texts.map((text) => ({ ...text, marks: text.marks.map((mark) => mark.trim()).filter(Boolean), tags: text.tags.map((tag) => tag.trim()).filter(Boolean) }))
 
@@ -61,12 +62,11 @@ export function VideoTextsField({ texts, onChange, errors, onRowsChange }: Video
             value={text.description ?? ''}
             onChange={(description) => set(index, { description })}
           />
-          <TextField
-            name={`videoTexts.${index}.tags`}
-            label="Tags"
-            description="Comma separated. Empty: the song’s."
-            value={text.tags.join(', ')}
-            onChange={(value) => set(index, { tags: pieces(value).filter((tag, i, all) => tag || i === all.length - 1) })}
+          <SongTagsField
+            description="Empty: the song’s."
+            value={text.tags}
+            errorMessage={errors[`videoTexts.${index}.tags`]}
+            onChange={(tags) => set(index, { tags })}
           />
           <HooksField name={`videoTexts.${index}.hooks`} hooks={text.hooks} onChange={(hooks) => set(index, { hooks })} onRowsChange={onRowsChange} />
           {errors[`videoTexts.${index}`] && <p className="editor-error">{errors[`videoTexts.${index}`]}</p>}

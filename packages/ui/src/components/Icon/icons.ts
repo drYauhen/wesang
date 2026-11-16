@@ -11,6 +11,8 @@ export const ICONS = {
   'image-off': 'M20 16V5a1 1 0 0 0-1-1H8M4 7v12a1 1 0 0 0 1 1h12M4 16l5-5 4 4M3 3l18 18',
   /** A magnifier: a search field. */
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4',
+  /** A plus: add. */
+  plus: 'M12 5v14M5 12h14',
   /** A cross: clear or close. */
   close: 'M6 6l12 12M18 6L6 18',
 } as const
