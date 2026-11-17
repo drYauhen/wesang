@@ -277,29 +277,47 @@ posts.get('/:id/links/guess', async (c) => {
   return guess ? c.json<LinkGuess>(guess) : fail(404, 'No such song.')
 })
 
-/** Body: { platform, url }. A link platform's page made elsewhere (by hand, by an agent): published at once, one per song. */
+export type NewLinkResult =
+  | { ok: true; post: Post }
+  /** existing: the song's post already there (the same link; or, one page per song, its page). */
+  | { ok: false; status: 404 | 409 | 422; error: string; field?: string; existing?: Post }
+
+/**
+ * A link platform's post made elsewhere (by hand, by an agent), checked and added: one page per song, or several
+ * posts each with its label (`spec.multiple`: X), never the same link twice. The route below and MCP add_post_link.
+ */
+export async function addNewLink(db: D1Database, id: string, spec: LinkPlatformSpec, raw: unknown, rawLabel: unknown, source: LinkSource, by: string): Promise<NewLinkResult> {
+  if (!(await isSong(db, id))) return { ok: false, status: 404, error: 'No such song.' }
+  const url = typeof raw === 'string' ? normalizeLink(spec, raw) : null
+  if (!url) return { ok: false, status: 422, error: `Paste the ${spec.label} link, like ${spec.linkExample}`, field: 'url' }
+  const label = typeof rawLabel === 'string' ? rawLabel.trim() : ''
+  if (label.length > POST_LABEL_MAX) return { ok: false, status: 422, error: `At most ${POST_LABEL_MAX} characters.`, field: 'label' }
+  const own = (await songLinkPosts(db, id)).filter((post) => post.platform === spec.id)
+  const same = own.find((post) => post.remoteUrl === url)
+  if (same) return { ok: false, status: 409, error: `This ${spec.label} link is the song's already${same.label ? ` (${same.label})` : ''}.`, existing: same }
+  if (!spec.multiple && own.length > 0) return { ok: false, status: 409, error: `This song has a ${spec.label} link: use Change link.`, existing: own[0] }
+  return { ok: true, post: await addLinkPost(db, id, spec, url, source, by, label) }
+}
+
+/** Body: { platform, url, label? }. A link platform's page or post made elsewhere: published at once (see addNewLink). */
 posts.post('/:id/links', async (c) => {
   const id = c.req.param('id')
-  const db = c.env.DB
   const body = ((await c.req.json().catch(() => null)) ?? {}) as Record<string, unknown>
   const spec = typeof body.platform === 'string' ? linkPlatform(body.platform) : undefined
   if (!spec) return fail(422, 'Unknown platform.')
-  if (!(await isSong(db, id))) return fail(404, 'No such song.')
-  const url = typeof body.url === 'string' ? normalizeLink(spec, body.url) : null
-  if (!url) return fail(422, 'Invalid input', { url: `Paste the ${spec.label} link, like ${spec.linkExample}` })
-  if (await db.prepare('SELECT 1 FROM posts WHERE item_id = ? AND platform = ?').bind(id, spec.id).first()) return fail(409, `This song has a ${spec.label} link: use Change link.`)
-  const post = await addLinkPost(db, id, spec, url, 'hand', c.get('email'))
+  const result = await addNewLink(c.env.DB, id, spec, body.url, body.label, 'hand', c.get('email'))
+  if (!result.ok) return result.field ? fail(result.status, 'Invalid input', { [result.field]: result.error }) : fail(result.status, result.error)
   console.log(JSON.stringify({ message: 'Link added', item: id, platform: spec.id, by: c.get('email') }))
-  return c.json<{ post: Post }>({ post }, 201)
+  return c.json<{ post: Post }>({ post: result.post }, 201)
 })
 
 /** A link platform's page into the song: a published post, and the song's link (site) if there is none. */
-export async function addLinkPost(db: D1Database, itemId: string, spec: LinkPlatformSpec, url: string, source: LinkSource, addedBy: string): Promise<Post> {
+export async function addLinkPost(db: D1Database, itemId: string, spec: LinkPlatformSpec, url: string, source: LinkSource, addedBy: string, label = ''): Promise<Post> {
   const postId = crypto.randomUUID()
   await db.batch([
     db
-      .prepare(`INSERT INTO posts (id, item_id, platform, status, remote_url, published_at, source, added_by) VALUES (?, ?, ?, 'published', ?, ${NOW}, ?, ?)`)
-      .bind(postId, itemId, spec.id, url, source, addedBy),
+      .prepare(`INSERT INTO posts (id, item_id, platform, label, status, remote_url, published_at, source, added_by) VALUES (?, ?, ?, ?, 'published', ?, ${NOW}, ?, ?)`)
+      .bind(postId, itemId, spec.id, label, url, source, addedBy),
     db.prepare('INSERT OR IGNORE INTO item_links (id, item_id, platform, url) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), itemId, spec.id, url),
   ])
   return (await loadPost(db, itemId, postId))!
@@ -585,9 +603,10 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
     if (!post.remoteUrl) return result('unchecked', 'No link stored.')
     const page = await pageState(link, post.remoteUrl)
     if (page.state === 'alive' && page.reading) return checkReadPage(env.DB, link, post, page.reading, result)
-    if (page.state === 'alive') return { ...result('ok', `The page is there on ${link.label}.`), visibility: 'public' }
+    const what = link.multiple ? 'post' : 'page'
+    if (page.state === 'alive') return { ...result('ok', `The ${what} is there on ${link.label}.`), visibility: 'public' }
     if (page.state === 'gone') return { ...result('missing', `Not on ${link.label} any more: ${page.reason}`), visibility: 'gone' }
-    return { ...result('unchecked', `Could not tell: ${page.reason} The page itself may be fine.`), ...(page.refused ? { refused: true } : {}) }
+    return { ...result('unchecked', `Could not tell: ${page.reason} The ${what} itself may be fine.`), ...(page.refused ? { refused: true } : {}) }
   }
   const spec = distributionPlatform(post.platform)
   const label = spec?.label ?? post.platform
@@ -847,7 +866,7 @@ export async function linkPosts(db: D1Database, read: boolean): Promise<Post[]> 
   return results.map(toPost)
 }
 
-/** A song's link platforms' posts (one per platform). */
+/** A song's link platforms' posts (one per platform; several for a `multiple` one, oldest first). */
 export async function songLinkPosts(db: D1Database, itemId: string): Promise<Post[]> {
   const { results } = await db
     .prepare(`SELECT * FROM posts WHERE item_id = ? AND status = 'published' AND platform IN (${LINK_PLATFORMS.map(() => '?').join(', ')}) ORDER BY created_at`)
@@ -1005,6 +1024,15 @@ posts.delete('/:id/posts/:postId', async (c) => {
     c.env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(post.id),
     ...(linkPlatform(post.platform) ? [c.env.DB.prepare('DELETE FROM item_links WHERE item_id = ? AND url = ?').bind(id, post.remoteUrl ?? '')] : []),
   ])
+  // A platform of several posts (X): the song's link goes to the oldest one left, if the site showed this one.
+  if (linkPlatform(post.platform)?.multiple) {
+    await c.env.DB.prepare(
+      `INSERT OR IGNORE INTO item_links (id, item_id, platform, url)
+       SELECT ?, item_id, platform, remote_url FROM posts WHERE item_id = ? AND platform = ? AND status = 'published' AND remote_url IS NOT NULL ORDER BY created_at LIMIT 1`,
+    )
+      .bind(crypto.randomUUID(), id, post.platform)
+      .run()
+  }
   console.log(JSON.stringify({ message: 'Post removed', item: id, platform: post.platform, status: post.status, by: c.get('email') }))
   return c.body(null, 204)
 })

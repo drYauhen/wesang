@@ -17,7 +17,7 @@ export type PageState =
 export async function pageState(spec: LinkPlatformSpec, url: string): Promise<PageState> {
   // A link stored in another address of the platform is asked at ours.
   const page = normalizeLink(spec, url) ?? url
-  const asked = spec.check === 'oembed' ? `https://${spec.hosts[0]}/oembed?format=json&url=${encodeURIComponent(page)}` : page
+  const asked = spec.check === 'oembed' ? `${spec.oembed ?? `https://${spec.hosts[0]}/oembed`}?format=json&omit_script=1&url=${encodeURIComponent(page)}` : page
   let response: Response
   try {
     response = await fetch(asked, { redirect: 'manual', headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(TIMEOUT_MS) })

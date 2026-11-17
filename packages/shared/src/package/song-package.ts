@@ -129,8 +129,10 @@ function linkErrors(links: unknown): Record<string, string> {
     for (const key of Object.keys(link)) if (!['platform', 'url', 'addedBy', 'addedAt'].includes(key)) errors[`${path}.${key}`] = 'Unknown field.'
     for (const key of ['addedBy', 'addedAt']) if (link[key] !== undefined && typeof link[key] !== 'string') errors[`${path}.${key}`] = 'Text expected.'
     const spec = typeof link.platform === 'string' ? linkPlatform(link.platform) : undefined
-    if (!spec) {
-      errors[`${path}.platform`] = 'Not a link platform the app knows (hyperfollow, soundcloud).'
+    if (!spec || spec.multiple) {
+      errors[`${path}.platform`] = spec
+        ? `${spec.label} posts are not listed in the package: add each to the app (MCP add_post_link) once it is posted.`
+        : 'Not a link platform the app knows (hyperfollow, soundcloud).'
       return
     }
     if (seen.has(spec.id)) errors[`${path}.platform`] = `A second ${spec.label} link: one per platform.`
@@ -178,14 +180,15 @@ export function packageLinkChanges(links: PackageLink[] | undefined, song: Array
   const changes: PackageLinkChange[] = []
   for (const link of links ?? []) {
     const spec = linkPlatform(link.platform)
-    const url = spec && normalizeLink(spec, link.url)
+    const url = spec && !spec.multiple && normalizeLink(spec, link.url)
     if (!spec || !url) continue
     const current = song.find((own) => own.platform === spec.id)?.url
     // The song's page as stored may be another address of the same page (distrokid.com/hyperfollow/… → hyperfollow.com/…).
     const same = current !== undefined && (normalizeLink(spec, current) ?? current) === url
     changes.push(current === undefined ? { platform: spec.id, change: 'new', url } : { platform: spec.id, change: same ? 'same' : 'changed', url, current })
   }
-  for (const own of song) if (!changes.some((change) => change.platform === own.platform)) changes.push({ platform: own.platform, change: 'not-in-package', current: own.url })
+  // A platform of several posts (X) is never the package's: not listed as left out of it.
+  for (const own of song) if (!linkPlatform(own.platform)?.multiple && !changes.some((change) => change.platform === own.platform)) changes.push({ platform: own.platform, change: 'not-in-package', current: own.url })
   return changes
 }
 

@@ -194,7 +194,7 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
               ))}
               {addableLinks.map((spec) => (
                 <MenuItem key={spec.id} id={spec.id} textValue={spec.label}>
-                  <BrandIcon brand={spec.id} /> {spec.label} (a link)
+                  <BrandIcon brand={spec.id} /> {spec.label} ({spec.multiple ? 'a post’s link' : 'a link'})
                 </MenuItem>
               ))}
             </MenuButton>
@@ -250,6 +250,43 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
             // The post from the URL, else the newest.
             const current = list.find((post) => post.id === postId)?.id ?? list[list.length - 1].id
             const link = linkPlatform(platform)
+            if (link?.multiple) {
+              // Several posts (X): a tab each, as the platforms we publish to, and + for the next one.
+              return (
+                <TabPanel key={platform} id={platform} shouldForceMount>
+                  <Tabs selectedKey={current}>
+                    <div className="post-tabs-row">
+                      <TabList aria-label={`${link.label} posts`} className="post-tabs">
+                        {list.map((post, index) => (
+                          <Tab key={post.id} id={post.id} href={path(platform, post.id)}>
+                            <TruncatedText className="post-tab-name">{postName(post, index)}</TruncatedText>
+                            {statusMark(post)}
+                          </Tab>
+                        ))}
+                      </TabList>
+                      <Button variant="secondary" onPress={() => setAddingLink(link)} aria-label={`Another ${link.label} post of this song`}>
+                        + <BrandIcon brand={platform} /> {link.label} post
+                      </Button>
+                    </div>
+                    {list.map((post) => (
+                      <TabPanel key={post.id} id={post.id} shouldForceMount>
+                        <LinkPanel
+                          spec={link}
+                          post={post}
+                          isActive={selected === platform && current === post.id}
+                          onPostChange={replacePost}
+                          onRemoved={() => {
+                            setPosts((all) => (all ?? []).filter((candidate) => candidate.id !== post.id))
+                            void refreshSong()
+                            navigate(path(list.length > 1 ? platform : SITE_TAB), { replace: true })
+                          }}
+                        />
+                      </TabPanel>
+                    ))}
+                  </Tabs>
+                </TabPanel>
+              )
+            }
             if (link) {
               return (
                 <TabPanel key={platform} id={platform} shouldForceMount>
@@ -317,12 +354,13 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
       {addingLink && (
         <LinkDialog
           spec={addingLink}
-          title={`Add the ${addingLink.label} link`}
+          title={addingLink.multiple ? `Add a ${addingLink.label} post` : `Add the ${addingLink.label} link`}
+          withLabel={addingLink.multiple}
           isOpen
           onOpenChange={(isOpen) => !isOpen && setAddingLink(null)}
-          guess={() => api.guessLink(song.id, addingLink.id)}
-          onSave={async (url) => {
-            const created = await api.addLink(song.id, addingLink.id, url)
+          guess={addingLink.songPages ? () => api.guessLink(song.id, addingLink.id) : undefined}
+          onSave={async (url, label) => {
+            const created = await api.addLink(song.id, addingLink.id, url, addingLink.multiple ? label : undefined)
             replacePost(created)
             void refreshSong()
             navigate(path(addingLink.id, created.id))

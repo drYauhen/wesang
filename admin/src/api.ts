@@ -173,8 +173,8 @@ export const api = {
     (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}/update`, { method: 'POST', body: json(input) })).post,
   /** A link platform's page made elsewhere. */
   guessLink: (itemId: string, platform: string) => request<LinkGuess>(`/items/${itemId}/links/guess?platform=${encodeURIComponent(platform)}`),
-  addLink: async (itemId: string, platform: string, url: string) =>
-    (await request<{ post: Post }>(`/items/${itemId}/links`, { method: 'POST', body: json({ platform, url }) })).post,
+  addLink: async (itemId: string, platform: string, url: string, label?: string) =>
+    (await request<{ post: Post }>(`/items/${itemId}/links`, { method: 'POST', body: json({ platform, url, label }) })).post,
   changeLink: async (itemId: string, postId: string, url: string) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}/link`, { method: 'PUT', body: json({ url }) })).post,
   linkLog: async (itemId: string, postId: string) => (await request<{ log: LinkLogEntry[] }>(`/items/${itemId}/posts/${postId}/link-log`)).log,

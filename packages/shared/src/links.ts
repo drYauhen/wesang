@@ -19,6 +19,16 @@ export interface LinkPlatformSpec {
    *   page   — the page, redirects not followed: 200 = there, a redirect to the home page or a 404 = gone
    */
   check: 'oembed' | 'page'
+  /** The oEmbed endpoint, when it is not `https://<hosts[0]>/oembed`. */
+  oembed?: string
+  /** The path a post's link must have; only the matched part is kept (X: `/<handle>/status/<id>`, not `/photo/1` after it). */
+  path?: RegExp
+  /**
+   * Several posts per song (X: a post for each clip), each named by its label; the song's site link is the first one.
+   * Without it, one page per song (HyperFollow, SoundCloud). Such posts are added by hand or by an agent
+   * (MCP `add_post_link`), not from the package.
+   */
+  multiple?: boolean
   /**
    * Where the project's song pages are, so a song's page can be guessed from its title (`songSlug`): the account's
    * own path on the platform, so a page found there is ours.
@@ -132,6 +142,19 @@ export const LINK_PLATFORMS: LinkPlatformSpec[] = [
     songPages: 'https://soundcloud.com/we-sang/',
     check: 'oembed',
   },
+  {
+    id: 'x',
+    label: 'X',
+    // Posted by hand or by an agent (no API of ours: X's is paid); a post per clip, found by nothing but its link.
+    hosts: ['x.com', 'www.x.com', 'mobile.x.com', 'twitter.com', 'www.twitter.com', 'mobile.twitter.com'],
+    pathParts: 3,
+    path: /^\/[A-Za-z0-9_]{1,15}\/status\/\d+/,
+    linkExample: 'https://x.com/…/status/…',
+    // 200 for a post that is there, 404 for one deleted or never there (publish.twitter.com only redirects here).
+    check: 'oembed',
+    oembed: 'https://publish.x.com/oembed',
+    multiple: true,
+  },
 ]
 
 export function linkPlatform(id: string): LinkPlatformSpec | undefined {
@@ -180,6 +203,13 @@ export function normalizeLink(spec: LinkPlatformSpec, raw: string): string | nul
     url.hostname = spec.hosts[0]
   }
   if (url.protocol !== 'https:' || !spec.hosts.includes(url.hostname) || url.pathname.split('/').filter(Boolean).length < spec.pathParts) return null
+  if (spec.path) {
+    const matched = spec.path.exec(url.pathname)
+    if (!matched) return null
+    url.pathname = matched[0]
+  }
+  // One address for one post (x.com, not twitter.com or mobile.x.com).
+  if (spec.multiple) url.hostname = spec.hosts[0]
   url.search = ''
   url.hash = ''
   return url.toString()
@@ -195,11 +225,12 @@ export interface LinkPage {
 }
 
 /** How a post's link got here. */
-export type LinkSource = 'api' | 'hand' | 'package' | 'search'
+export type LinkSource = 'api' | 'hand' | 'agent' | 'package' | 'search'
 
 export const SOURCE_LABELS: Record<LinkSource, string> = {
   api: 'through the platform',
   hand: 'by hand',
+  agent: 'by an agent',
   package: 'from the song’s package',
   search: 'found by its title',
 }

@@ -2,14 +2,14 @@ import { Hono } from 'hono'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { z } from 'zod'
-import { DISTRIBUTION_PLATFORMS, LINK_PLATFORMS, pageReading, postVisibility, songSlug, tagKey, toTagLibraryFile, type Post } from '@wesang/shared'
+import { DISTRIBUTION_PLATFORMS, LINK_PLATFORMS, pageReading, POST_LABEL_MAX, postVisibility, songSlug, tagKey, toTagLibraryFile, type Post } from '@wesang/shared'
 import { requireAgent, type AgentVariables } from './access.ts'
 import { songsRegistry } from './drive/songs-registry.ts'
 import { coverFromFolder, createSongFromFolder, songFolderReport } from './drive/new-song.ts'
 import { applyPackageLoad, planPackageLoad } from './drive/package-load.ts'
 import { applyPackageLinks, bindVideoCoversByName } from './drive/songs.ts'
 import { queueFindCodes, queueFindTracks, queueSongsRegistry } from './jobs.ts'
-import { checkAndRecord, postsOut, songLinkPosts } from './posts.ts'
+import { addNewLink, checkAndRecord, postsOut, songLinkPosts } from './posts.ts'
 import { findMissingCodes, findMissingTracks } from './release.ts'
 import { readTagLibrary, tagsOnSongs } from './tags.ts'
 
@@ -55,7 +55,7 @@ async function registryAfter(env: Env, isLocal: boolean, caller: string) {
 async function checkPage(env: Env, post: Post) {
   const check = await checkAndRecord(env, post)
   const saved = (await songLinkPosts(env.DB, post.itemId)).find((entry) => entry.id === post.id)
-  return { platform: post.platform, url: post.remoteUrl, state: check.state, message: check.message, differences: check.differences, page: pageReading(saved?.options ?? {}) }
+  return { platform: post.platform, label: post.label, url: post.remoteUrl, state: check.state, message: check.message, differences: check.differences, page: pageReading(saved?.options ?? {}) }
 }
 
 function server(env: Env, caller: string, isLocal: boolean) {
@@ -108,20 +108,55 @@ function server(env: Env, caller: string, isLocal: boolean) {
     'check_link_page',
     {
       description:
-        "Reads a song's link page again (HyperFollow: its video, bio and stores; SoundCloud: whether it is there) and stores what it found, as the page's tab in the admin does, then writes songs.json. Use after the page was changed (workflow.md: a HyperFollow page updated).",
+        "Reads a song's link page again (HyperFollow: its video, bio and stores; SoundCloud, X: whether it is there) and stores what it found, as the page's tab in the admin does, then writes songs.json. Use after the page was changed (workflow.md: a HyperFollow page updated).",
       inputSchema: {
         song: z.string().describe("The song's title"),
         platform: z.enum(LINK_PLATFORMS.map((spec) => spec.id) as [string, ...string[]]).default('hyperfollow'),
+        post: z.string().optional().describe('X (several posts a song): which one, by its label or link; left out = the newest'),
       },
     },
-    async ({ song, platform }) => {
+    async ({ song, platform, post: which }) => {
       const found = await findSong(env.DB, song)
       if (typeof found === 'string') return fail(found)
-      const post = (await songLinkPosts(env.DB, found.id)).find((entry) => entry.platform === platform)
-      if (!post) return fail(`"${found.title}" has no ${platform} link in the app. If the song's package lists it, use load_package_links.`)
+      const own = (await songLinkPosts(env.DB, found.id)).filter((entry) => entry.platform === platform)
+      const wanted = which?.trim().toLowerCase()
+      const post = wanted ? own.find((entry) => entry.label.toLowerCase() === wanted || entry.remoteUrl?.toLowerCase() === wanted) : own.at(-1)
+      if (!post && wanted && own.length > 0) return fail(`"${found.title}" has no ${platform} post "${which}"; its posts: ${own.map((entry) => entry.label || entry.remoteUrl).join(', ')}.`)
+      if (!post) return fail(`"${found.title}" has no ${platform} link in the app. If the song's package lists it, use load_package_links; an X post: add_post_link.`)
       const page = await checkPage(env, post)
       console.log(JSON.stringify({ message: 'MCP: link page checked', caller, song: found.title, platform, state: page.state }))
       return json({ song: found.title, ...page, songsJson: await registryAfter(env, isLocal, caller) })
+    },
+  )
+
+  server.registerTool(
+    'add_post_link',
+    {
+      description:
+        "Adds a song's post or page made outside the app, by its link, as + Platform → (a link) does in the admin: X — call it right after posting a song's clip on X, one call per post, with the clip's label; HyperFollow / SoundCloud — one page per song (better listed in the package, then load_package_links). The post is checked at once (there or not), shown in the song's tab, and songs.json is written. The same link twice is reported, not added again; a song's HyperFollow or SoundCloud page that is there already is never replaced (Eugene changes it in the app).",
+      inputSchema: {
+        song: z.string().describe("The song's title"),
+        platform: z.enum(LINK_PLATFORMS.map((spec) => spec.id) as [string, ...string[]]).describe('x for a post on X'),
+        url: z.string().describe('The post\'s link: https://x.com/<account>/status/<id> (twitter.com is taken too)'),
+        label: z
+          .string()
+          .max(POST_LABEL_MAX)
+          .optional()
+          .describe("Which clip the post is (as the song's other posts name it: Teaser, Full clip…), to tell its posts apart; X only"),
+      },
+    },
+    async ({ song, platform, url, label }) => {
+      const found = await findSong(env.DB, song)
+      if (typeof found === 'string') return fail(`${found} Not in the app yet: create it from its folder first (check_song_folder, then create_song_from_folder).`)
+      const spec = LINK_PLATFORMS.find((entry) => entry.id === platform)!
+      const result = await addNewLink(env.DB, found.id, spec, url, spec.multiple ? label : undefined, 'agent', caller)
+      if (!result.ok) {
+        if (result.existing) return json({ song: found.title, added: false, reason: result.error, post: { label: result.existing.label, url: result.existing.remoteUrl } })
+        return fail(`"${found.title}": ${result.error}`)
+      }
+      const page = await checkPage(env, result.post)
+      console.log(JSON.stringify({ message: 'MCP: post link added', caller, song: found.title, platform, state: page.state }))
+      return json({ song: found.title, added: true, ...page, songsJson: await registryAfter(env, isLocal, caller) })
     },
   )
 
@@ -154,7 +189,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
     'sync_posts',
     {
       description:
-        "Asks the platforms about the posts that went out (published, or sent: a TikTok inbox draft, a Facebook draft or schedule) and keeps what they say, as each post's check does in the app: its visibility now (public, private, unlisted, scheduled, gone…), a sent post found posted (then published, with its link), and how it differs from the app (title, text, tags, settings: reported, never overwritten). Use it when the app may be behind: Eugene made a video public by hand. song and platform narrow it (both optional: neither = every post). At most a few posts a call: when `remaining` > 0, call again with `after` = the answer's `after`. What each platform can tell: YouTube everything; TikTok only public or not (private, friends and deleted look the same); Instagram only that the Reel is there; Facebook a draft or schedule turning public; HyperFollow / SoundCloud the page. Then songs.json is written.",
+        "Asks the platforms about the posts that went out (published, or sent: a TikTok inbox draft, a Facebook draft or schedule) and keeps what they say, as each post's check does in the app: its visibility now (public, private, unlisted, scheduled, gone…), a sent post found posted (then published, with its link), and how it differs from the app (title, text, tags, settings: reported, never overwritten). Use it when the app may be behind: Eugene made a video public by hand. song and platform narrow it (both optional: neither = every post). At most a few posts a call: when `remaining` > 0, call again with `after` = the answer's `after`. What each platform can tell: YouTube everything; TikTok only public or not (private, friends and deleted look the same); Instagram only that the Reel is there; Facebook a draft or schedule turning public; HyperFollow / SoundCloud / X the page. Then songs.json is written.",
       inputSchema: {
         song: z.string().optional().describe("A song's title: only its posts"),
         platform: z.string().optional().describe(`Only this platform: ${[...DISTRIBUTION_PLATFORMS.filter((spec) => spec.status === 'available'), ...LINK_PLATFORMS].map((spec) => spec.id).join(', ')}`),

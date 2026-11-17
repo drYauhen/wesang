@@ -19,7 +19,9 @@ function knownLabel(entry: KnownAttention): string {
     case 'page-ready':
       return 'HyperFollow page ready to finish'
     case 'page-gone':
-      return `${linkPlatform(entry.part)?.label ?? entry.part} page gone`
+      return entry.part.includes('/')
+        ? `${linkPlatform(entry.part.split('/')[0])?.label ?? entry.part} post gone`
+        : `${linkPlatform(entry.part)?.label ?? entry.part} page gone`
     case 'no-date':
       return 'No submission day'
   }

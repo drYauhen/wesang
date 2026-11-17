@@ -39,7 +39,7 @@ export interface AttentionSong {
   /** The song's Art Track on YouTube (items.youtube_track): found = it is on YouTube Music. */
   youtubeTrack: string | null
   /** Its link platforms' published posts. */
-  links: Array<{ platform: string; visibility: string | null; checkedAt: string | null; reading: PageReading | null }>
+  links: Array<{ platform: string; label?: string; url?: string | null; visibility: string | null; checkedAt: string | null; reading: PageReading | null }>
   /** The song has a description (the HyperFollow page's bio comes from it). */
   hasDescription: boolean
   /** Its published YouTube videos: the one for the HyperFollow page is a public one, the whole song first. */
@@ -112,8 +112,16 @@ export function songAttention(song: AttentionSong, settings: AttentionSettings, 
   // A page gone: at once, no grace.
   for (const link of song.links) {
     if (link.visibility !== 'gone') continue
-    const label = linkPlatform(link.platform)?.label ?? link.platform
-    add('page-gone', () => `The ${label} page is gone${link.checkedAt ? ` (checked ${day(link.checkedAt)})` : ''}.`, [{ key: key('page-gone', link.platform), label }])
+    const spec = linkPlatform(link.platform)
+    const label = spec?.label ?? link.platform
+    const checked = link.checkedAt ? ` (checked ${day(link.checkedAt)})` : ''
+    if (spec?.multiple) {
+      // One of several posts (X): its own key, `x/<the post's id>`, so another post gone later is told too.
+      const post = link.url?.split('/').filter(Boolean).at(-1) ?? ''
+      add('page-gone', () => `The ${label} post${link.label ? ` “${link.label}”` : ''} is gone${checked}.`, [{ key: key('page-gone', `${link.platform}/${post}`), label }])
+      continue
+    }
+    add('page-gone', () => `The ${label} page is gone${checked}.`, [{ key: key('page-gone', link.platform), label }])
   }
 
   const hyperfollow = song.links.find((link) => link.platform === HYPERFOLLOW)

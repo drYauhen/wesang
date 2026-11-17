@@ -23,15 +23,18 @@ interface LinkDialogProps {
   current?: string
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
-  onSave: (url: string) => Promise<void>
+  onSave: (url: string, label: string) => Promise<void>
+  /** A new post of a platform of several (X): its label too. */
+  withLabel?: boolean
   /** Add link: the song's page guessed from its title and asked (mounted per opening: asked once). */
   guess?: () => Promise<LinkGuess>
 }
 
 /** Takes a link platform's page: Add link (+ Platform, the page found by its title when it is there) and Change link. */
-export function LinkDialog({ spec, title, current = '', isOpen, onOpenChange, onSave, guess }: LinkDialogProps) {
+export function LinkDialog({ spec, title, current = '', isOpen, onOpenChange, onSave, guess, withLabel = false }: LinkDialogProps) {
   const [url, setUrl] = useState(current)
-  const [error, setError] = useState<string | null>(null)
+  const [label, setLabel] = useState('')
+  const [errors, setErrors] = useState<Record<string, string>>({})
   const [isSaving, setSaving] = useState(false)
   const [found, setFound] = useState<LinkGuess | { error: string } | null>(null)
   const [isGuessing, setGuessing] = useState(Boolean(guess))
@@ -57,12 +60,16 @@ export function LinkDialog({ spec, title, current = '', isOpen, onOpenChange, on
 
   async function save(close: () => void) {
     setSaving(true)
-    setError(null)
+    setErrors({})
     try {
-      await onSave(url)
+      await onSave(url, label)
       close()
     } catch (cause) {
-      setError(cause instanceof ApiError ? (cause.fields.url ?? cause.message) : cause instanceof Error ? cause.message : 'Could not save the link.')
+      setErrors(
+        cause instanceof ApiError && Object.keys(cause.fields).length > 0
+          ? (cause.fields as Record<string, string>)
+          : { url: cause instanceof Error ? cause.message : 'Could not save the link.' },
+      )
     } finally {
       setSaving(false)
     }
@@ -73,7 +80,7 @@ export function LinkDialog({ spec, title, current = '', isOpen, onOpenChange, on
       {({ close }) => (
         <Form
           validationBehavior="aria"
-          validationErrors={error ? { url: error } : {}}
+          validationErrors={errors}
           onSubmit={(event) => {
             event.preventDefault()
             void save(close)
@@ -99,10 +106,22 @@ export function LinkDialog({ spec, title, current = '', isOpen, onOpenChange, on
             value={url}
             onChange={(value) => {
               setUrl(value)
-              setError(null)
+              setErrors({})
             }}
             autoFocus
           />
+          {withLabel && (
+            <TextField
+              name="label"
+              label="Label"
+              description={`Which clip it is (e.g. Teaser), to tell the song’s ${spec.label} posts apart.`}
+              value={label}
+              onChange={(value) => {
+                setLabel(value)
+                setErrors({})
+              }}
+            />
+          )}
           <div className="editor-actions">
             <Button type="submit" isDisabled={isSaving || url.trim() === '' || url.trim() === current}>
               Save
@@ -188,6 +207,9 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
   const [logFailed, setLogFailed] = useState(false)
   const [isChanging, setChanging] = useState(false)
   const [isRemoving, setRemoving] = useState(false)
+  const [label, setLabel] = useState(post.label)
+  const [labelError, setLabelError] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
   // The latest callback, without making the check depend on a function that is new on every render.
   const postChanged = useRef(onPostChange)
   useEffect(() => {
@@ -225,6 +247,26 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
     }
   }, [post.itemId, post.id, post.remoteUrl, visited])
 
+  /** A post of a platform of several (X): its label, ours. */
+  async function saveLabel() {
+    setLabelError(null)
+    try {
+      onPostChange(await api.savePost(post.itemId, post.id, { label: label.trim() }))
+      setNote('Label saved.')
+    } catch (cause) {
+      setLabelError(cause instanceof ApiError ? (cause.fields.label ?? cause.message) : cause instanceof Error ? cause.message : 'Could not save the label.')
+    }
+  }
+
+  async function showOnSite() {
+    try {
+      await api.showOnSite(post.itemId, post.id)
+      setNote(`The song’s ${spec.label} link on the site is this post now.`)
+    } catch (cause) {
+      setNote(cause instanceof Error ? cause.message : 'Could not change the link.')
+    }
+  }
+
   async function remove() {
     try {
       await api.deletePost(post.itemId, post.id, true)
@@ -253,12 +295,18 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
             aria-label={`${spec.label} link actions`}
             onAction={(key) => {
               if (key === 'change') setChanging(true)
+              if (key === 'site') void showOnSite()
               if (key === 'remove') setRemoving(true)
             }}
           >
             <MenuItem id="change" textValue="Change link">
               Change link…
             </MenuItem>
+            {spec.multiple && (
+              <MenuItem id="site" textValue="Show this post on the site">
+                Show this post on the site
+              </MenuItem>
+            )}
             <MenuItem id="remove" textValue="Remove from the song" isDanger>
               <Icon name="trash" />
               Remove from the song…
@@ -267,8 +315,40 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
         </span>
       </div>
 
+      {spec.multiple && (
+        <Form
+          validationBehavior="aria"
+          validationErrors={labelError ? { label: labelError } : {}}
+          onSubmit={(event) => {
+            event.preventDefault()
+            void saveLabel()
+          }}
+        >
+          <div className="post-label-row">
+            <TextField
+              name="label"
+              label="Label"
+              description={`Yours, to tell the song’s ${spec.label} posts apart (e.g. Teaser).`}
+              value={label}
+              onChange={(value) => {
+                setLabel(value)
+                setLabelError(null)
+              }}
+            />
+            <Button type="submit" className="editor-inline-action" isDisabled={label.trim() === post.label}>
+              Save
+            </Button>
+          </div>
+        </Form>
+      )}
+      {note && (
+        <p className="editor-hint" role="status">
+          {note}
+        </p>
+      )}
+
       <p className="editor-hint">
-        Made outside the app: kept here, shown on the site, checked{' '}
+        Made outside the app: kept here, {spec.multiple ? 'the first one shown on the site (⋯ to show another)' : 'shown on the site'}, checked{' '}
         {spec.reads ? 'once a day while unfinished (no video or no bio), else only here or with Check pages… on the songs list' : 'with the statistics'}. There is nothing to publish.
       </p>
 
@@ -340,7 +420,7 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
         }}
       />
       <ConfirmModal title={`Remove the ${spec.label} link from the song?`} isOpen={isRemoving} onOpenChange={setRemoving} action="Remove from the song" onConfirm={() => void remove()}>
-        The tab and the song’s link on the site go. The page stays on {spec.label}, and the history keeps the link.
+        {spec.multiple ? 'This post’s tab goes (the site shows the song’s next post, if any).' : 'The tab and the song’s link on the site go.'} The page stays on {spec.label}, and the history keeps the link.
       </ConfirmModal>
     </div>
   )
