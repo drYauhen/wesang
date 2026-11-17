@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { z } from 'zod'
-import { DISTRIBUTION_PLATFORMS, LINK_PLATFORMS, pageReading, postVisibility, songSlug, toTagLibraryFile, type Post } from '@wesang/shared'
+import { DISTRIBUTION_PLATFORMS, LINK_PLATFORMS, pageReading, postVisibility, songSlug, tagKey, toTagLibraryFile, type Post } from '@wesang/shared'
 import { requireAgent, type AgentVariables } from './access.ts'
 import { songsRegistry } from './drive/songs-registry.ts'
 import { coverFromFolder, createSongFromFolder, songFolderReport } from './drive/new-song.ts'
@@ -11,7 +11,7 @@ import { applyPackageLinks, bindVideoCoversByName } from './drive/songs.ts'
 import { queueFindCodes, queueFindTracks, queueSongsRegistry } from './jobs.ts'
 import { checkAndRecord, postsOut, songLinkPosts } from './posts.ts'
 import { findMissingCodes, findMissingTracks } from './release.ts'
-import { readTagLibrary } from './tags.ts'
+import { readTagLibrary, tagsOnSongs } from './tags.ts'
 
 /**
  * The agents' way into the admin (MCP, Streamable HTTP, stateless: a server per request, JSON answers): the same
@@ -74,10 +74,17 @@ function server(env: Env, caller: string, isLocal: boolean) {
     'list_tags',
     {
       description:
-        "The app's tag library, by category (genres, moods, relationships…), as tags.json (see _WeSang/app/tag-library.schema.json). Choose a song's tags (the package's song.tags, a text for videos' tags) from it; a tag not in it is allowed (shown as unknown in the app, Eugene may add it), so coin one only when nothing fits. To change the library itself, write a whole new tags.json for Eugene to import in the admin (Tags → Import): the app never takes it from here.",
+        "The app's tag library and the tags on its songs (rules: _WeSang/app/tags.md). `library`: tags.json (schema _WeSang/app/tag-library.schema.json), by category. `onSongs`: every tag on a song (its own or a text for videos'), the songs carrying it, and whether the library has it — the ones it lacks are its gaps. Choose a song's tags (the package's song.tags, videoTexts tags) from the library; a tag not in it is allowed (marked unknown in the app), so coin one only when nothing fits. To change the library, write a whole new tags.json for Eugene to import in the admin (Tags → Import tags.json…); the app never takes it from here.",
       annotations: { readOnlyHint: true },
     },
-    async () => json(toTagLibraryFile(await readTagLibrary(env.DB))),
+    async () => {
+      const [library, onSongs] = await Promise.all([readTagLibrary(env.DB), tagsOnSongs(env.DB)])
+      const known = new Set(library.tags.map((tag) => tagKey(tag.tag)))
+      return json({
+        library: toTagLibraryFile(library),
+        onSongs: [...onSongs].map(([key, { tag, songs }]) => ({ tag, inLibrary: known.has(key), songs })),
+      })
+    },
   )
 
   server.registerTool(

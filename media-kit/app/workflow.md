@@ -102,6 +102,12 @@ The automation works best when a song moves along one chain, each link before th
 - **Required only when several releases answer** (the codes are not taken then, `find_codes` says so): Eugene picks them in the app, as above.
 - **Good practice:** **Check the stores** right after a manual Save: the song's page shows the stores at once.
 
+## The tag library improved (`tags.json`)
+
+- **Required:** Eugene imports the file: **Tags → Import tags.json…** (shows the changes first). The app never reads it from the library.
+- **An agent:** starts from `list_tags`, writes the whole file, tells Eugene what changed: [tags.md](tags.md).
+- **By itself:** after the import every tags field and `list_tags` have the new library; songs keep their tags (one left out of the library shows as unknown).
+
 ## Reading what is still open (`songs.json`)
 
 - `attention`: what should have happened by now and did not, as the app's Attention bar shows it — a store late after the release was submitted (`store-late`), a store's link ours to add to the HyperFollow page (`page-link`, only once DistroKid is done with it), a store on the page twice (`page-double`: remove ours, keep DistroKid's, then `check_link_page`), the page missing or unfinished (`page-late`), a page gone (`page-gone`), the HyperFollow page ready to be finished — every store, a YouTube video and a description are there, the page still lacks the video or the bio (`page-ready`, a task: [HyperFollow.md](../docs/publishing/HyperFollow.md), then `check_link_page`), no submission day to count from (`no-date`). Each `message` says what; tell Eugene, or fix what is yours to fix (a missing link on a page, a `release.submittedOn` to write). A line Eugene marked known is left out.

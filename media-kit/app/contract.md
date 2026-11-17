@@ -46,7 +46,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
 | `song.title` | required | the real title, punctuation included ("Mr. Handyman") |
 | `song.description` | | the text about the song, and only that: plain text, **no links, no calls to action** ("link in bio", "full version on…"), no hashtags |
 | `song.summary` | | a one- or two-sentence version; reserved, not used yet |
-| `song.tags` | | **at most 5** (the app refuses more), by importance; words or phrases without `#`; chosen from the app's tag library (MCP `list_tags`) — one not in it is allowed (the app marks it unknown), so coin one only when nothing fits |
+| `song.tags` | | **at most 5** (the app refuses more), by importance; words or phrases without `#`; chosen from the app's tag library (MCP `list_tags`, see [tags.md](tags.md)) — one not in it is allowed (the app marks it unknown), so coin one only when nothing fits |
 | `song.language` | | BCP-47 of the title and text (`en`) |
 | `song.audioLanguage` | | BCP-47 of what is sung, if it differs |
 | `song.hooks` | | additions to the title for the platforms, `{ "kind", "text" }`, **the first is the default** — see [Hooks](#hooks) |

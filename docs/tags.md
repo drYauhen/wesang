@@ -13,7 +13,8 @@ Our own tag library, sorted into categories (genres, moods, relationships…), s
 
 - The library as a file (`TagLibraryFile`, schema `packages/shared/src/tag-library.schema.json`, synced to Drive `_WeSang/app/` by `npm run media-kit:sync`): categories in order, each with its tags (a text, or `{ tag, aliases, note }`), plus `uncategorised`.
 - **Tags → Export tags.json** downloads it; an agent (or Eugene) changes it; **Import tags.json…** shows what changes (`tagLibraryDiff`: categories added / renamed / removed, tags added / removed / moved / changed) and then **replaces the whole library**. The library before is kept (the newest 10); **⋯ → Restore the library before the last import…** brings it back, keeping the current one in its place (so a restore undoes the same way).
-- MCP `list_tags` returns the library as `tags.json`, so agents writing a package choose from it. Agents never change the library through the app: they write a file for Eugene to import.
+- MCP `list_tags` returns `library` (the library as `tags.json`) and `onSongs` (every tag on a song, its songs, `inLibrary`: the gaps), so agents writing a package choose from it. Agents never change the library through the app: they write a file for Eugene to import.
+- **The agents' rules** (tagging a song, improving the library, where the file goes): [media-kit/app/tags.md](../media-kit/app/tags.md), synced to Drive `_WeSang/app/`.
 - Ideas for an agent improving the file (research 2026-11-15, in the brief): Last.fm (`tag.getSimilar`, top tags), MusicBrainz genres, YouTube search suggestions.
 
 ## In the admin

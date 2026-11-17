@@ -1,0 +1,32 @@
+# Tags: the library and an agent
+
+How the We Sang app keeps tags, and what an agent does with them: tags a song, or improves the library. The file's shape: [`tag-library.schema.json`](tag-library.schema.json). Like the rest of this folder, generated from the app's repository.
+
+## How the app keeps them
+
+- **The library lives in the app's database**, sorted into categories (genre, mood, relationships…). Eugene edits it in the admin (**Tags**). `tags.json` is only how it travels to an agent and back: the app never reads a file from the library folder.
+- **One tag = one hashtag.** Tags become `#Hashtags` (words joined, letters and digits only): `progressive rock`, `Progressive-Rock` and `progressiverock` are one tag. The library never holds two of them.
+- A tag has one category or none (`uncategorised`: added on the go, to sort), **aliases** (other spellings that find it in the admin's search; never written on a song) and a **note** (what it means, when to use it).
+- **Songs keep their tags as text.** Removing or respelling a tag in the library never touches a song: the song keeps the old text, now marked unknown (? in the admin).
+
+## Tagging a song
+
+1. `list_tags` (MCP `we-sang`): `library` is the library.
+2. Choose the song's tags (the package's `song.tags`, a text for videos' `tags`) from it: at most 5, by importance ([contract.md](contract.md#fields-version-1)).
+3. Nothing fits: coin one. It is allowed — the app marks it unknown, and Eugene adds it to the library from the song (**Add to the library…**). Say which tags you coined.
+
+## Improving the library
+
+1. **Start from the app**: `list_tags`. `library` is the current `tags.json`; `onSongs` lists every tag on a song with the songs carrying it and `inLibrary` — the ones not in it are the library's gaps, the first to sort.
+2. **Write a whole new `tags.json`** (the import replaces the library; what the file leaves out is removed): `_WeSang/tags/tags-<YYYY-MM-DD>.json`. Validate it against the schema.
+3. **Tell Eugene what changed** (added, moved, removed, new categories) and where the file is. He imports it: **Tags → Import tags.json…** shows the changes before anything is written; **⋯ → Restore the library before the last import…** undoes it. The app never takes a library from an agent by itself.
+
+Rules for the file:
+
+- **Keep what is there** unless Eugene asked otherwise: a tag dropped from the file leaves the library. Before removing or respelling a tag on songs (`onSongs`), say which songs it leaves unknown.
+- **Category `id`s are stable** (a slug: `people-identity`); rename a category by its `name`. A new `id` is a new category. Each category has a `description`: what belongs there.
+- **A tag as written on a song**: lower case words (`woman power`, `80s`), at most 40 characters, no commas, no `#`. Proper names keep their case (`Suno`).
+- **A spelling variant is an alias, not another tag** (`synthwave` with aliases `synth wave`, `outrun`). Two tags making one hashtag: the import refuses the file.
+- **A tag in one category**, the one a listener would look in; `uncategorised` emptied where you can.
+- **Useful over many**: tags people search for or follow on YouTube, TikTok and Instagram, that fit our songs. Sources for ideas: Last.fm (`tag.getSimilar`, top tags), MusicBrainz genres, the platforms' search suggestions. A tag no song of ours would carry is noise.
+- Up to 50 categories and 5000 tags.

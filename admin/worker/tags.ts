@@ -37,16 +37,28 @@ export async function readTagLibrary(db: D1Database): Promise<TagLibrary> {
   }
 }
 
-/** Songs carrying each tag (their own tags and their texts for videos), by tagKey. */
-async function tagUsage(db: D1Database): Promise<Record<string, number>> {
-  const { results } = await db.prepare(`SELECT tags, video_texts FROM items WHERE kind = 'song'`).all<{ tags: string; video_texts: string | null }>()
-  const usage: Record<string, number> = {}
+/** The tags on songs (their own and their texts for videos), by tagKey: the spelling first met and the songs' titles. */
+export async function tagsOnSongs(db: D1Database): Promise<Map<string, { tag: string; songs: string[] }>> {
+  const { results } = await db
+    .prepare(`SELECT title, tags, video_texts FROM items WHERE kind = 'song' ORDER BY title COLLATE NOCASE`)
+    .all<{ title: string; tags: string; video_texts: string | null }>()
+  const onSongs = new Map<string, { tag: string; songs: string[] }>()
   for (const row of results) {
-    const keys = new Set((JSON.parse(row.tags) as string[]).map(tagKey))
-    for (const text of row.video_texts ? (JSON.parse(row.video_texts) as Array<{ tags: string[] }>) : []) for (const tag of text.tags) keys.add(tagKey(tag))
-    for (const key of keys) usage[key] = (usage[key] ?? 0) + 1
+    const texts = row.video_texts ? (JSON.parse(row.video_texts) as Array<{ tags: string[] }>) : []
+    const own = new Map<string, string>()
+    for (const tag of [...(JSON.parse(row.tags) as string[]), ...texts.flatMap((text) => text.tags)]) if (!own.has(tagKey(tag))) own.set(tagKey(tag), tag)
+    for (const [key, tag] of own) {
+      const entry = onSongs.get(key) ?? { tag, songs: [] }
+      entry.songs.push(row.title)
+      onSongs.set(key, entry)
+    }
   }
-  return usage
+  return onSongs
+}
+
+/** Songs carrying each tag, by tagKey. */
+async function tagUsage(db: D1Database): Promise<Record<string, number>> {
+  return Object.fromEntries([...(await tagsOnSongs(db))].map(([key, { songs }]) => [key, songs.length]))
 }
 
 async function response(db: D1Database): Promise<TagLibraryResponse> {
