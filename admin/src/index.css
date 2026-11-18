@@ -801,9 +801,9 @@ body {
   }
 }
 
-/* We Sang first; its margin pushes the platform tabs to the right. */
-.song-tab-site {
-  margin-inline-end: auto;
+/* The song's tabs are icons only (named by tooltips): a size to tell them apart at a glance. */
+.song-tab-icon {
+  font-size: var(--ws-font-size-lg);
 }
 
 /* A platform's posts: their sub-tabs, then "+ <Platform> post". */

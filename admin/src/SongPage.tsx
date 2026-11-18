@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BrandIcon, Button, MenuButton, MenuItem, Tab, TabList, TabPanel, Tabs, Thumbnail, TruncatedText, VisuallyHidden } from '@wesang/ui'
+import { BrandIcon, Button, Icon, MenuButton, MenuItem, Tab, TabList, TabPanel, Tabs, Thumbnail, TruncatedText, VisuallyHidden } from '@wesang/ui'
 import { assemblePost, DISTRIBUTION_PLATFORMS, songForVideo, LINK_PLATFORMS, linkPlatform, type Connection, type LinkPlatformSpec, type Post, type SiteSettings } from '@wesang/shared'
 import { api, smallCoverUrl, titleOf, type AdminItem, type Platform } from './api'
 import { ItemEditor } from './ItemEditor'
@@ -210,14 +210,16 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
       {posts && (
         <Tabs selectedKey={selected}>
           <TabList aria-label="Song and platforms" className="song-tabs">
-            {/* The song's own record first; the platforms keep to the right (margin on this tab). */}
-            <Tab id={SITE_TAB} href={path(SITE_TAB)} className="song-tab-site">
-              We Sang
+            {/* Icons only, each named by a tooltip (and for screen readers): the song's own record first, then the platforms. */}
+            <Tab id={SITE_TAB} href={path(SITE_TAB)} tooltip="We Sang: the song">
+              <Icon name="home" className="song-tab-icon" />
+              <VisuallyHidden>We Sang</VisuallyHidden>
               {dirtyMark(dirty[SITE_TAB])}
             </Tab>
             {[...byPlatform].map(([platform, list]) => (
-              <Tab key={platform} id={platform} href={path(platform)}>
-                <BrandIcon brand={platform} /> {platformLabel(platform)}
+              <Tab key={platform} id={platform} href={path(platform)} tooltip={platformLabel(platform)}>
+                <BrandIcon brand={platform} className="song-tab-icon" />
+                <VisuallyHidden>{platformLabel(platform)}</VisuallyHidden>
                 {list.length > 1 ? <span className="tab-status">{list.length}</span> : statusMark(list[0])}
                 {dirtyMark(list.some((post) => dirty[post.id]))}
               </Tab>

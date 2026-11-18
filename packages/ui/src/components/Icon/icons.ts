@@ -15,6 +15,8 @@ export const ICONS = {
   plus: 'M12 5v14M5 12h14',
   /** A cross: clear or close. */
   close: 'M6 6l12 12M18 6L6 18',
+  /** A house: home, the main record (a song's own tab). */
+  home: 'M4 11l8-7 8 7M6 9.5V20h4.5v-5.5h3V20H18V9.5',
 } as const
 
 export type IconName = keyof typeof ICONS
