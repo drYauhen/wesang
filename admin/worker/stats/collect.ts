@@ -3,8 +3,8 @@ import { NotConnectedError } from '../distribute/google.ts'
 import { instagramMedia, instagramMediaStats } from '../distribute/instagram.ts'
 import { tiktokVideoStats } from '../distribute/tiktok.ts'
 import { youtubeDailyStats, youtubeVideoTotals } from '../distribute/youtube-upload.ts'
-import { queuePlaylists } from '../jobs.ts'
-import { checkAndRecord, linkPosts, sayVisibility, sentPosts, youtubeVisibility } from '../posts.ts'
+import { queuePlaylists, queueSongsRegistry } from '../jobs.ts'
+import { checkAndRecord, followYoutube, linkPosts, sayVisibility, sentPosts, youtubeVisibility } from '../posts.ts'
 
 // Statistics collection (Cron twice a day, or "Collect now"): a snapshot of each
 // published post's cumulative totals — never overwritten, so a platform's late
@@ -24,6 +24,8 @@ interface PostRow {
   remote_id: string | null
   remote_url: string | null
   published_at: string | null
+  visibility: string | null
+  options: string
   last_snapshot: string | null
   last_day: string | null
 }
@@ -53,7 +55,7 @@ export async function collectStats(env: Env, trigger: 'cron' | 'manual'): Promis
   // Least recently collected first, so a cut run is continued by the next one.
   const { results: posts } = await db
     .prepare(
-      `SELECT p.id, p.platform, p.remote_id, p.remote_url, p.published_at,
+      `SELECT p.id, p.platform, p.remote_id, p.remote_url, p.published_at, p.visibility, p.options,
               (SELECT max(taken_at) FROM post_snapshots s WHERE s.post_id = p.id) AS last_snapshot,
               (SELECT max(day) FROM youtube_daily d WHERE d.post_id = p.id) AS last_day
        FROM posts p JOIN items i ON i.id = p.item_id
@@ -63,6 +65,8 @@ export async function collectStats(env: Env, trigger: 'cron' | 'manual'): Promis
     .all<PostRow>()
 
   let budget = BUDGET
+  // Posts whose visibility the platform now says differently: songs.json is written again after the run.
+  let visibilityMoved = 0
   const summary: StatsSummary = {}
   const result = (platform: string) => (summary[platform] ??= { posts: 0, collected: 0, withoutId: 0, error: null })
   const snapshot = (postId: string, values: { views?: number | null; likes?: number | null; comments?: number | null; shares?: number | null; saves?: number | null; reach?: number | null }) =>
@@ -86,7 +90,12 @@ export async function collectStats(env: Env, trigger: 'cron' | 'manual'): Promis
           return post ? [snapshot(post.id, { views: video.view_count, likes: video.like_count, comments: video.comment_count, shares: video.share_count })] : []
         }).concat(
           // TikTok lists public videos only: one asked about and not given is not public (any more).
-          ids.map((id) => sayVisibility(db, byTiktokId.get(id)!.id, videos.some((video) => video.id === id) ? 'public' : 'restricted')),
+          ids.map((id) => {
+            const post = byTiktokId.get(id)!
+            const visibility = videos.some((video) => video.id === id) ? 'public' : 'restricted'
+            if (visibility !== post.visibility) visibilityMoved++
+            return sayVisibility(db, post.id, visibility)
+          }),
         ),
       )
       result('tiktok').collected += videos.length
@@ -111,9 +120,13 @@ export async function collectStats(env: Env, trigger: 'cron' | 'manual'): Promis
       await batch(db, [
         ...totals.flatMap((video) => (byYoutubeId.get(video.id) ? [snapshot(byYoutubeId.get(video.id)!.id, video)] : [])),
         // The visibility from the same answer; a video YouTube no longer gives is gone.
-        ...[...byYoutubeId].map(([videoId, post]) => {
+        ...[...byYoutubeId].flatMap(([videoId, post]) => {
           const video = totals.find((candidate) => candidate.id === videoId)
-          return sayVisibility(db, post.id, video ? youtubeVisibility(video) : 'gone')
+          const visibility = video ? youtubeVisibility(video) : 'gone'
+          if (visibility !== post.visibility) visibilityMoved++
+          // Made public (or private) on YouTube by hand: the post's settings and publish time follow.
+          const followed = video ? followYoutube(db, { id: post.id, options: JSON.parse(post.options) as Record<string, unknown>, publishedAt: post.published_at }, video).statements : []
+          return [sayVisibility(db, post.id, visibility), ...followed]
         }),
       ])
       result('youtube').collected = totals.length
@@ -201,7 +214,8 @@ export async function collectStats(env: Env, trigger: 'cron' | 'manual'): Promis
   for (const [platform, entry] of Object.entries(summary)) if (entry.posts === 0) delete summary[platform]
   await db.prepare(`UPDATE stats_runs SET finished_at = ${NOW}, summary = ? WHERE id = ?`).bind(JSON.stringify(summary), runId).run()
   console.log(JSON.stringify({ message: 'Stats collected', trigger, summary, sentFollowedUp: followed }))
-  // A video may have turned public (YouTube's word above): its playlist, in the queue's own invocation.
+  // A video may have turned public (YouTube's word above): its playlist, and songs.json for the agents, in the queue's own invocations.
   await queuePlaylists(env, `stats-${trigger}`).catch((error: unknown) => console.log(JSON.stringify({ message: 'Playlists not queued', error: message(error) })))
+  if (visibilityMoved > 0) await queueSongsRegistry(env, `stats-${trigger}`).catch((error: unknown) => console.log(JSON.stringify({ message: 'Songs registry not queued', error: message(error) })))
   return summary
 }

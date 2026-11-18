@@ -595,6 +595,29 @@ const words = (text: string) => text.replace(/\s+/g, ' ').trim()
 export const youtubeVisibility = (remote: { privacy?: unknown; publishAt?: unknown }): PostVisibility =>
   remote.publishAt ? 'scheduled' : remote.privacy === 'private' || remote.privacy === 'unlisted' ? remote.privacy : 'public'
 
+/**
+ * What YouTube now says about a published video, taken into the post (a check, a statistics run): its visibility set
+ * on YouTube by hand goes into the post's settings (so an Update from the tab does not put the old one back), and a
+ * public video's publish time is YouTube's (`snippet.publishedAt`: when it was made public, not when it was uploaded).
+ */
+export function followYoutube(
+  db: D1Database,
+  post: { id: string; options: Record<string, unknown>; publishedAt: string | null },
+  remote: { privacy: string | null; publishAt: string | null; publishedAt: string | null },
+): { statements: D1PreparedStatement[]; options: Record<string, unknown> | null } {
+  const statements: D1PreparedStatement[] = []
+  let options: Record<string, unknown> | null = null
+  if (post.options.privacy && remote.privacy && (remote.privacy !== post.options.privacy || (remote.publishAt ?? null) !== (post.options.publishAt ?? null))) {
+    options = { ...post.options, privacy: remote.privacy, publishAt: remote.publishAt ?? null }
+    statements.push(db.prepare(`UPDATE posts SET options = ?, updated_at = ${NOW} WHERE id = ?`).bind(JSON.stringify(options), post.id))
+  }
+  const publicNow = remote.privacy === 'public' && !remote.publishAt
+  if (publicNow && remote.publishedAt && (!post.publishedAt || Math.abs(Date.parse(remote.publishedAt) - Date.parse(post.publishedAt)) > 60_000)) {
+    statements.push(db.prepare('UPDATE posts SET published_at = ? WHERE id = ?').bind(new Date(remote.publishedAt).toISOString(), post.id))
+  }
+  return { statements, options }
+}
+
 /** Compares a published post with the platform and the connected account. */
 async function checkPost(env: Env, post: Post): Promise<PostCheck> {
   const checkedAt = new Date().toISOString()
@@ -641,12 +664,14 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
     const shape = post.remoteVideo ? null : youtubeShape(video)
     if (shape) await env.DB.prepare('UPDATE posts SET remote_video = ? WHERE id = ?').bind(JSON.stringify(shape), post.id).run()
     const remote = youtubeOptions(video)
-    // Visibility is changed on YouTube by hand (sent private, made public after a look): the post takes it, so an
-    // Update from its tab does not put the old one back.
-    const visibilityMoved = Boolean(post.options.privacy) && (remote.privacy !== post.options.privacy || (remote.publishAt ?? null) !== (post.options.publishAt ?? null))
-    const options = visibilityMoved ? { ...post.options, privacy: remote.privacy, publishAt: remote.publishAt ?? null } : post.options
-    if (visibilityMoved) await env.DB.prepare(`UPDATE posts SET options = ?, updated_at = ${NOW} WHERE id = ?`).bind(JSON.stringify(options), post.id).run()
-    const learned = shape || visibilityMoved ? { post: { ...post, options, remoteVideo: shape ?? post.remoteVideo } } : {}
+    const followed = followYoutube(env.DB, post, {
+      privacy: typeof remote.privacy === 'string' ? remote.privacy : null,
+      publishAt: typeof remote.publishAt === 'string' ? remote.publishAt : null,
+      publishedAt: typeof video.snippet.publishedAt === 'string' ? video.snippet.publishedAt : null,
+    })
+    if (followed.statements.length > 0) await env.DB.batch(followed.statements)
+    const options = (followed.options ?? post.options) as Post['options']
+    const learned = shape || followed.statements.length > 0 ? { post: (await loadPost(env.DB, post.itemId, post.id)) ?? { ...post, options, remoteVideo: shape ?? post.remoteVideo } } : {}
     const differences: string[] = []
     if (video.snippet.title !== post.title) differences.push(`Title on YouTube: “${video.snippet.title}”`)
     if (!sameTags(video.snippet.tags ?? [], post.tags)) differences.push(`Tags on YouTube: ${(video.snippet.tags ?? []).join(', ') || '(none)'}`)

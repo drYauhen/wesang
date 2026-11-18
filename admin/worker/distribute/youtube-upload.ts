@@ -211,17 +211,20 @@ export async function addToYoutubePlaylist(env: Env, playlistId: string, videoId
 export async function youtubeVideoTotals(env: Env, videoIds: string[]) {
   const { accessToken } = await youtubeAccessToken(env)
   // status comes in the same call (still 1 unit): the run also learns each video's visibility.
-  const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics,status&id=${videoIds.slice(0, 50).map(encodeURIComponent).join(',')}`, {
+  // snippet only for publishedAt (when it was made public): the fields filter keeps the answer small.
+  const fields = 'items(id,statistics,status(privacyStatus,publishAt),snippet/publishedAt)'
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics,status,snippet&fields=${encodeURIComponent(fields)}&id=${videoIds.slice(0, 50).map(encodeURIComponent).join(',')}`, {
     headers: { authorization: `Bearer ${accessToken}` },
   })
   if (!res.ok) throw await youtubeError(res, 'YouTube refused the statistics')
   const data = (await res.json()) as {
-    items?: Array<{ id: string; statistics: { viewCount?: string; likeCount?: string; commentCount?: string }; status?: { privacyStatus?: string; publishAt?: string } }>
+    items?: Array<{ id: string; statistics: { viewCount?: string; likeCount?: string; commentCount?: string }; status?: { privacyStatus?: string; publishAt?: string }; snippet?: { publishedAt?: string } }>
   }
   return (data.items ?? []).map((item) => ({
     id: item.id,
     privacy: item.status?.privacyStatus ?? null,
     publishAt: item.status?.publishAt && Date.parse(item.status.publishAt) > Date.now() ? item.status.publishAt : null,
+    publishedAt: item.snippet?.publishedAt ?? null,
     views: item.statistics.viewCount === undefined ? null : Number(item.statistics.viewCount),
     likes: item.statistics.likeCount === undefined ? null : Number(item.statistics.likeCount),
     comments: item.statistics.commentCount === undefined ? null : Number(item.statistics.commentCount),
