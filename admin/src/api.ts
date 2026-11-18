@@ -48,7 +48,7 @@ import type {
   PlaylistStatusResponse,
   PlaylistSyncResult,
 } from '@wesang/shared'
-import { askApple } from '@wesang/shared'
+import { askApple, type PostCommentState } from '@wesang/shared'
 import { API_HEADERS, isSessionEnd, sessionEnded } from './session'
 
 export class ApiError extends Error {
@@ -85,6 +85,12 @@ export type StatsSummary = Record<string, { posts: number; collected: number; wi
 export interface StatsStatus {
   lastRun: { startedAt: string; finishedAt: string | null; trigger: string; summary: StatsSummary } | null
   stored: { snapshots: number; days: number; first: string | null }
+}
+
+/** A post's comment after a change (PostComment). */
+export interface PostCommentAnswer {
+  comment: string | null
+  commentState: PostCommentState | null
 }
 
 export const api = {
@@ -154,6 +160,11 @@ export const api = {
   /** Deletes the published post's video on the platform (YouTube) for good; the post comes back a draft. */
   deleteRemotePost: async (itemId: string, postId: string) =>
     (await request<{ post: Post }>(`/items/${itemId}/posts/${postId}/delete-remote`, { method: 'POST' })).post,
+  savePostComment: (itemId: string, postId: string, comment: string | null) =>
+    request<PostCommentAnswer>(`/items/${itemId}/posts/${postId}/comment`, { method: 'PUT', body: JSON.stringify({ comment }) }),
+  markPostComment: (itemId: string, postId: string, posted: boolean) =>
+    request<PostCommentAnswer>(`/items/${itemId}/posts/${postId}/comment/posted`, { method: 'POST', body: JSON.stringify({ posted }) }),
+  sendPostComment: (itemId: string, postId: string) => request<PostCommentAnswer>(`/items/${itemId}/posts/${postId}/comment/send`, { method: 'POST' }),
   showOnSite: (itemId: string, postId: string) => request<void>(`/items/${itemId}/posts/${postId}/site-link`, { method: 'POST' }),
   /** Asks the stores about the song's saved ISRC / UPC (Apple from here, Deezer from the Worker); the song comes back with the answer. */
   checkRelease: async (item: AdminItem) => {

@@ -80,6 +80,16 @@
               }
             }
           }
+        },
+        "comments": {
+          "type": "array",
+          "maxItems": 20,
+          "description": "First comments for the song's posts, as many as it needs (usually 1–5): short, lived remarks in the project's voice, not marketing (docs/content-guide.md → Comments). Discussed with Eugene and written only once he approved them; never added or rewritten on an agent's own. Each post picks one in the app; Eugene posts and pins it.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
         }
       }
     },

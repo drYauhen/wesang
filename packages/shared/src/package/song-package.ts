@@ -6,6 +6,7 @@
 // Schema: song-package.schema.json; the contract: media-kit/app/contract.md.
 
 import { LIMITS, type Validation } from '../admin.ts'
+import { cleanComments, commentErrors } from '../comments.ts'
 import { hookErrors, type HookKind, type SongHook } from '../hooks.ts'
 import { linkPlatform, normalizeLink } from '../links.ts'
 import { cleanVideoTexts, videoTextErrors, type VideoText } from '../video-texts.ts'
@@ -25,6 +26,8 @@ export interface SongPackage {
     audioLanguage?: string
     /** Optional additions to the title, of kinds from _WeSang/hook-kinds.json; the first is a post's default. */
     hooks?: SongHook[]
+    /** First comments, as many as the song needs; written only once Eugene approved them (contract.md). A post picks one. */
+    comments?: string[]
   }
   /**
    * Texts for the song's videos when a clip tells its own story: `song` is about the song itself (the audio pages, the
@@ -89,12 +92,13 @@ export function validateSongPackage(raw: unknown, hookKinds?: string[]): Validat
   const song = raw.song
   if (!isObject(song)) errors.song = 'The song is missing.'
   else {
-    allowed(song, ['title', 'description', 'summary', 'tags', 'language', 'audioLanguage', 'hooks'], 'song')
+    allowed(song, ['title', 'description', 'summary', 'tags', 'language', 'audioLanguage', 'hooks', 'comments'], 'song')
     if (typeof song.title !== 'string' || !song.title.trim()) errors['song.title'] = 'The title is required.'
     for (const key of ['description', 'summary', 'language', 'audioLanguage']) text(song, key, 'song')
     if (song.tags !== undefined && !isTextList(song.tags)) errors['song.tags'] = 'A list of non-empty texts expected.'
     else if (Array.isArray(song.tags) && song.tags.length > SONG_PACKAGE_MAX_TAGS) errors['song.tags'] = `At most ${SONG_PACKAGE_MAX_TAGS} tags (_WeSang/app/contract.md).`
     if (song.hooks !== undefined) Object.assign(errors, hookErrors(song.hooks, 'song.hooks', hookKinds))
+    if (song.comments !== undefined) Object.assign(errors, commentErrors(song.comments, 'song.comments'))
   }
 
   if (raw.videoTexts !== undefined) {
@@ -204,6 +208,7 @@ export interface SongFields {
   audioLanguage: string | null
   hooks: SongHook[]
   videoTexts: VideoText[]
+  comments: string[]
 }
 
 /** The song's values the package would change; fields it leaves out keep the song's. */
@@ -216,5 +221,6 @@ export function fromPackage(pkg: SongPackage, current: SongFields): SongFields {
     audioLanguage: pkg.song.audioLanguage ?? current.audioLanguage,
     hooks: pkg.song.hooks ?? current.hooks,
     videoTexts: pkg.videoTexts ? cleanVideoTexts(pkg.videoTexts) : current.videoTexts,
+    comments: pkg.song.comments ? cleanComments(pkg.song.comments) : current.comments,
   }
 }

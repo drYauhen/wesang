@@ -204,6 +204,7 @@ export async function createSongFromFolder(env: Env, name: string, by: string): 
     audioLanguage: song?.audioLanguage ?? null,
     hooks: song?.hooks ?? [],
     videoTexts: read.package?.videoTexts ?? [],
+    comments: song?.comments ?? [],
   })
   if (!input.ok) return `The package's song does not fit the app: ${Object.entries(input.errors).map(([path, error]) => `${path}: ${error}`).join('; ')}.`
 
@@ -211,7 +212,7 @@ export async function createSongFromFolder(env: Env, name: string, by: string): 
   console.log(JSON.stringify({ message: 'Item created from a Drive folder', id, folder: report.folder.name, by }))
   const filled: string[] = []
   const failed: string[] = []
-  if (song) filled.push(['title', song.description && 'description', song.tags?.length && plural(song.tags.length, 'tag'), song.hooks?.length && plural(song.hooks.length, 'hook')].filter(Boolean).join(', '))
+  if (song) filled.push(['title', song.description && 'description', song.tags?.length && plural(song.tags.length, 'tag'), song.hooks?.length && plural(song.hooks.length, 'hook'), song.comments?.length && plural(song.comments.length, 'comment')].filter(Boolean).join(', '))
   if (read.package) await keepSubmittedOn(env.DB, id, read.package, null)
   if (read.package?.release?.submittedOn) filled.push(`submitted on ${read.package.release.submittedOn}`)
 

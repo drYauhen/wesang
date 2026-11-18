@@ -35,6 +35,8 @@ interface PostRow {
   tags: string
   hook: string | null
   options: string
+  comment: string | null
+  comment_at: string | null
 }
 
 /** The stores' answers made one: Apple's first (its copyright has the ℗ and the year), Deezer's for what Apple lacks. */
@@ -75,6 +77,8 @@ function link(post: PostRow): RegistryLink {
     ...(post.title ? { title: post.title } : {}),
     ...(post.description ? { description: post.description } : {}),
     ...(tags.length > 0 ? { tags } : {}),
+    ...(post.comment ? { comment: post.comment } : {}),
+    ...(post.comment_at ? { commentPostedAt: post.comment_at } : {}),
     ...(post.hook ? { hook: post.hook } : {}),
     ...(reading
       ? { page: { videoId: reading.videoId, bio: reading.bio, stores: reading.stores, ...(Object.keys(reading.storesSeen).length > 0 ? { storesSeen: reading.storesSeen } : {}), ...(reading.doubled.length > 0 ? { doubled: reading.doubled } : {}), readAt: reading.readAt } }
@@ -92,7 +96,7 @@ export async function songsRegistry(db: D1Database): Promise<SongsRegistry> {
   const [{ results: songs }, { results: posts }, { results: links }] = (await db.batch([
     db.prepare(`SELECT id, title, drive_folder_name, is_published, isrc, upc, youtube_track, release_check FROM items WHERE kind = 'song' ORDER BY sort_order, created_at`),
     db.prepare(
-      `SELECT item_id, platform, remote_url, label, visibility, visibility_checked_at, published_at, title, description, tags, hook, options
+      `SELECT item_id, platform, remote_url, label, visibility, visibility_checked_at, published_at, title, description, tags, hook, options, comment, comment_at
        FROM posts WHERE status = 'published' AND remote_url IS NOT NULL ORDER BY created_at`,
     ),
     db.prepare('SELECT item_id, platform, url FROM item_links ORDER BY sort_order'),

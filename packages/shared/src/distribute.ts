@@ -2,6 +2,7 @@
 // Platforms are described as data, so the admin form renders their fields and
 // limits by itself; adding a platform = a spec here + an adapter in the admin Worker.
 
+import type { PostCommentState } from './comments.ts'
 import { isClipKind, type ClipKind } from './clip.ts'
 import { HOOK_KIND_ID } from './hooks.ts'
 import type { Validation } from './admin.ts'
@@ -538,6 +539,10 @@ export interface Post {
   source: LinkSource
   /** Who added it, where known (a link pasted in the admin, an agent's package entry). */
   addedBy: string | null
+  /** Its first comment as chosen from the song's (and edited for it); null = none chosen. */
+  comment: string | null
+  /** That comment on the platform, as far as the app knows; null = not there. */
+  commentState: PostCommentState | null
   createdAt: string
   updatedAt: string
 }

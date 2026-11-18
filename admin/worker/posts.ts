@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import {
+  postCommentState,
   checkOptions,
   cleanVideoLink,
   distributionPlatform,
@@ -89,6 +90,10 @@ interface PostRow {
   visibility_checked_at: string | null
   source: string
   added_by: string | null
+  comment: string | null
+  comment_id: string | null
+  comment_at: string | null
+  comment_by: string | null
   created_at: string
   updated_at: string
 }
@@ -117,6 +122,8 @@ const toPost = (row: PostRow): Post => ({
   visibilityCheckedAt: row.visibility_checked_at,
   source: isLinkSource(row.source) ? row.source : 'api',
   addedBy: row.added_by,
+  comment: row.comment,
+  commentState: postCommentState(row),
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 })

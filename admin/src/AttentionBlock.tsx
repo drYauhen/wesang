@@ -24,6 +24,8 @@ function knownLabel(entry: KnownAttention): string {
         : `${linkPlatform(entry.part)?.label ?? entry.part} page gone`
     case 'no-date':
       return 'No submission day'
+    case 'comment-missing':
+      return 'A post without its first comment'
     case 'playlist-missing':
       return `Not in the ${PLAYLIST_ROLES.find((role) => role.id === entry.part.split('/')[0])?.label ?? entry.part} playlist`
   }

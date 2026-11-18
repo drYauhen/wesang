@@ -50,6 +50,8 @@ export interface PlatformRequirements {
     tagsTotalChars?: RequirementNumber
     hashtags?: RequirementNumber
     mentions?: RequirementNumber
+    /** A comment under a post (a first, pinned comment). */
+    commentChars?: RequirementNumber
   }
   publishing?: {
     postsPerDay?: RequirementNumber

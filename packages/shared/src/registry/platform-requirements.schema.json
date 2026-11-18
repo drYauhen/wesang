@@ -86,7 +86,8 @@
             "descriptionBytes": { "$ref": "#/$defs/number" },
             "tagsTotalChars": { "$ref": "#/$defs/number" },
             "hashtags": { "$ref": "#/$defs/number" },
-            "mentions": { "$ref": "#/$defs/number" }
+            "mentions": { "$ref": "#/$defs/number" },
+            "commentChars": { "$ref": "#/$defs/number" }
           }
         },
         "publishing": {

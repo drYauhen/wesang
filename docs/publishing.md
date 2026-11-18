@@ -39,6 +39,17 @@ The TikTok inbox upload is unreliable and TikTok's caption, cover and AI label a
 
 **Already on <Platform>?** (`PostFinder.tsx`, `GET …/posts/:postId/find`, `postCandidates` in `sources.ts`) — on a draft or sent tab of a platform whose spec is `findable` (YouTube, TikTok, Instagram): the account's videos on no song (the same listing as New song → From a platform), those with the song's title in their title or caption first, then the 10 newest others. For a video posted by hand, or one uploaded before the app. **Take it** saves link and id; TikTok and Instagram also take the caption (what went out), YouTube keeps the tab's text (the check shows what differs: Take YouTube's version, or Update). TikTok lists public videos only, YouTube private and unlisted too when connected. Not listed: paste its link in the field below (any platform's draft, or a sent post). Such a post gets `source` `hand`, then lives like any published post. A pasted Instagram link has no media id: its check cannot read it. Facebook: not built (no listing yet). A new platform: give it a listing in `platformVideos` and `findable: true`.
 
+## Comments
+
+A post's first comment (`PostComment.tsx`, `admin/worker/comments.ts`, rules in `packages/shared/src/comments.ts`; brief [2026-11-18-comments](briefs/2026-11-18-comments.md)):
+
+- **The song's list** (`items.comments`, the package's `song.comments`, We Sang → **Comments**): as many as needed, discussed with Eugene before an agent writes them ([contract](../media-kit/app/contract.md#comments)). Load from the package and new songs from a folder take it.
+- **The post's comment** (`posts.comment`): picked from the list (first words, and where each is already used), edited for the post, saved apart from its text (`PUT …/comment`). **Copy** for posting by hand; the length against the platform's `commentChars` (registry; only Instagram's is known, else the app's 2,000).
+- **On the platform** (`posts.comment_id`, `comment_at`, `comment_by`): **Post on YouTube** (`commentThreads.insert`, 50 units; `…/comment/send`) → `app`; the daily pass (queue job `comments`, `findComments`, at most 15 videos, 1 unit each) finds the channel's own comment under public YouTube posts → `found` (its text becomes the post's when none was chosen); **Mark as posted** (`…/comment/posted`) → `hand`, for TikTok, Instagram, Facebook. Pinning has no API anywhere: always Eugene's, in the platform's app or Studio.
+- **Attention → comment-missing** (a task): a public post on YouTube, TikTok, Instagram or Facebook, published 12 hours ago or more (`COMMENT_WAIT_HOURS`), the app knowing no comment; not for comments turned off (made for kids, Instagram's Allow comments off).
+- `songs.json`: each post's `comment` and `commentPostedAt`.
+- Not built yet: posting on Instagram and Facebook (their comment permissions need a reconnect), checking that a posted comment is still there.
+
 ## Texts and templates
 
 - **Descriptions are plain text**: exactly what goes out is stored, sent, updated, read back and compared (TikTok: by words). Hashtags are part of the text on TikTok / Instagram / Facebook; YouTube has a tags field too, and its text carries the same hashtags.

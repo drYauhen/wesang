@@ -69,6 +69,7 @@
       "verifiedAt": "2026-10-26",
       "reviewEveryMonths": 6,
       "sources": {
+        "commentLimits": { "title": "Ayrshare: character limits (comments)", "url": "https://www.ayrshare.com/docs/help-center/technical-support/character-limits" },
         "reels": { "title": "Instagram Platform: IG User Media (Reel specifications)", "url": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media" },
         "publishing": { "title": "Instagram Platform: Content publishing", "url": "https://developers.facebook.com/docs/instagram-platform/content-publishing" },
         "hashtagCap": { "title": "Instagram caps posts and Reels at five hashtags (@creators, Dec 2025; as reported)", "url": "https://www.digitaltrends.com/social-media/instagram-now-limits-you-to-five-hashtags-per-post/" }
@@ -87,7 +88,8 @@
       "text": {
         "descriptionChars": { "value": 2200, "source": "reels", "note": "the caption" },
         "hashtags": { "value": 5, "source": "hashtagCap", "note": "since Dec 2025 (rolled out gradually); the API reference still says 30 — whether the API enforces 5 is unconfirmed, we keep to 5" },
-        "mentions": { "value": 20, "source": "reels" }
+        "mentions": { "value": 20, "source": "reels" },
+        "commentChars": { "value": 2196, "source": "commentLimits", "note": "a third-party list (Meta's docs do not say); TikTok's comment limit is left out: sources disagree (150 / 1,200)" }
       },
       "publishing": {
         "postsPerDay": { "value": 50, "source": "publishing", "note": "the page says 100 API-published posts per 24 hours in one place and 50 in another: the lower one kept" }

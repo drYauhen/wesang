@@ -5,6 +5,7 @@ import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview,
 import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
 import { PackageLoadModal } from './PackageLoad'
+import { CommentsField } from './CommentsField'
 import { HooksField } from './HooksField'
 import { SongTagsField } from './SongTagsField'
 import { tidyVideoTexts, VideoTextsField } from './VideoTextsField'
@@ -64,6 +65,7 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
         youtubeTrack: item.youtubeTrack ?? null,
         hooks: item.hooks,
         videoTexts: item.videoTexts,
+        comments: item.comments,
       }
     : {
         kind,
@@ -80,6 +82,7 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
         youtubeTrack: null,
         hooks: [],
         videoTexts: [],
+        comments: [],
       }
 }
 
@@ -295,9 +298,10 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
               audioLanguage: draft.audioLanguage ?? null,
               hooks: draft.hooks ?? [],
               videoTexts: draft.videoTexts ?? [],
+              comments: draft.comments ?? [],
             }}
             onFill={(fields) => {
-              update({ title: fields.title, description: fields.description, tags: fields.tags, language: fields.language, audioLanguage: fields.audioLanguage, hooks: fields.hooks, videoTexts: fields.videoTexts })
+              update({ title: fields.title, description: fields.description, tags: fields.tags, language: fields.language, audioLanguage: fields.audioLanguage, hooks: fields.hooks, videoTexts: fields.videoTexts, comments: fields.comments })
             }}
             onLinksApplied={(posts) => onPostsChange?.(posts)}
           />
@@ -390,6 +394,14 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
           hooks={draft.hooks ?? []}
           onChange={(hooks) => setDraft((current) => ({ ...current, hooks }))}
           onRowsChange={() => setErrors((current) => omit(current, Object.keys(current).filter((field) => field.startsWith('hooks'))))}
+        />
+      )}
+
+      {draft.kind === 'song' && (
+        <CommentsField
+          comments={draft.comments ?? []}
+          onChange={(comments) => setDraft((current) => ({ ...current, comments }))}
+          onRowsChange={() => setErrors((current) => omit(current, Object.keys(current).filter((field) => field.startsWith('comments'))))}
         />
       )}
 

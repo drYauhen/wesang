@@ -6,7 +6,7 @@ D1 database `wesang`; schema in `migrations/` (each file says what it does). The
 
 - **`items`**: id, kind (`song` | `profile`, unused), title, description, tags, is_published, published_at, sort_order, created_at, updated_at.
   - Cover: thumbnail_key (R2), cover_width / cover_height, cover_small_key (128 px copy); frame_keys, preview_video_key.
-  - Song: hooks (JSON `[{ kind, text }]`, the first is the default), video_texts (JSON `[{ label, marks, description, tags, hooks }]`, `VideoText`; NULL = none — [song-package.md](song-package.md) → Texts for videos), language / audio_language (BCP-47), drive_folder_id / drive_folder_name.
+  - Song: hooks (JSON `[{ kind, text }]`, the first is the default), video_texts (JSON `[{ label, marks, description, tags, hooks }]`, `VideoText`; NULL = none — [song-package.md](song-package.md) → Texts for videos), comments (JSON list of texts, the song's first comments; NULL = none — [publishing.md](publishing.md) → Comments), language / audio_language (BCP-47), drive_folder_id / drive_folder_name.
   - Release: isrc, upc, release_check (the stores' last answer, JSON), release_submitted_on (from the package), youtube_track (the Art Track's video id).
 - **`item_links`**: item_id, platform, url, sort_order (nullable override). One link per platform per item.
 - **`platforms`**: id, label, sort_order (global priority).
@@ -14,6 +14,7 @@ D1 database `wesang`; schema in `migrations/` (each file says what it does). The
   - label, title / description / tags / options, status (`draft` / `sent` / `published`), remote_id / remote_url, published_at, account_id.
   - video_name, video_file_id (one of the song's `song_videos`), cover_file_id (one of that video's covers), remote_video (frame and length as the platform reports, JSON), clip_kind (`CLIP_KINDS`; NULL = the whole song), hook (a kind, `none`, or NULL = the song's first).
   - visibility + visibility_checked_at: what viewers see as the platform last said (`PostVisibility`: public / unlisted / private / scheduled / processing / inbox / draft / restricted / gone), written by a check and the statistics run, cleared when the post goes out again — then `postVisibility` falls back to what we sent.
+  - comment (the post's first comment as chosen) + comment_id / comment_at / comment_by (on the platform: posted by the app `app`, found `found`, marked `hand`; NULL comment_at = not there).
   - source + added_by: how the link got here (`LinkSource`: `api` / `hand` / `agent` / `package` / `search`) and who added it.
   - A link platform's post keeps its last page reading in `options` (`pageReadAt`, `pageVideo`, `pageBio`, `pageStores`, `pageStoresSeen`, `pageStoresDoubled`).
 - **`song_videos`**: the Drive files confirmed for a song — file_id, name, path, mime_type, size, duration, width / height, md5 (as confirmed), modified_time.

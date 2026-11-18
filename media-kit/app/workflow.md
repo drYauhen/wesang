@@ -83,6 +83,13 @@ X is posted by hand or by an agent (the app has no access of its own); each post
 - **By itself:** the app checks the posts with the statistics (twice a day); a post deleted on X shows in Attention (`page-gone`). Nothing finds a post by itself: a post not added is unknown to the app.
 - Not in the package: X posts are not `links` there.
 
+## Comments for a song (`song.comments`)
+
+- **Required: Eugene first.** Ask what he wants to say under the song's posts; offer your own variants on top of his (a moment of making the clip, a take on the song's situation…), in the voice of [content-guide.md](../docs/content-guide.md#comments). Write into the package only the ones he approved; never add or change comments on your own.
+- Then the package goes in as any change does (below): `load_package`, or **Load from the package**.
+- **Before proposing more:** `songs.json` → each post's `comment` and `commentPostedAt` says which ones are already out where.
+- **Then Eugene's:** on each post's tab he picks one, posts and pins it (or **Post on YouTube**), and marks it posted where the app cannot see it (TikTok, Instagram, Facebook). A post public for 12 hours without one is a task in Attention (`comment-missing`).
+
 ## The song's package written or changed (texts, hooks, links)
 
 - **Required:** **Load from the package** on the song's page (texts into the We Sang tab, links under Links), then **Refresh drafts** for the platform drafts. The app never reads a package by itself.
@@ -119,7 +126,7 @@ X is posted by hand or by an agent (the app has no access of its own); each post
 
 ## Reading what is still open (`songs.json`)
 
-- `attention`: what should have happened by now and did not, as the app's Attention bar shows it — a store late after the release was submitted (`store-late`), a store's link ours to add to the HyperFollow page (`page-link`, only once DistroKid is done with it), a store on the page twice (`page-double`: remove ours, keep DistroKid's, then `check_link_page`), the page missing or unfinished (`page-late`), a page gone (`page-gone`), the HyperFollow page ready to be finished — every store, a YouTube video and a description are there, the page still lacks the video or the bio (`page-ready`, a task: [HyperFollow.md](../docs/publishing/HyperFollow.md), then `check_link_page`), no submission day to count from (`no-date`). Each `message` says what; tell Eugene, or fix what is yours to fix (a missing link on a page, a `release.submittedOn` to write). A line Eugene marked known is left out.
+- `attention`: what should have happened by now and did not, as the app's Attention bar shows it — a store late after the release was submitted (`store-late`), a store's link ours to add to the HyperFollow page (`page-link`, only once DistroKid is done with it), a store on the page twice (`page-double`: remove ours, keep DistroKid's, then `check_link_page`), the page missing or unfinished (`page-late`), a page gone (`page-gone`), the HyperFollow page ready to be finished — every store, a YouTube video and a description are there, the page still lacks the video or the bio (`page-ready`, a task: [HyperFollow.md](../docs/publishing/HyperFollow.md), then `check_link_page`), no submission day to count from (`no-date`), a post out without its first comment (`comment-missing`, a task: Eugene's, see Comments for a song). Each `message` says what; tell Eugene, or fix what is yours to fix (a missing link on a page, a `release.submittedOn` to write). A line Eugene marked known is left out.
 - `release: null`: the codes are not in the app (see A release out).
 - A HyperFollow link whose `page` has no video or no bio, or is missing a store: the page is not finished, or was not read since it changed.
 - No `soundcloud` / `hyperfollow` link for a released song: not uploaded, or not picked up yet (see above).

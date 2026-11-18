@@ -47,12 +47,16 @@ export interface AttentionSong {
   youtube: Array<{ videoId: string; visibility: string | null; wholeSong: boolean }>
   /** Its videos missing from their YouTube playlists as of the last sync (playlists.ts). */
   playlistGaps?: PlaylistGap[]
+  /** Its published posts on the platforms we publish to, for their first comments (comments.ts). */
+  posts?: Array<{ id: string; platform: string; label: string; visibility: string | null; publishedAt: string | null; commentsOff: boolean; commented: boolean }>
+  /** How many first comments the song has to choose from. */
+  comments?: number
 }
 
-export type AttentionKind = 'store-late' | 'page-link' | 'page-double' | 'page-late' | 'page-gone' | 'page-ready' | 'no-date' | 'playlist-missing'
+export type AttentionKind = 'store-late' | 'page-link' | 'page-double' | 'page-late' | 'page-gone' | 'page-ready' | 'no-date' | 'playlist-missing' | 'comment-missing'
 
 /** The kinds that are tasks (something to do now that it can be done), not problems. */
-export const ATTENTION_TASKS: AttentionKind[] = ['page-ready']
+export const ATTENTION_TASKS: AttentionKind[] = ['page-ready', 'comment-missing']
 
 export interface AttentionNotice {
   kind: AttentionKind
@@ -83,6 +87,11 @@ export function isOverdue(song: Pick<AttentionSong, 'submittedOn' | 'releaseChec
 }
 
 const HYPERFOLLOW = 'hyperfollow'
+
+/** Hours a post is public before its missing comment is a task: time to post it by hand, and for the daily pass to find it. */
+export const COMMENT_WAIT_HOURS = 12
+
+const PLATFORM_NAMES: Record<string, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook' }
 /**
  * The expected stores asked directly, by the HyperFollow page's store ids: true / false = the store has the release or
  * not, undefined = not asked (or no answer). The rest (Amazon Music: no public API) is known only from the page's links.
@@ -133,6 +142,17 @@ export function songAttention(song: AttentionSong, settings: AttentionSettings, 
     const what = gap.role === 'discography' ? 'The song’s Art Track' : `The video youtu.be/${gap.videoId}`
     const role = PLAYLIST_ROLES.find((entry) => entry.id === gap.role)?.label ?? gap.role
     add('playlist-missing', () => `${what} is not in the ${role} playlist “${gap.playlist}”: ${gap.reason}`, [{ key: key('playlist-missing', `${gap.role}/${gap.videoId}`), label: '' }])
+  }
+
+  // A task: a post public for a while without its first comment (the daily pass finds the channel's own on YouTube).
+  for (const post of song.posts ?? []) {
+    if (post.commented || post.commentsOff || post.visibility !== 'public' || !post.publishedAt) continue
+    if (now.getTime() - Date.parse(post.publishedAt) < COMMENT_WAIT_HOURS * 3_600_000) continue
+    const name = `${PLATFORM_NAMES[post.platform] ?? post.platform} post${post.label ? ` “${post.label}”` : ''}`
+    const none = song.comments ? '' : ' The song has no comments yet: write them with an agent (the package’s song.comments).'
+    // YouTube: the daily pass finds the channel's own comment; elsewhere the app cannot see it.
+    const then = post.platform === 'youtube' ? 'the next morning the app finds it by itself' : 'then mark it posted on its tab'
+    add('comment-missing', () => `The ${name} is out without its first comment: post and pin one; ${then}.${none}`, [{ key: key('comment-missing', post.id), label: '' }])
   }
 
   const hyperfollow = song.links.find((link) => link.platform === HYPERFOLLOW)

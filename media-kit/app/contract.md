@@ -29,6 +29,10 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
     "hooks": [
       { "kind": "genre", "text": "70s retro pop" },
       { "kind": "story", "text": "she knows the ending before he starts" }
+    ],
+    "comments": [
+      "Took eleven tries to get that overtake on the last corner right.",
+      "She knew from the first lap. Did he?"
     ]
   },
   "links": [
@@ -50,6 +54,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
 | `song.language` | | BCP-47 of the title and text (`en`) |
 | `song.audioLanguage` | | BCP-47 of what is sung, if it differs |
 | `song.hooks` | | additions to the title for the platforms, `{ "kind", "text" }`, **the first is the default** — see [Hooks](#hooks) |
+| `song.comments` | | **first comments** for the song's posts, as many as it needs (usually 1–5, at most 20): plain texts, lived remarks, not marketing ([content-guide.md](../docs/content-guide.md#comments)). **Discussed with Eugene and written only once he approved them**: never added or rewritten on an agent's own, not even while changing the description or hooks. Each post picks one in the app; Eugene posts and pins it — see [Comments](#comments) |
 | `videoTexts` | | texts for the song's videos when a clip tells a story of its own: `{ "label", "marks", "description"?, "tags"?, "hooks"? }`, at most 10 — see [Texts for videos](#texts-for-videos) |
 | `links` | | the song's pages on **link platforms** — made by hand or by an agent, outside the app — `{ "platform", "url", "addedBy"?, "addedAt"? }`, at most one per platform — see [Links](#links) |
 | `release.submittedOn` | | the day the release was **submitted to DistroKid** (`YYYY-MM-DD`, Eugene's time zone) — not the stores' release date. Written when it is submitted (by the agent preparing the form, or by hand); the app takes it by itself and counts from it how long the stores take — see [workflow.md](workflow.md) → A release submitted |
@@ -153,6 +158,13 @@ Where the song lives that the app does not publish to itself: a page someone mad
 - `attention`: what should have happened by now and did not, `{ kind, message }` (see [workflow.md](workflow.md) → Reading what is still open); absent = nothing.
 - A field with nothing to say is left out. New fields may be added (the same `version`); `version` changes only when a field changes its meaning or goes.
 - Written after the app's daily pass, after an agent's tool changed something (within a minute), and on request in the app — only when something changed.
+
+## Comments
+
+- The list is the song's, not a clip's: every post (any platform, any clip) picks one of them in the app and may edit it for that post. The app shows where each is already used, so a comment is not pinned twice on one platform.
+- The app never writes a comment into the package and never posts one by itself: Eugene chooses it on the post, then posts and pins it (pinning has no API on any platform); on YouTube the app can post it for him (**Post on YouTube**).
+- A post public for 12 hours without its comment is a task in the app's Attention (`comment-missing`). On YouTube the app finds the channel's own comment under the video by itself (the daily pass); elsewhere Eugene marks it posted.
+- `songs.json` gives each post's `comment` and `commentPostedAt`: read them before proposing new comments, so they do not repeat.
 
 ## Hooks
 

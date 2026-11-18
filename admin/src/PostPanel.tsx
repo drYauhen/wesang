@@ -33,6 +33,7 @@ import { hookLabel, useHookKinds } from './hookKinds'
 import { CopyButton, PlatformField } from './platformFields'
 import { optionDefaults, optionSummary } from './postOptions'
 import { ReleaseHistory } from './ReleaseHistory'
+import { PostComment } from './PostComment'
 import { PostFinder } from './PostFinder'
 import { INFO_TIMEOUT, toasts } from './toasts'
 import { coverMismatch, VideoCoverChoice } from './VideoCoverChoice'
@@ -78,6 +79,8 @@ function AppSteps({ platform, steps }: { platform: string; steps: string[] }) {
 interface PostPanelProps {
   song: AdminItem
   post: Post
+  /** The song's posts (where each comment is already used). */
+  songPosts?: Post[]
   labels: Record<string, string>
   settings: SiteSettings | null
   isConnected: boolean
@@ -95,7 +98,7 @@ interface PostPanelProps {
  * the file and Publish. Sent / published: what went out, read-only where the
  * platform cannot change it any more.
  */
-export function PostPanel({ song, post, labels, settings, isConnected, onPostChange, onSongChange, onRemoved, isActive, onDirtyChange }: PostPanelProps) {
+export function PostPanel({ song, post, songPosts = [], labels, settings, isConnected, onPostChange, onSongChange, onRemoved, isActive, onDirtyChange }: PostPanelProps) {
   // Requests (history, the platform check, the song's Drive videos) start on the first visit.
   const [visited, setVisited] = useState(isActive)
   if (isActive && !visited) setVisited(true)
@@ -664,6 +667,8 @@ export function PostPanel({ song, post, labels, settings, isConnected, onPostCha
           </MoreMenu>
         </span>
       </div>
+
+      {song.kind === 'song' && <PostComment song={song} post={post} posts={songPosts} onPostChange={onPostChange} />}
 
       {/* The label is ours: a post that went out still saves it, with the button beside it (a draft: Save draft). */}
       <div className="post-label-row">

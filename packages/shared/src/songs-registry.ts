@@ -42,6 +42,10 @@ export interface RegistryLink {
   title?: string
   description?: string
   tags?: string[]
+  /** Its first comment as chosen in the app (one of the package's song.comments, maybe edited for the post). */
+  comment?: string
+  /** When that comment was on the platform, as far as the app knows (posted by the app, found, or marked by hand). */
+  commentPostedAt?: string
   /** The hook's kind the title uses. */
   hook?: string
   /** A read link page (HyperFollow): what it held. */

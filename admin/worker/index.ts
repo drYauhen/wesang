@@ -3,6 +3,7 @@ import type { ErrorResponse } from '@wesang/shared'
 import { requireAdmin, type AccessVariables } from './access.ts'
 import { attention } from './attention.ts'
 import { cadence } from './cadence.ts'
+import { postComments } from './comments.ts'
 import { covers, previews, smallCovers } from './covers.ts'
 import { connections } from './distribute/connections.ts'
 import { facebook } from './distribute/facebook.ts'
@@ -15,7 +16,7 @@ import { drive } from './drive/routes.ts'
 import { driveSongs, readSubmissionDays } from './drive/songs.ts'
 import { frames, hover } from './hover.ts'
 import { items } from './items.ts'
-import { queueFindCodes, queueFindTracks, queuePlaylists, queueSongsRegistry, runJobs, type Job } from './jobs.ts'
+import { queueComments, queueFindCodes, queueFindTracks, queuePlaylists, queueSongsRegistry, runJobs, type Job } from './jobs.ts'
 import { mcp } from './mcp.ts'
 import { settings } from './settings.ts'
 import { collectStats } from './stats/collect.ts'
@@ -39,6 +40,7 @@ app.route('/api/items', items)
 app.route('/api/items', covers)
 app.route('/api/items', hover)
 app.route('/api/items', posts)
+app.route('/api/items', postComments)
 app.route('/api/post-reach', postReach)
 app.route('/api/link-pages', linkPages)
 app.route('/api/cadence', cadence)
@@ -81,6 +83,7 @@ async function linksDaily(env: Env) {
   await queueFindCodes(env, 'daily')
   await queueFindTracks(env, 'daily')
   await queuePlaylists(env, 'daily')
+  await queueComments(env, 'daily')
   await queueSongsRegistry(env, 'daily')
 }
 

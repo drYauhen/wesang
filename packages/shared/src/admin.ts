@@ -1,6 +1,7 @@
 // Admin contract: what the admin app sends and receives. Validation is shared,
 // so the form and the API apply exactly the same rules.
 
+import { cleanComments, commentErrors } from './comments.ts'
 import { isItemKind, type ItemKind } from './item.ts'
 import { cleanHooks, hookErrors, type SongHook } from './hooks.ts'
 import { cleanVideoLink, youtubeVideoId } from './youtube.ts'
@@ -45,6 +46,8 @@ export interface ItemInput {
   hooks?: SongHook[]
   /** Texts for the song's videos (songs; see video-texts.ts); missing = left as stored. */
   videoTexts?: VideoText[]
+  /** First comments, discussed with Eugene (songs; see comments.ts); missing = left as stored. */
+  comments?: string[]
 }
 
 /** Item as the admin sees it: raw fields, links with their override order. */
@@ -52,6 +55,7 @@ export interface AdminItem extends ItemInput {
   id: string
   hooks: SongHook[]
   videoTexts: VideoText[]
+  comments: string[]
   thumbnailKey: string | null
   /** The cover's 128 px copy for lists (null: none yet — show the cover itself). */
   coverSmallKey: string | null
@@ -306,6 +310,13 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
     if (Object.keys(problems).length === 0) videoTexts = cleanVideoTexts(data.videoTexts as VideoText[])
   }
 
+  let comments: string[] | undefined
+  if (data.comments !== undefined) {
+    const problems = commentErrors(data.comments, 'comments')
+    Object.assign(errors, problems)
+    if (Object.keys(problems).length === 0) comments = cleanComments(data.comments as string[])
+  }
+
   const rawLinks = Array.isArray(data.links) ? data.links : []
   const seen = new Set<string>()
   const links: LinkInput[] = rawLinks.map((rawLink, index) => {
@@ -326,7 +337,7 @@ export function validateItemInput(raw: unknown): Validation<ItemInput> {
   })
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { kind: kind as ItemKind, isPublished, title, description, publishedAt, tags, links, ...languages, ...release, ...(hooks ? { hooks } : {}), ...(videoTexts ? { videoTexts } : {}) } }
+  return { ok: true, value: { kind: kind as ItemKind, isPublished, title, description, publishedAt, tags, links, ...languages, ...release, ...(hooks ? { hooks } : {}), ...(videoTexts ? { videoTexts } : {}), ...(comments ? { comments } : {}) } }
 }
 
 export function validateReorder(raw: unknown): Validation<ReorderInput> {

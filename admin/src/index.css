@@ -153,6 +153,28 @@ body {
   border-block-start: 1px solid var(--ws-border-subtle);
 }
 
+/* We Sang → Comments: a comment with its actions beside it. */
+.editor-comment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--ws-space-3);
+
+  @container (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A post's first comment: chosen from the song's, posted and pinned by hand (or by the app on YouTube). */
+.post-comment {
+  display: grid;
+  gap: var(--ws-space-3);
+  max-width: 720px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .editor-hook-actions {
   display: inline-flex;
   gap: var(--ws-space-2);

@@ -330,6 +330,7 @@ export function SongPage({ song, tab, postId, platforms, songs, onSongChange, on
                         key={`${post.id}-${post.status}-${versions[post.id] ?? 0}`}
                         song={song}
                         post={post}
+                        songPosts={posts ?? []}
                         labels={labels}
                         settings={settings}
                         isConnected={connected.has(platform)}
