@@ -8,6 +8,7 @@
 
 import type { ReleaseCheck } from './admin.ts'
 import { LINK_PLATFORMS, linkPlatform, isCompletePage, type PageReading } from './links.ts'
+import { PLAYLIST_ROLES, type PlaylistGap } from './playlists.ts'
 
 export interface AttentionSettings {
   /** Days after the release was submitted before a missing store or page is a problem. */
@@ -44,9 +45,11 @@ export interface AttentionSong {
   hasDescription: boolean
   /** Its published YouTube videos: the one for the HyperFollow page is a public one, the whole song first. */
   youtube: Array<{ videoId: string; visibility: string | null; wholeSong: boolean }>
+  /** Its videos missing from their YouTube playlists as of the last sync (playlists.ts). */
+  playlistGaps?: PlaylistGap[]
 }
 
-export type AttentionKind = 'store-late' | 'page-link' | 'page-double' | 'page-late' | 'page-gone' | 'page-ready' | 'no-date'
+export type AttentionKind = 'store-late' | 'page-link' | 'page-double' | 'page-late' | 'page-gone' | 'page-ready' | 'no-date' | 'playlist-missing'
 
 /** The kinds that are tasks (something to do now that it can be done), not problems. */
 export const ATTENTION_TASKS: AttentionKind[] = ['page-ready']
@@ -122,6 +125,14 @@ export function songAttention(song: AttentionSong, settings: AttentionSettings, 
       continue
     }
     add('page-gone', () => `The ${label} page is gone${checked}.`, [{ key: key('page-gone', link.platform), label }])
+  }
+
+  // A video YouTube refused to put in its playlist (one not added yet is the next sync's: not a problem).
+  for (const gap of song.playlistGaps ?? []) {
+    if (!gap.reason) continue
+    const what = gap.role === 'discography' ? 'The song’s Art Track' : `The video youtu.be/${gap.videoId}`
+    const role = PLAYLIST_ROLES.find((entry) => entry.id === gap.role)?.label ?? gap.role
+    add('playlist-missing', () => `${what} is not in the ${role} playlist “${gap.playlist}”: ${gap.reason}`, [{ key: key('playlist-missing', `${gap.role}/${gap.videoId}`), label: '' }])
   }
 
   const hyperfollow = song.links.find((link) => link.platform === HYPERFOLLOW)

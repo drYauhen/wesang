@@ -7,6 +7,7 @@ import { CLIP_KINDS, CLOSING_LINE_MAX, DEFAULT_CLOSING_LINES, type ClipKind } fr
 import { DESCRIPTION_LINK_LINE_DEFAULT } from './description.ts'
 import { TITLE_TEMPLATE_DEFAULT } from './hooks.ts'
 import { checkOptions, DISTRIBUTION_PLATFORMS, distributionPlatform, type OptionValues } from './distribute.ts'
+import { DEFAULT_PLAYLISTS, playlistSettingsFrom, type PlaylistSettings } from './playlists.ts'
 
 /** Wall hover preview speed: how long each frame stays and how long the cross-fade takes. */
 export const FRAME_SPEEDS = [
@@ -54,6 +55,8 @@ export interface SiteSettings {
   deezerArtist: string | null
   /** The artist's "- Topic" channel on YouTube (UC… id), where the releases' Art Tracks live: a song is found there by its title. */
   youtubeTopicChannel: string | null
+  /** The channel's playlists by role: the app adds the songs' videos and Art Tracks to them (playlists.ts). */
+  youtubePlaylists: PlaylistSettings
   /** Google Drive folder id of the songs' root folder (shared with the service account). */
   driveRootFolder: string | null
   /** Per platform: the options a new tab starts with (over the platform's own defaults). */
@@ -114,6 +117,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   facebookPage: null,
   deezerArtist: null,
   youtubeTopicChannel: null,
+  youtubePlaylists: DEFAULT_PLAYLISTS,
   driveRootFolder: null,
   postDefaults: {},
   templates: Object.fromEntries(TEMPLATE_KEYS.map((key) => [key, defaultTemplate(key)])),
@@ -223,6 +227,7 @@ export function settingsFromRows(rows: Array<{ key: string; value: string }>): S
   if (typeof parsed.deezerArtist === 'string') settings.deezerArtist = normalizeDeezerArtist(parsed.deezerArtist)
   if (typeof parsed.youtubeTopicChannel === 'string') settings.youtubeTopicChannel = normalizeYoutubeChannelId(parsed.youtubeTopicChannel)
   if (typeof parsed.driveRootFolder === 'string') settings.driveRootFolder = normalizeDriveFolder(parsed.driveRootFolder)
+  settings.youtubePlaylists = playlistSettingsFrom(parsed.youtubePlaylists, {})
   settings.postDefaults = postDefaultsFrom(parsed.postDefaults, {})
   settings.cadence = cadenceFrom(parsed.cadence, {})
   settings.attention = attentionFrom(parsed.attention, {})
@@ -307,12 +312,13 @@ export function validateSettings(raw: unknown): Validation<SiteSettings> {
     else if (line.length > CLOSING_LINE_MAX) errors[`closingLines.${kind.id}`] = `At most ${CLOSING_LINE_MAX} characters.`
     else closingLines[kind.id] = line
   }
+  const youtubePlaylists = playlistSettingsFrom(data.youtubePlaylists, errors)
   const postDefaults = postDefaultsFrom(data.postDefaults, errors)
   const cadence = cadenceFrom(data.cadence, errors)
   const attention = attentionFrom(data.attention, errors)
   if (Object.keys(errors).length > 0) return { ok: false, errors }
   return {
     ok: true,
-    value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, facebookPage, deezerArtist, youtubeTopicChannel, templates, closingLines, driveRootFolder, postDefaults, cadence, attention },
+    value: { wallFrameSpeed: speed as FrameSpeedId, youtubeChannel, instagramAccount, tiktokAccount, facebookPage, deezerArtist, youtubeTopicChannel, youtubePlaylists, templates, closingLines, driveRootFolder, postDefaults, cadence, attention },
   }
 }

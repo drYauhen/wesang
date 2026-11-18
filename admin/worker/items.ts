@@ -13,6 +13,7 @@ import {
   type VideoText,
 } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
+import { queuePlaylists } from './jobs.ts'
 
 type AdminEnv = { Bindings: Env; Variables: AccessVariables }
 
@@ -239,7 +240,7 @@ items.post('/', async (c) => {
 items.put('/:id', async (c) => {
   const id = c.req.param('id')
   const db = c.env.DB
-  const exists = await db.prepare('SELECT 1 FROM items WHERE id = ?').bind(id).first()
+  const exists = await db.prepare('SELECT youtube_track FROM items WHERE id = ?').bind(id).first<{ youtube_track: string | null }>()
   if (!exists) return c.json<ErrorResponse>({ error: 'Item not found' }, 404)
 
   const parsed = await readItemInput(c)
@@ -291,6 +292,8 @@ items.put('/:id', async (c) => {
   ])
 
   console.log(JSON.stringify({ message: 'Item updated', id, by: c.get('email') }))
+  // A new Art Track belongs in the Discography playlist.
+  if (input.youtubeTrack && input.youtubeTrack !== exists.youtube_track) await queuePlaylists(c.env, c.get('email'))
   return c.json<AdminItemResponse>({ item: (await loadItem(db, id))! })
 })
 

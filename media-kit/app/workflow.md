@@ -106,7 +106,7 @@ X is posted by hand or by an agent (the app has no access of its own); each post
 ## A release out (ISRC and UPC exist)
 
 - **By itself:** the app looks for a released song's codes on Deezer (every morning, and right after an agent creates the song) and takes them when one release answers; then it asks the stores (Deezer, Apple Music) daily until the release is in both, then monthly. Until the codes are there, `release` in `songs.json` is `null` (and a SoundCloud form has no store facts).
-- **By itself too:** the song on YouTube (its Art Track on the "- Topic" channel, `release.youtube`), found by its title the same way.
+- **By itself too:** the song on YouTube (its Art Track on the "- Topic" channel, `release.youtube`), found by its title the same way, then added to the channel's Discography playlist (Settings → YouTube playlists). A public YouTube video of a song that is not a Short goes into the Music videos playlist the same way. Nothing to press; the playlists' order is set in YouTube Studio.
 - **Not to wait for the morning:** an agent connected to the app calls `find_codes` with the song's title (codes and the song on YouTube; it answers with the song's `release` as of now); without one, Eugene presses **Find codes → Use these → Save** on the song's We Sang tab.
 - **Required only when several releases answer** (the codes are not taken then, `find_codes` says so): Eugene picks them in the app, as above.
 - **Good practice:** **Check the stores** right after a manual Save: the song's page shows the stores at once.

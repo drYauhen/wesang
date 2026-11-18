@@ -7,6 +7,7 @@ import { CadenceBlock } from './CadenceBlock'
 import { ClosingLinesBlock } from './ClosingLinesBlock'
 import { DriveBlock } from './DriveBlock'
 import { PlatformsBlock } from './PlatformsBlock'
+import { PlaylistsBlock } from './PlaylistsBlock'
 import { StatsBlock } from './StatsBlock'
 import { StoresBlock } from './StoresBlock'
 
@@ -91,6 +92,8 @@ export function SettingsPage({ platforms, onPlatformsChange, connectResult = nul
       <DriveBlock settings={settings} onSettingsChange={setSettings} />
 
       <StoresBlock settings={settings} onSettingsChange={setSettings} />
+
+      <PlaylistsBlock settings={settings} onSettingsChange={setSettings} />
 
       <StatsBlock />
 

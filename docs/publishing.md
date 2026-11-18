@@ -59,7 +59,18 @@ Platforms are data: `DISTRIBUTION_PLATFORMS` in `@wesang/shared` (fields, limits
 
 - Google OAuth (`distribute/google.ts`), app "We Sang Admin" in Google Cloud project `wesang`, **In production, unverified** (Advanced → continue; never submit for verification). Scopes `youtube.upload`, `youtube.readonly`, `youtube.force-ssl`. The sign-in always shows the account chooser; the callback refuses any channel but the project's (`youtubeChannel`, by handle or `UC…` id). Secrets `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Redirect URIs: `https://admin.wesang.workers.dev/api/oauth/google/callback`, `http://localhost:5174/api/oauth/google/callback`. Privacy page: `public/privacy.html` (`/privacy`).
 - **Delivery, browser-direct**: the Worker opens the resumable session; the browser PUTs the file (`resumableUpload.ts`, resumable). No R2, no Worker traffic. Short or not is YouTube's call.
-- Options: **Altered or synthetic content** (`containsSyntheticMedia`, on by default), languages (`VIDEO_LANGUAGES`; "Not set" keeps YouTube's), **Notify subscribers** and **Add to playlist** (`playlistItems.insert` after the upload, 50 units; upload only). Studio only: comments, age restriction, remix, end screens, cards, a Short's **Related video** (a clickable link under the handle; its picker offers the channel's videos, not the songs' Art Tracks — checked 2026-11-04).
+- Options: **Altered or synthetic content** (`containsSyntheticMedia`, on by default), languages (`VIDEO_LANGUAGES`; "Not set" keeps YouTube's), **Notify subscribers** and **Add to playlist** (one more playlist for this upload, `playlistItems.insert` after it, 50 units; the role playlists below fill by themselves). Studio only: comments, age restriction, remix, end screens, cards, a Short's **Related video** (a clickable link under the handle; its picker offers the channel's videos, not the songs' Art Tracks — checked 2026-11-04).
+
+### YouTube playlists
+
+The channel's playlists by role (Settings → **YouTube playlists**, `youtubePlaylists`; rules in `packages/shared/src/playlists.ts`, the sync in `admin/worker/playlists.ts`):
+
+- **Music videos**: every published YouTube video of a song that is public and not a Short (YouTube's own frame and length, `posts.remote_video`, asked once when unknown). Part of a song is fine.
+- **Discography**: every song's Art Track (`items.youtube_track`, [admin.md](admin.md) → Release): DistroKid's singles in one playable list.
+- **Choosing a playlist** reads it first (`POST /api/playlists/preview`): its size, how many videos belong there, what using it would add, by song. A role not chosen yet proposes the channel's playlist named for it (music videos; discography / all songs). Saved only by **Use this playlist**, which syncs at once.
+- **The sync** (`syncPlaylists`, queue job `playlists`) reads each role's playlist and adds what belongs there and is missing, at most 15 a run (50 quota units each; reads 1 per 50). Never removes, never reorders: the order is the playlist's own sorting in Studio. Runs after a statistics run (a video turned public), an Art Track found or pasted, a YouTube post checked public, the daily pass, and **Sync now**.
+- The last sync is kept in the settings key `youtubePlaylistState` (each playlist's videos, YouTube's refusals). A refusal, or a playlist gone from the channel, is an Attention problem (**playlist-missing**); a video not added yet only waits for the next run.
+- A Short's **Related video** stays a Studio job (no API field).
 
 ### TikTok
 

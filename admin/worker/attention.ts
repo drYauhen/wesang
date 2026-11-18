@@ -14,6 +14,7 @@ import {
   type ReleaseCheck,
 } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
+import { currentPlaylistGaps } from './playlists.ts'
 
 // Attention (docs/admin.md → Attention): the rules live in @wesang/shared (attention.ts); this gathers what they read,
 // keeps what Eugene marked known, and serves the admin's bar. songs.json and song_status use currentAttention too.
@@ -43,6 +44,8 @@ export async function attentionSongs(db: D1Database): Promise<AttentionSong[]> {
     D1Result<{ item_id: string; platform: string; label: string; remote_url: string | null; visibility: string | null; visibility_checked_at: string | null; options: string }>,
     D1Result<{ item_id: string; remote_id: string | null; remote_url: string | null; visibility: string | null; clip_kind: string | null }>,
   ]
+  // Videos missing from their YouTube playlists, as of the last sync.
+  const { gaps } = await currentPlaylistGaps(db)
   return songs.map((song) => ({
     id: song.id,
     title: song.title,
@@ -59,6 +62,7 @@ export async function attentionSongs(db: D1Database): Promise<AttentionSong[]> {
       const videoId = video.item_id === song.id ? (video.remote_id ?? (video.remote_url ? youtubeVideoId(video.remote_url) : null)) : null
       return videoId ? [{ videoId, visibility: video.visibility, wholeSong: video.clip_kind === null }] : []
     }),
+    playlistGaps: gaps.filter((gap) => gap.songId === song.id),
   }))
 }
 

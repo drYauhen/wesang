@@ -43,6 +43,10 @@ import type {
   TagInput,
   TagLibraryDiff,
   TagLibraryResponse,
+  PlaylistPreview,
+  PlaylistRole,
+  PlaylistStatusResponse,
+  PlaylistSyncResult,
 } from '@wesang/shared'
 import { askApple } from '@wesang/shared'
 import { API_HEADERS, isSessionEnd, sessionEnded } from './session'
@@ -222,6 +226,10 @@ export const api = {
     request<{ status: string; url?: string | null }>(`/releases/${releaseId}/instagram/status`, { method: 'POST' }),
   releaseResult: (releaseId: string, platform: string, result: { remoteId?: string; error?: string }) =>
     request<{ release: Release; warning?: string }>(`/releases/${releaseId}/${platform}/result`, { method: 'POST', body: json(result) }),
+  playlistStatus: () => request<PlaylistStatusResponse>('/playlists'),
+  previewPlaylist: async (role: PlaylistRole, playlistId: string) =>
+    (await request<{ preview: PlaylistPreview }>('/playlists/preview', { method: 'POST', body: JSON.stringify({ role, playlistId }) })).preview,
+  syncPlaylists: () => request<PlaylistStatusResponse & { result: PlaylistSyncResult }>('/playlists/sync', { method: 'POST' }),
   youtubePlaylists: async () => (await request<{ options: Array<{ id: string; label: string }> }>('/connections/youtube/playlists')).options,
   driveSongFolders: async () => (await request<{ folders: DriveSongFolder[] }>('/drive/song-folders')).folders,
   driveFolderCovers: async () => (await request<DriveFolderCoversResponse>('/drive/song-folders/covers')).covers,

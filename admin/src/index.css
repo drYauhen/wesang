@@ -357,6 +357,42 @@ body {
   max-width: 720px;
 }
 
+/* Settings → YouTube playlists: a playlist chosen, read before it is used. */
+.playlist-preview {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin-block-start: var(--ws-space-2);
+}
+
+/* Settings → YouTube playlists: a video missing from its playlist, by song. */
+.playlist-gaps {
+  display: grid;
+  gap: var(--ws-space-2);
+  max-width: 720px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
+}
+
+.playlist-gap {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+  gap: var(--ws-space-3);
+  align-items: baseline;
+}
+
+.playlist-gap-song {
+  min-width: 0;
+}
+
+@container (width < 30rem) {
+  .playlist-gap {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
 /* Song videos on Drive: a file that does not fit some platforms, and why. */
 .video-warning-icon {
   color: var(--ws-accent-default);

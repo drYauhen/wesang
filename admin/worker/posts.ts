@@ -43,6 +43,7 @@ import { attentionSettings } from './attention.ts'
 import { connectedAccount } from './distribute/accounts.ts'
 import { facebookUrl, facebookVideo, reelState } from './distribute/facebook.ts'
 import { instagramMedia } from './distribute/instagram.ts'
+import { queuePlaylists } from './jobs.ts'
 import { NotConnectedError } from './distribute/google.ts'
 import { tiktokDraftStatus, tiktokVideos } from './distribute/tiktok.ts'
 import { deleteYoutubeVideo, updateYoutubeVideo, youtubeOptions, youtubeShape, youtubeVideo } from './distribute/youtube-upload.ts'
@@ -957,7 +958,10 @@ posts.get('/:id/posts/:postId/check', async (c) => {
   const post = await loadPost(c.env.DB, id, postId)
   if (!post) return fail(404, 'No such post.')
   try {
-    return c.json<{ check: PostCheck }>({ check: await checkAndRecord(c.env, post) })
+    const check = await checkAndRecord(c.env, post)
+    // A public YouTube video (published here, taken, or made public by hand) belongs in its playlist.
+    if (post.platform === 'youtube' && check.visibility === 'public') await queuePlaylists(c.env, c.get('email'))
+    return c.json<{ check: PostCheck }>({ check })
   } catch (error) {
     return upstreamFail(error)
   }

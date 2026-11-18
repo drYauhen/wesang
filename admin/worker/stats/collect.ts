@@ -3,6 +3,7 @@ import { NotConnectedError } from '../distribute/google.ts'
 import { instagramMedia, instagramMediaStats } from '../distribute/instagram.ts'
 import { tiktokVideoStats } from '../distribute/tiktok.ts'
 import { youtubeDailyStats, youtubeVideoTotals } from '../distribute/youtube-upload.ts'
+import { queuePlaylists } from '../jobs.ts'
 import { checkAndRecord, linkPosts, sayVisibility, sentPosts, youtubeVisibility } from '../posts.ts'
 
 // Statistics collection (Cron twice a day, or "Collect now"): a snapshot of each
@@ -200,5 +201,7 @@ export async function collectStats(env: Env, trigger: 'cron' | 'manual'): Promis
   for (const [platform, entry] of Object.entries(summary)) if (entry.posts === 0) delete summary[platform]
   await db.prepare(`UPDATE stats_runs SET finished_at = ${NOW}, summary = ? WHERE id = ?`).bind(JSON.stringify(summary), runId).run()
   console.log(JSON.stringify({ message: 'Stats collected', trigger, summary, sentFollowedUp: followed }))
+  // A video may have turned public (YouTube's word above): its playlist, in the queue's own invocation.
+  await queuePlaylists(env, `stats-${trigger}`).catch((error: unknown) => console.log(JSON.stringify({ message: 'Playlists not queued', error: message(error) })))
   return summary
 }

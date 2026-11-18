@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Form, Link, TextField, TruncatedText } from '@wesang/ui'
-import { DEFAULT_ATTENTION, linkPlatform, type KnownAttention, type SiteSettings } from '@wesang/shared'
+import { DEFAULT_ATTENTION, linkPlatform, PLAYLIST_ROLES, type KnownAttention, type SiteSettings } from '@wesang/shared'
 import { api } from './api'
 import { setAttention, useAttention } from './attentionStore'
 
@@ -24,6 +24,8 @@ function knownLabel(entry: KnownAttention): string {
         : `${linkPlatform(entry.part)?.label ?? entry.part} page gone`
     case 'no-date':
       return 'No submission day'
+    case 'playlist-missing':
+      return `Not in the ${PLAYLIST_ROLES.find((role) => role.id === entry.part.split('/')[0])?.label ?? entry.part} playlist`
   }
 }
 

@@ -15,7 +15,7 @@ import { drive } from './drive/routes.ts'
 import { driveSongs, readSubmissionDays } from './drive/songs.ts'
 import { frames, hover } from './hover.ts'
 import { items } from './items.ts'
-import { queueFindCodes, queueFindTracks, queueSongsRegistry, runJobs, type Job } from './jobs.ts'
+import { queueFindCodes, queueFindTracks, queuePlaylists, queueSongsRegistry, runJobs, type Job } from './jobs.ts'
 import { mcp } from './mcp.ts'
 import { settings } from './settings.ts'
 import { collectStats } from './stats/collect.ts'
@@ -23,6 +23,7 @@ import { stats } from './stats/routes.ts'
 import { tags } from './tags.ts'
 import { serveMedia } from './media.ts'
 import { platforms } from './platforms.ts'
+import { playlists } from './playlists.ts'
 import { checkReleases, release } from './release.ts'
 import { checkUnfinishedPages, linkPages, postReach, posts, searchMissingLinks } from './posts.ts'
 import { sources } from './sources.ts'
@@ -49,6 +50,7 @@ app.route('/api/link-preview', previews)
 app.route('/api/platforms', platforms)
 app.route('/api/settings', settings)
 app.route('/api/tags', tags)
+app.route('/api/playlists', playlists)
 app.route('/api/sources', sources)
 app.route('/api/drive', drive)
 app.route('/api/stats', stats)
@@ -78,6 +80,7 @@ async function linksDaily(env: Env) {
   // In invocations of their own: the checks above may have spent most of this one's subrequests.
   await queueFindCodes(env, 'daily')
   await queueFindTracks(env, 'daily')
+  await queuePlaylists(env, 'daily')
   await queueSongsRegistry(env, 'daily')
 }
 
