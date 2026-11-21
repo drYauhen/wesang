@@ -162,8 +162,8 @@ Where the song lives that the app does not publish to itself: a page someone mad
 ## Comments
 
 - The list is the song's, not a clip's: every post (any platform, any clip) picks one of them in the app and may edit it for that post. The app shows where each is already used, so a comment is not pinned twice on one platform.
-- The app never writes a comment into the package and never posts one by itself: Eugene chooses it on the post, then posts and pins it (pinning has no API on any platform); on YouTube the app can post it for him (**Post on YouTube**).
-- A post public for 12 hours without its comment is a task in the app's Attention (`comment-missing`). On YouTube the app finds the channel's own comment under the video by itself (the daily pass); elsewhere Eugene marks it posted.
+- The app never writes a comment into the package and never posts one by itself: Eugene chooses it on the post, then posts and pins it (pinning has no API on any platform); on YouTube, Instagram and Facebook the app can post it for him (**Post on …**).
+- A post public for 12 hours without its comment is a task in the app's Attention (`comment-missing`). On YouTube, Instagram and Facebook the app finds the account's own comment under the post by itself (the daily pass); on TikTok Eugene marks it posted.
 - `songs.json` gives each post's `comment` and `commentPostedAt`: read them before proposing new comments, so they do not repeat.
 
 ## Hooks

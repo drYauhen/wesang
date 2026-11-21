@@ -88,7 +88,7 @@ X is posted by hand or by an agent (the app has no access of its own); each post
 - **Required: Eugene first.** Ask what he wants to say under the song's posts; offer your own variants on top of his (a moment of making the clip, a take on the song's situation…), in the voice of [content-guide.md](../docs/content-guide.md#comments). Write into the package only the ones he approved; never add or change comments on your own.
 - Then the package goes in as any change does (below): `load_package`, or **Load from the package**.
 - **Before proposing more:** `songs.json` → each post's `comment` and `commentPostedAt` says which ones are already out where.
-- **Then Eugene's:** on each post's tab he picks one, posts and pins it (or **Post on YouTube**), and marks it posted where the app cannot see it (TikTok, Instagram, Facebook). A post public for 12 hours without one is a task in Attention (`comment-missing`).
+- **Then Eugene's:** on each post's tab he picks one, posts and pins it (or **Post on …** on YouTube, Instagram, Facebook), and marks it posted where the app cannot see it (TikTok). A post public for 12 hours without one is a task in Attention (`comment-missing`).
 
 ## The song's package written or changed (texts, hooks, links)
 

@@ -154,6 +154,40 @@ export async function facebookVideo(env: Env, videoId: string): Promise<Facebook
 export const facebookUrl = (video: FacebookVideo) =>
   video.permalink_url ? new URL(video.permalink_url, 'https://www.facebook.com').toString() : `https://www.facebook.com/reel/${video.id}`
 
+/** Graph errors meaning a permission the connection lacks (3, 10, 200–299). */
+const isPermissionError = (error: unknown) => {
+  const code = (error as { code?: number }).code
+  return code === 3 || code === 10 || (code !== undefined && code >= 200 && code < 300)
+}
+
+const withCommentPermission = <T>(call: Promise<T>) =>
+  call.catch((error: unknown) => {
+    if (isPermissionError(error))
+      throw new NotConnectedError('Facebook has not allowed the app to comment yet: add pages_manage_engagement and pages_read_user_content to the Login configuration, then connect Facebook again in Settings.')
+    throw error
+  })
+
+/** Posts a comment under a Page video as the Page. Returns its id. */
+export async function postFacebookComment(env: Env, videoId: string, message: string) {
+  const { pageToken } = await facebookTokens(env)
+  const { id } = await withCommentPermission(
+    graph<{ id: string }>(`${GRAPH}/${videoId}/comments`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ message, access_token: pageToken }) }),
+  )
+  return id
+}
+
+/** The Page's own top-level comment under a video, the newest; null = none. */
+export async function facebookOwnComment(env: Env, videoId: string) {
+  const { pageToken, pageId } = await facebookTokens(env)
+  const data = await withCommentPermission(
+    graph<{ data?: Array<{ id: string; message?: string; created_time?: string; from?: { id?: string } }> }>(
+      `${GRAPH}/${videoId}/comments?${query({ fields: 'id,message,created_time,from', filter: 'toplevel', order: 'reverse_chronological', limit: '50', access_token: pageToken })}`,
+    ),
+  )
+  const own = (data.data ?? []).find((comment) => comment.from?.id === pageId)
+  return own ? { id: own.id, text: own.message ?? '', at: own.created_time ?? new Date().toISOString() } : null
+}
+
 const DONE = new Set(['complete', 'completed'])
 const phaseError = (phase?: PhaseStatus) => (phase?.status === 'error' ? (typeof phase.error === 'string' ? phase.error : (phase.error?.message ?? 'error')) : null)
 

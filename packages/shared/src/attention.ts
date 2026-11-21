@@ -8,6 +8,7 @@
 
 import type { ReleaseCheck } from './admin.ts'
 import { LINK_PLATFORMS, linkPlatform, isCompletePage, type PageReading } from './links.ts'
+import { COMMENT_API_PLATFORMS } from './comments.ts'
 import { PLAYLIST_ROLES, type PlaylistGap } from './playlists.ts'
 
 export interface AttentionSettings {
@@ -144,14 +145,14 @@ export function songAttention(song: AttentionSong, settings: AttentionSettings, 
     add('playlist-missing', () => `${what} is not in the ${role} playlist “${gap.playlist}”: ${gap.reason}`, [{ key: key('playlist-missing', `${gap.role}/${gap.videoId}`), label: '' }])
   }
 
-  // A task: a post public for a while without its first comment (the daily pass finds the channel's own on YouTube).
+  // A task: a post public for a while without its first comment (the daily pass finds the account's own where it can).
   for (const post of song.posts ?? []) {
     if (post.commented || post.commentsOff || post.visibility !== 'public' || !post.publishedAt) continue
     if (now.getTime() - Date.parse(post.publishedAt) < COMMENT_WAIT_HOURS * 3_600_000) continue
     const name = `${PLATFORM_NAMES[post.platform] ?? post.platform} post${post.label ? ` “${post.label}”` : ''}`
     const none = song.comments ? '' : ' The song has no comments yet: write them with an agent (the package’s song.comments).'
-    // YouTube: the daily pass finds the channel's own comment; elsewhere the app cannot see it.
-    const then = post.platform === 'youtube' ? 'the next morning the app finds it by itself' : 'then mark it posted on its tab'
+    // YouTube, Instagram, Facebook: the daily pass finds the account's own comment; on TikTok the app cannot see it.
+    const then = COMMENT_API_PLATFORMS.includes(post.platform) ? 'the next morning the app finds it by itself' : 'then mark it posted on its tab'
     add('comment-missing', () => `The ${name} is out without its first comment: post and pin one; ${then}.${none}`, [{ key: key('comment-missing', post.id), label: '' }])
   }
 

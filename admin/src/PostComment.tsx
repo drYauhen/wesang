@@ -17,8 +17,8 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'n
 
 /**
  * The post's first comment: one of the song's (We Sang → Comments), edited for it if needed, saved at once. Eugene
- * posts and pins it (Copy), or the app posts it where it can (YouTube); pinning has no API. Mark it posted where the
- * app cannot see it (TikTok…); on YouTube the daily pass finds the channel's own comment by itself.
+ * posts and pins it (Copy), or the app posts it where it can (YouTube, Instagram, Facebook); pinning has no API. Mark it posted where the
+ * app cannot see it (TikTok); on YouTube, Instagram and Facebook the daily pass finds the account's own comment by itself.
  */
 export function PostComment({ song, post, posts, onPostChange }: PostCommentProps) {
   const spec = distributionPlatform(post.platform)
@@ -62,7 +62,7 @@ export function PostComment({ song, post, posts, onPostChange }: PostCommentProp
   const status = state
     ? `On ${label} since ${day(state.at)} (${COMMENT_BY_LABELS[state.by]}). Pin it there if you have not.`
     : post.status === 'published'
-      ? `Not on ${label} yet, as far as the app knows.${post.platform === 'youtube' ? ' Posted by hand, it is found the next morning.' : ''}`
+      ? `Not on ${label} yet, as far as the app knows.${COMMENT_API_PLATFORMS.includes(post.platform) ? ' Posted by hand, it is found the next morning.' : ''}`
       : 'Choose it now; it goes under the post once the post is public.'
 
   return (

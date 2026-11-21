@@ -2,16 +2,18 @@ import { Hono } from 'hono'
 import { COMMENT_API_PLATFORMS, COMMENT_MAX_CHARS, commentLimit, youtubeVideoId, type ErrorResponse, type PostCommentState } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
 import { connectedAccount } from './distribute/accounts.ts'
+import { facebookOwnComment, postFacebookComment } from './distribute/facebook.ts'
 import { NotConnectedError, youtubeAccessToken } from './distribute/google.ts'
+import { instagramOwnComment, postInstagramComment } from './distribute/instagram.ts'
 
 // A post's first comment (docs/publishing.md → Comments): chosen from the song's, posted and pinned by Eugene (pinning
-// has no API anywhere) or posted by the app on YouTube. The app knows it is there when it posted it, found the
-// channel's own comment under the video (the daily pass, findComments), or Eugene marked it by hand.
+// has no API anywhere) or posted by the app on YouTube, Instagram and Facebook. The app knows it is there when it posted
+// it, found the account's own comment under the post (the daily pass, findComments), or Eugene marked it by hand.
 
 const NOW = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
 const API = 'https://www.googleapis.com/youtube/v3'
 
-/** Videos asked about per run: each one subrequest and 1 quota unit. */
+/** Posts asked about per run: each one subrequest (and 1 YouTube quota unit). */
 const FINDS_PER_RUN = 15
 
 interface CommentRow {
@@ -25,7 +27,35 @@ interface CommentRow {
   comment_at: string | null
 }
 
-const videoIdOf = (row: CommentRow) => row.remote_id ?? (row.remote_url ? youtubeVideoId(row.remote_url) : null)
+/** The post's id on its platform (a YouTube video id may come from its link). */
+const remoteIdOf = (row: CommentRow) => row.remote_id ?? (row.platform === 'youtube' && row.remote_url ? youtubeVideoId(row.remote_url) : null)
+
+interface FoundComment {
+  id: string
+  text: string
+  at: string
+}
+
+/** Asks platforms for the account's own comment under a post; connections are looked up once per run. */
+function commentFinder(env: Env) {
+  const accounts = new Map<string, Promise<{ id: string | null; name: string | null } | null>>()
+  const account = (platform: string) => {
+    if (!accounts.has(platform)) accounts.set(platform, connectedAccount(env, platform))
+    return accounts.get(platform)!
+  }
+  let youtubeToken: Promise<string> | null = null
+  return async (platform: string, remoteId: string): Promise<FoundComment | null> => {
+    const connected = await account(platform)
+    if (!connected?.id) throw new NotConnectedError(`${platform} is not connected.`)
+    if (platform === 'youtube') {
+      youtubeToken ??= youtubeAccessToken(env).then((tokens) => tokens.accessToken)
+      return channelComment(await youtubeToken, remoteId, connected.id)
+    }
+    if (platform === 'instagram') return instagramOwnComment(env, remoteId, connected.name)
+    if (platform === 'facebook') return facebookOwnComment(env, remoteId)
+    return null
+  }
+}
 
 async function youtubeCall<T>(token: string, path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API}/${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json; charset=UTF-8' } })
@@ -53,39 +83,41 @@ async function channelComment(token: string, videoId: string, channelId: string)
 }
 
 /**
- * The daily pass (queue job `comments`): public YouTube posts the app knows no comment of are asked whether the
- * channel commented under them; one found becomes the post's (and its text the post's comment when none was chosen).
+ * The daily pass (queue job `comments`): public posts the app knows no comment of (YouTube, Instagram, Facebook) are
+ * asked whether the account commented under them; one found becomes the post's (and its text the post's comment when
+ * none was chosen). A platform not connected or not allowing it is skipped; its first error is reported.
  */
 export async function findComments(env: Env): Promise<{ asked: number; found: number; error: string | null }> {
   const db = env.DB
   const result = { asked: 0, found: 0, error: null as string | null }
+  const platforms = COMMENT_API_PLATFORMS.map(() => '?').join(', ')
   const { results } = await db
     .prepare(
       `SELECT id, item_id, platform, status, remote_id, remote_url, comment, comment_at FROM posts
-       WHERE platform = 'youtube' AND status = 'published' AND visibility = 'public' AND comment_at IS NULL
+       WHERE platform IN (${platforms}) AND status = 'published' AND visibility = 'public' AND comment_at IS NULL
        ORDER BY published_at DESC LIMIT ?`,
     )
-    .bind(FINDS_PER_RUN)
+    .bind(...COMMENT_API_PLATFORMS, FINDS_PER_RUN)
     .all<CommentRow>()
-  if (results.length === 0) return result
-  try {
-    const account = await connectedAccount(env, 'youtube')
-    if (!account?.id) return { ...result, error: 'YouTube is not connected.' }
-    const { accessToken } = await youtubeAccessToken(env)
-    for (const row of results) {
-      const videoId = videoIdOf(row)
-      if (!videoId) continue
-      result.asked++
-      const found = await channelComment(accessToken, videoId, account.id).catch(() => null)
+  const find = commentFinder(env)
+  const failed = new Set<string>()
+  for (const row of results) {
+    const remoteId = remoteIdOf(row)
+    if (!remoteId || failed.has(row.platform)) continue
+    result.asked++
+    try {
+      const found = await find(row.platform, remoteId)
       if (!found) continue
       await db
         .prepare(`UPDATE posts SET comment_id = ?, comment_at = ?, comment_by = 'found', comment = COALESCE(comment, ?) WHERE id = ?`)
         .bind(found.id, new Date(found.at).toISOString(), found.text, row.id)
         .run()
       result.found++
+    } catch (error) {
+      // Not connected or not allowed: the platform's other posts would fail the same way.
+      if (error instanceof NotConnectedError) failed.add(row.platform)
+      result.error ??= `${row.platform}: ${error instanceof Error ? error.message : String(error)}`
     }
-  } catch (error) {
-    result.error = error instanceof Error ? error.message : String(error)
   }
   return result
 }
@@ -135,7 +167,7 @@ postComments.post('/:id/posts/:postId/comment/posted', async (c) => {
   return c.json(await answer(db, postId))
 })
 
-/** Posts the post's comment on the platform (YouTube: commentThreads.insert, 50 units). Pinning stays Eugene's. */
+/** Posts the post's comment on the platform (YouTube: commentThreads.insert, 50 units; Instagram, Facebook: Graph). Pinning stays Eugene's. */
 postComments.post('/:id/posts/:postId/comment/send', async (c) => {
   const { id, postId } = c.req.param()
   const db = c.env.DB
@@ -145,17 +177,23 @@ postComments.post('/:id/posts/:postId/comment/send', async (c) => {
   if (row.status !== 'published') return fail(c, 409, 'The post is not out yet.')
   if (!row.comment) return fail(c, 422, 'Choose the comment first.')
   if (row.comment_at) return fail(c, 409, 'The comment is already there.')
-  const videoId = videoIdOf(row)
-  if (!videoId) return fail(c, 422, 'This post has no YouTube video id.')
+  const remoteId = remoteIdOf(row)
+  if (!remoteId) return fail(c, 422, 'This post has no id on the platform.')
   try {
-    const { accessToken } = await youtubeAccessToken(c.env)
-    const thread = await youtubeCall<{ id: string; snippet?: { topLevelComment?: { snippet?: { publishedAt?: string } } } }>(accessToken, 'commentThreads?part=snippet', {
-      method: 'POST',
-      body: JSON.stringify({ snippet: { videoId, topLevelComment: { snippet: { textOriginal: row.comment } } } }),
-    })
-    const at = thread.snippet?.topLevelComment?.snippet?.publishedAt ?? new Date().toISOString()
-    await db.prepare(`UPDATE posts SET comment_id = ?, comment_at = ?, comment_by = 'app' WHERE id = ?`).bind(thread.id, new Date(at).toISOString(), postId).run()
-    console.log(JSON.stringify({ message: 'Comment posted', post: postId, platform: row.platform, comment: thread.id, by: c.get('email') }))
+    let posted: { id: string; at: string }
+    if (row.platform === 'youtube') {
+      const { accessToken } = await youtubeAccessToken(c.env)
+      const thread = await youtubeCall<{ id: string; snippet?: { topLevelComment?: { snippet?: { publishedAt?: string } } } }>(accessToken, 'commentThreads?part=snippet', {
+        method: 'POST',
+        body: JSON.stringify({ snippet: { videoId: remoteId, topLevelComment: { snippet: { textOriginal: row.comment } } } }),
+      })
+      posted = { id: thread.id, at: thread.snippet?.topLevelComment?.snippet?.publishedAt ?? new Date().toISOString() }
+    } else {
+      const commentId = row.platform === 'instagram' ? await postInstagramComment(c.env, remoteId, row.comment) : await postFacebookComment(c.env, remoteId, row.comment)
+      posted = { id: commentId, at: new Date().toISOString() }
+    }
+    await db.prepare(`UPDATE posts SET comment_id = ?, comment_at = ?, comment_by = 'app' WHERE id = ?`).bind(posted.id, new Date(posted.at).toISOString(), postId).run()
+    console.log(JSON.stringify({ message: 'Comment posted', post: postId, platform: row.platform, comment: posted.id, by: c.get('email') }))
     return c.json(await answer(db, postId))
   } catch (error) {
     return fail(c, error instanceof NotConnectedError ? 412 : 502, error instanceof Error ? error.message : String(error))

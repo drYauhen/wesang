@@ -15,8 +15,8 @@ type AdminEnv = { Bindings: Env; Variables: AccessVariables }
 
 /** Unversioned: the app's own Graph API version. */
 const GRAPH = 'https://graph.instagram.com'
-// manage_insights: the Reels' statistics.
-const SCOPES = ['instagram_business_basic', 'instagram_business_content_publish', 'instagram_business_manage_insights']
+// manage_insights: the Reels' statistics; manage_comments: a post's first comment (posting it, finding our own).
+const SCOPES = ['instagram_business_basic', 'instagram_business_content_publish', 'instagram_business_manage_insights', 'instagram_business_manage_comments']
 
 /** Long-lived tokens last 60 days; refresh once less than this is left (allowed after 24 h). */
 const REFRESH_BEFORE_MS = 30 * 86_400_000
@@ -39,7 +39,7 @@ function client(env: Env) {
 const redirectUri = (requestUrl: string) => `${new URL(requestUrl).origin}/api/oauth/instagram/callback`
 
 interface GraphError {
-  error?: { message?: string; error_user_msg?: string } | string
+  error?: { message?: string; error_user_msg?: string; code?: number } | string
   error_message?: string
   error_description?: string
 }
@@ -49,7 +49,8 @@ async function graph<T>(url: string, init?: RequestInit): Promise<T> {
   const data = (await res.json().catch(() => ({}))) as T & GraphError
   if (!res.ok || data.error) {
     const error = typeof data.error === 'object' ? (data.error.error_user_msg ?? data.error.message) : data.error
-    throw new Error(`Instagram: ${error ?? data.error_message ?? data.error_description ?? `HTTP ${res.status}`}`)
+    const code = typeof data.error === 'object' ? data.error.code : undefined
+    throw Object.assign(new Error(`Instagram: ${error ?? data.error_message ?? data.error_description ?? `HTTP ${res.status}`}`), { code })
   }
   return data
 }
@@ -131,6 +132,40 @@ export async function createReelsContainer(env: Env, input: ReelsInput) {
 export async function setInstagramComments(env: Env, mediaId: string, enabled: boolean) {
   const { accessToken } = await instagramTokens(env)
   await graph(`${GRAPH}/${mediaId}`, form({ comment_enabled: String(enabled), access_token: accessToken }))
+}
+
+/** Graph errors meaning a permission the connection lacks (3, 10, 200–299). */
+const isPermissionError = (error: unknown) => {
+  const code = (error as { code?: number }).code
+  return code === 3 || code === 10 || (code !== undefined && code >= 200 && code < 300)
+}
+
+const withCommentPermission = <T>(call: Promise<T>) =>
+  call.catch((error: unknown) => {
+    if (isPermissionError(error)) throw new NotConnectedError('Instagram has not allowed the app to comment yet: connect Instagram again in Settings.')
+    throw error
+  })
+
+/** Posts a comment under a media item as the account. Returns its id. */
+export async function postInstagramComment(env: Env, mediaId: string, message: string) {
+  const { accessToken } = await instagramTokens(env)
+  const { id } = await withCommentPermission(graph<{ id: string }>(`${GRAPH}/${mediaId}/comments`, form({ message, access_token: accessToken })))
+  return id
+}
+
+/** The account's own top-level comment under a media item, the newest; null = none. */
+export async function instagramOwnComment(env: Env, mediaId: string, username: string | null) {
+  const { accessToken, userId } = await instagramTokens(env)
+  const data = await withCommentPermission(
+    graph<{ data?: Array<{ id: string; text?: string; timestamp?: string; username?: string; from?: { id?: string; username?: string } }> }>(
+      `${GRAPH}/${mediaId}/comments?${new URLSearchParams({ fields: 'id,text,timestamp,username,from', limit: '50', access_token: accessToken })}`,
+    ),
+  )
+  const name = username?.replace(/^@/, '').toLowerCase()
+  const own = (data.data ?? [])
+    .filter((comment) => comment.from?.id === userId || (name && (comment.from?.username ?? comment.username)?.toLowerCase() === name))
+    .sort((a, b) => (b.timestamp ?? '').localeCompare(a.timestamp ?? ''))[0]
+  return own ? { id: own.id, text: own.text ?? '', at: own.timestamp ?? new Date().toISOString() } : null
 }
 
 export type ContainerStatus = 'IN_PROGRESS' | 'FINISHED' | 'ERROR' | 'EXPIRED' | 'PUBLISHED'

@@ -57,7 +57,7 @@ export interface PostCommentState {
 }
 
 /** Platforms whose own comment the app can find among a post's comments (and post itself). */
-export const COMMENT_API_PLATFORMS = ['youtube']
+export const COMMENT_API_PLATFORMS = ['youtube', 'instagram', 'facebook']
 
 export const postCommentState = (row: { comment_id: string | null; comment_at: string | null; comment_by: string | null }): PostCommentState | null =>
   row.comment_at ? { id: row.comment_id, at: row.comment_at, by: isCommentBy(row.comment_by) ? row.comment_by : 'hand' } : null
