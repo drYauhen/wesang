@@ -632,6 +632,7 @@ async function checkPost(env: Env, post: Post): Promise<PostCheck> {
   const link = linkPlatform(post.platform)
   if (link) {
     if (!post.remoteUrl) return result('unchecked', 'No link stored.')
+    if (link.check === 'none') return result('unchecked', `Not checked: ${link.label} cannot be asked whether a post is there. Kept as pasted.`)
     const page = await pageState(link, post.remoteUrl)
     if (page.state === 'alive' && page.reading) return checkReadPage(env.DB, link, post, page.reading, result)
     const what = link.multiple ? 'post' : 'page'
@@ -890,7 +891,7 @@ export async function sentPosts(db: D1Database): Promise<Post[]> {
  * statistics run checks them) or of those whose page is read (HyperFollow: a pass of its own, or by request).
  */
 export async function linkPosts(db: D1Database, read: boolean): Promise<Post[]> {
-  const platforms = LINK_PLATFORMS.filter((spec) => Boolean(spec.reads) === read).map((spec) => spec.id)
+  const platforms = LINK_PLATFORMS.filter((spec) => spec.check !== 'none' && Boolean(spec.reads) === read).map((spec) => spec.id)
   if (platforms.length === 0) return []
   const { results } = await db
     .prepare(`SELECT * FROM posts WHERE status = 'published' AND platform IN (${platforms.map(() => '?').join(', ')}) ORDER BY visibility_checked_at IS NOT NULL, visibility_checked_at`)

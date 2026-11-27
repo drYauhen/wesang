@@ -216,8 +216,10 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
     postChanged.current = onPostChange
   })
 
+  const isChecked = spec.check !== 'none'
+
   useEffect(() => {
-    if (!visited) return
+    if (!visited || !isChecked) return
     if (checkVersion === 0 && cachedCheck(checkKey)) return
     let current = true
     api
@@ -233,7 +235,7 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
     return () => {
       current = false
     }
-  }, [post.itemId, post.id, checkKey, checkVersion, visited])
+  }, [post.itemId, post.id, checkKey, checkVersion, visited, isChecked])
 
   useEffect(() => {
     if (!visited) return
@@ -348,10 +350,16 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
       )}
 
       <p className="editor-hint">
-        Made outside the app: kept here, {spec.multiple ? 'the first one shown on the site (⋯ to show another)' : 'shown on the site'}, checked{' '}
-        {spec.reads ? 'once a day while unfinished (no video or no bio), else only here or with Check pages… on the songs list' : 'with the statistics'}. There is nothing to publish.
+        Made outside the app: kept here, {spec.multiple ? 'the first one shown on the site (⋯ to show another)' : 'shown on the site'},{' '}
+        {!isChecked
+          ? `never checked (${spec.label} cannot be asked whether a post is there)`
+          : spec.reads
+            ? 'checked once a day while unfinished (no video or no bio), else only here or with Check pages… on the songs list'
+            : 'checked with the statistics'}
+        . There is nothing to publish.
       </p>
 
+      {isChecked && (
       <div className="post-check" data-state={check && 'state' in check ? check.state : 'checking'} role="status">
         {check === null ? (
           <span>Checking on {spec.label}…</span>
@@ -382,6 +390,7 @@ export function LinkPanel({ spec, post, isActive, onPostChange, onRemoved }: Lin
           Check again
         </Button>
       </div>
+      )}
 
       {spec.reads && <PageSummary spec={spec} reading={pageReading(post.options)} />}
 

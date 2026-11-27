@@ -13,13 +13,23 @@ How the We Sang app keeps tags, and what an agent does with them: tags a song, o
 
 1. `list_tags` (MCP `we-sang`): `library` is the library.
 2. Choose the song's tags (the package's `song.tags`, a text for videos' `tags`) from it: at most 5, by importance ([contract.md](contract.md#fields-version-1)).
-3. Nothing fits: coin one. It is allowed — the app marks it unknown, and Eugene adds it to the library from the song (**Add to the library…**). Say which tags you coined.
+3. Nothing fits: coin one. It is allowed — the app marks it unknown. Say which tags you coined; once Eugene approves one for the library, add it with `update_tag_library` (below), or he adds it from the song (**Add to the library…**).
 
-## Improving the library
+## A few tags into the library: `update_tag_library`
+
+For tags Eugene approved (a coined tag, a new alias, a tag in another category), without a file:
+
+1. `update_tag_library` with `tags` (each: `tag`, and only what changes — `category`: an id from `list_tags`, `null` = uncategorised; `aliases`: the whole new list; `note`) and / or `remove`. Without `apply` it only shows: what would change, `stillUnknown` (song tags the library would still lack) and a `fingerprint`.
+2. **Show it to Eugene.** After his yes, call it again with the same input, `apply: true` and the `fingerprint`; it refuses if the library changed since (show again).
+3. The rest of the library stays as it is; categories are not changed this way (a whole file, below). Songs are never touched. Undo: **Tags → ⋯ → Restore the library before the last import…**
+
+## Improving the library (a whole file)
+
+For new or renamed categories, or sorting much of the library:
 
 1. **Start from the app**: `list_tags`. `library` is the current `tags.json`; `onSongs` lists every tag on a song with the songs carrying it and `inLibrary` — the ones not in it are the library's gaps, the first to sort.
 2. **Write a whole new `tags.json`** (the import replaces the library; what the file leaves out is removed): `_WeSang/tags/tags-<YYYY-MM-DD>.json`. Validate it against the schema.
-3. **Tell Eugene what changed** (added, moved, removed, new categories) and where the file is. He imports it: **Tags → Import tags.json…** shows the changes before anything is written; **⋯ → Restore the library before the last import…** undoes it. The app never takes a library from an agent by itself.
+3. **Tell Eugene what changed** (added, moved, removed, new categories) and where the file is. He imports it: **Tags → Import tags.json…** shows the changes before anything is written; **⋯ → Restore the library before the last import…** undoes it. The app never takes a whole library from an agent by itself.
 
 Rules for the file:
 

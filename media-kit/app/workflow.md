@@ -6,7 +6,7 @@ What has to happen in the We Sang app after something is done outside it (by Eug
 - **By itself**: the app picks it up; how long it takes.
 - **Good practice**: not needed, but closes it sooner or more surely.
 
-Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `list_tags`, `add_post_link`, `check_link_page`, `sync_posts`, `load_package`, `load_package_links`, `find_codes`, `take_cover`, `bind_video_covers`, `check_song_folder`, `create_song_from_folder`) does what its tools can instead of asking Eugene to press it — see The app first, below, for when it cannot; the tools that change something have `songs.json` written right after (within a minute; its `updatedAt` tells when). To see what is still open, read `_WeSang/songs.json` (see the end).
+Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `list_tags`, `update_tag_library`, `add_post_link`, `check_link_page`, `sync_posts`, `load_package`, `load_package_links`, `find_codes`, `take_cover`, `bind_video_covers`, `check_song_folder`, `create_song_from_folder`) does what its tools can instead of asking Eugene to press it — see The app first, below, for when it cannot; the tools that change something have `songs.json` written right after (within a minute; its `updatedAt` tells when). To see what is still open, read `_WeSang/songs.json` (see the end).
 
 The app's daily pass runs at 06:40 UTC: the due HyperFollow pages are read, new songs' packages are read for the day their release was submitted, the stores are asked about the releases, the songs' missing pages are searched, the codes of released songs without them are looked for, then `songs.json` is written. So whatever the pass picks up is in `songs.json` the same morning.
 
@@ -74,14 +74,14 @@ The automation works best when a song moves along one chain, each link before th
 - **Where the links come from:** `song_status` (or `songs.json`) → `release`: YouTube Music in `youtubeMusic`, Deezer in `stores`; the video among the song's public YouTube `links`; the bio from the package's description. No store's site is searched. Spotify, Apple Music, Amazon Music and iTunes are DistroKid's own: never added by hand.
 - **Required:** if the page was already complete and nothing is missing (a new video, a new bio): such a page is never read again by itself. Open the song's HyperFollow tab (it reads the page), or **Check HyperFollow pages… → All** on the songs list for many. **An agent connected to the app (MCP `we-sang`) does it itself:** `check_link_page` with the song's title (`songs.json` is written right after). So an agent that changed a page ends with that call, and the step is closed.
 
-## A song posted on X
+## A song posted on X or Kling
 
-X is posted by hand or by an agent (the app has no access of its own); each post of a song (one per clip) is a link in the app.
+X and Kling (a short on Kling) are posted by hand or by an agent (the app has no access of its own); each post of a song (one per clip) is a link in the app.
 
-- **An agent that posted it:** at once `add_post_link` — the song's title, `platform` `x`, the post's link (`https://x.com/<account>/status/<id>`), and `label`: which clip (as the song's other posts name it: Teaser, Full clip…). The app checks the post is there, adds it to the song's X tab and writes `songs.json`. The same link twice is only reported.
-- **Eugene posted it:** the song's page → **+ Platform → X** (the first post) or **+ X post** in its X tab, the link and the label.
-- **By itself:** the app checks the posts with the statistics (twice a day); a post deleted on X shows in Attention (`page-gone`). Nothing finds a post by itself: a post not added is unknown to the app.
-- Not in the package: X posts are not `links` there.
+- **An agent that posted it:** at once `add_post_link` — the song's title, `platform` `x` or `kling`, the post's link (`https://x.com/<account>/status/<id>`; Kling's share link `https://kling.ai/app/ai-shorts-video/ai-shorts-video/<id>`), and `label`: which clip (as the song's other posts name it: Teaser, Full clip…). The app adds it to the song's tab and writes `songs.json`. The same link twice is only reported.
+- **Eugene posted it:** the song's page → **+ Platform → X / Kling** (the first post) or **+ X post / + Kling post** in its tab, the link and the label.
+- **By itself:** the app checks X posts with the statistics (twice a day); a post deleted on X shows in Attention (`page-gone`). Kling posts are never checked (Kling cannot be asked): a Kling post deleted stays in the app until removed by hand. Nothing finds a post by itself: a post not added is unknown to the app.
+- Not in the package: X and Kling posts are not `links` there.
 
 ## Comments for a song (`song.comments`)
 
@@ -121,7 +121,7 @@ X is posted by hand or by an agent (the app has no access of its own); each post
 ## The tag library improved (`tags.json`)
 
 - **Required:** Eugene imports the file: **Tags → Import tags.json…** (shows the changes first). The app never reads it from the library.
-- **An agent:** starts from `list_tags`, writes the whole file, tells Eugene what changed: [tags.md](tags.md).
+- **An agent:** starts from `list_tags`, writes the whole file, tells Eugene what changed: [tags.md](tags.md). A few approved tags (no category changes) need no file: `update_tag_library`, shown to Eugene first, applied after his yes.
 - **By itself:** after the import every tags field and `list_tags` have the new library; songs keep their tags (one left out of the library shows as unknown).
 
 ## Reading what is still open (`songs.json`)

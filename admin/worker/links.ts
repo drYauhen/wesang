@@ -16,6 +16,7 @@ export type PageState =
 
 export async function pageState(spec: LinkPlatformSpec, url: string): Promise<PageState> {
   // A link stored in another address of the platform is asked at ours.
+  if (spec.check === 'none') return { state: 'unknown', reason: `${spec.label} cannot be asked whether a post is there.` }
   const page = normalizeLink(spec, url) ?? url
   const asked = spec.check === 'oembed' ? `${spec.oembed ?? `https://${spec.hosts[0]}/oembed`}?format=json&omit_script=1&url=${encodeURIComponent(page)}` : page
   let response: Response

@@ -88,7 +88,7 @@ function replaceStatements(db: D1Database, library: TagLibrary): D1PreparedState
 }
 
 /** Keeps the current library as a version, then replaces it; older versions beyond the kept few go. */
-async function replaceLibrary(db: D1Database, next: TagLibrary, by: string) {
+export async function replaceLibrary(db: D1Database, next: TagLibrary, by: string) {
   const current = await readTagLibrary(db)
   await db.batch([
     db.prepare('INSERT INTO tag_library_versions (file, saved_by) VALUES (?, ?)').bind(JSON.stringify(toTagLibraryFile(current)), by),
@@ -190,3 +190,72 @@ tags.delete('/:key', async (c) => {
   console.log(JSON.stringify({ message: 'Tag removed', key, by: c.get('email') }))
   return c.body(null, 204)
 })
+
+/** One tag as an agent asks for it (MCP update_tag_library): a field left out keeps the tag's own (or the default for a new one). */
+export interface TagChange {
+  tag: string
+  /** A category id; null = Uncategorised. */
+  category?: string | null
+  aliases?: string[]
+  note?: string | null
+}
+
+export interface TagChangePlan {
+  diff: TagLibraryDiff
+  /** Tags on songs the library would still lack (the gaps). */
+  stillUnknown: string[]
+  fingerprint: string
+}
+
+/** Changes asked at once, at most. */
+export const TAG_CHANGES_MAX = 200
+
+/**
+ * Tags added, edited or removed one by one, on top of the library as it is now (the rest kept, categories untouched):
+ * what would change, and a fingerprint of the library and the changes, so applying writes only what was shown.
+ */
+export async function planTagChanges(db: D1Database, changes: TagChange[], remove: string[]): Promise<{ ok: true; plan: TagChangePlan; next: TagLibrary } | { ok: false; errors: string[] }> {
+  if (changes.length + remove.length === 0) return { ok: false, errors: ['Nothing to change: give tags and / or remove.'] }
+  if (changes.length + remove.length > TAG_CHANGES_MAX) return { ok: false, errors: [`At most ${TAG_CHANGES_MAX} changes at once.`] }
+  const current = await readTagLibrary(db)
+  const categories = new Set(current.categories.map((category) => category.id))
+  const tags = new Map(current.tags.map((tag) => [tagKey(tag.tag), tag]))
+  const errors: string[] = []
+  const touched = new Set<string>()
+  for (const change of changes) {
+    const key = typeof change.tag === 'string' ? tagKey(change.tag) : ''
+    if (touched.has(key)) {
+      errors.push(`"${change.tag}": asked twice (one hashtag).`)
+      continue
+    }
+    touched.add(key)
+    const old = tags.get(key)
+    const result = validateTagInput({
+      tag: change.tag,
+      categoryId: change.category !== undefined ? change.category : (old?.categoryId ?? null),
+      aliases: change.aliases ?? old?.aliases ?? [],
+      note: change.note !== undefined ? change.note : (old?.note ?? null),
+    })
+    if (!result.ok) {
+      errors.push(`"${change.tag}": ${Object.values(result.errors).join(' ')}`)
+      continue
+    }
+    if (result.value.categoryId && !categories.has(result.value.categoryId)) {
+      errors.push(`"${change.tag}": no category "${result.value.categoryId}" (there are: ${[...categories].join(', ')}; null = Uncategorised).`)
+      continue
+    }
+    tags.set(key, result.value)
+  }
+  for (const tag of remove) {
+    const key = tagKey(tag)
+    if (touched.has(key)) errors.push(`"${tag}": both changed and removed.`)
+    else if (!tags.delete(key)) errors.push(`"${tag}": not in the library, nothing to remove.`)
+  }
+  if (errors.length > 0) return { ok: false, errors }
+  const next: TagLibrary = { categories: current.categories, tags: [...tags.values()].sort((a, b) => a.tag.localeCompare(b.tag)) }
+  const known = new Set(next.tags.map((tag) => tagKey(tag.tag)))
+  const stillUnknown = [...(await tagsOnSongs(db))].filter(([key]) => !known.has(key)).map(([, { tag }]) => tag)
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([toTagLibraryFile(current), changes, remove])))
+  const fingerprint = [...new Uint8Array(digest).slice(0, 8)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  return { ok: true, plan: { diff: tagLibraryDiff(current, next), stillUnknown, fingerprint }, next }
+}

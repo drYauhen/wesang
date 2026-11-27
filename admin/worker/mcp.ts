@@ -11,7 +11,7 @@ import { applyPackageLinks, bindVideoCoversByName } from './drive/songs.ts'
 import { queueFindCodes, queueFindTracks, queueSongsRegistry } from './jobs.ts'
 import { addNewLink, checkAndRecord, postsOut, songLinkPosts } from './posts.ts'
 import { findMissingCodes, findMissingTracks } from './release.ts'
-import { readTagLibrary, tagsOnSongs } from './tags.ts'
+import { planTagChanges, readTagLibrary, replaceLibrary, tagsOnSongs, TAG_CHANGES_MAX } from './tags.ts'
 
 /**
  * The agents' way into the admin (MCP, Streamable HTTP, stateless: a server per request, JSON answers): the same
@@ -74,7 +74,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
     'list_tags',
     {
       description:
-        "The app's tag library and the tags on its songs (rules: _WeSang/app/tags.md). `library`: tags.json (schema _WeSang/app/tag-library.schema.json), by category. `onSongs`: every tag on a song (its own or a text for videos'), the songs carrying it, and whether the library has it — the ones it lacks are its gaps. Choose a song's tags (the package's song.tags, videoTexts tags) from the library; a tag not in it is allowed (marked unknown in the app), so coin one only when nothing fits. To change the library, write a whole new tags.json for Eugene to import in the admin (Tags → Import tags.json…); the app never takes it from here.",
+        "The app's tag library and the tags on its songs (rules: _WeSang/app/tags.md). `library`: tags.json (schema _WeSang/app/tag-library.schema.json), by category. `onSongs`: every tag on a song (its own or a text for videos'), the songs carrying it, and whether the library has it — the ones it lacks are its gaps. Choose a song's tags (the package's song.tags, videoTexts tags) from the library; a tag not in it is allowed (marked unknown in the app), so coin one only when nothing fits. To change the library: tags Eugene approved go in with update_tag_library; categories (new, renamed, removed) only by a whole new tags.json he imports in the admin (Tags → Import tags.json…).",
       annotations: { readOnlyHint: true },
     },
     async () => {
@@ -84,6 +84,41 @@ function server(env: Env, caller: string, isLocal: boolean) {
         library: toTagLibraryFile(library),
         onSongs: [...onSongs].map(([key, { tag, songs }]) => ({ tag, inLibrary: known.has(key), songs })),
       })
+    },
+  )
+
+  server.registerTool(
+    'update_tag_library',
+    {
+      description:
+        "Adds, edits or removes tags in the app's tag library one by one (rules: _WeSang/app/tags.md), the rest of the library kept; categories are not changed here (a whole tags.json Eugene imports does that). Only tags Eugene approved. Two steps: without apply it only shows what would change (added, removed, moved to another category, changed: spelling, aliases, note), the song tags the library would still lack (stillUnknown) and a fingerprint — show them to Eugene; with apply and that fingerprint (after his yes) it writes them, refusing if the library changed since. A tag's fields left out keep its own (a new tag: Uncategorised, no aliases, no note). Songs and posts are never touched: their tags are text. Undo: the library before is kept (Tags → ⋯ → Restore the library before the last import…).",
+      inputSchema: {
+        tags: z
+          .array(
+            z.object({
+              tag: z.string().describe('As written on a song (one hashtag: case, spaces and hyphens do not make another tag); an existing one is edited, its spelling too'),
+              category: z.string().nullable().optional().describe("A category id from list_tags (library.categories[].id); null = Uncategorised; left out = the tag's own"),
+              aliases: z.array(z.string()).optional().describe('Other spellings that find it (replace the old list); left out = its own'),
+              note: z.string().nullable().optional().describe('A short note (null clears it); left out = its own'),
+            }),
+          )
+          .max(TAG_CHANGES_MAX)
+          .optional()
+          .describe('Tags to add or edit'),
+        remove: z.array(z.string()).max(TAG_CHANGES_MAX).optional().describe('Tags to take out of the library (songs keep them, shown as unknown)'),
+        apply: z.boolean().optional().describe('Write what was shown (needs fingerprint). Default: only show.'),
+        fingerprint: z.string().optional().describe('From the answer that showed the changes'),
+      },
+    },
+    async ({ tags, remove, apply, fingerprint }) => {
+      const made = await planTagChanges(env.DB, tags ?? [], remove ?? [])
+      if (!made.ok) return fail(made.errors.join('\n'))
+      if (!apply) return json({ applied: false, ...made.plan })
+      if (!fingerprint) return fail('apply needs the fingerprint of the answer that showed the changes: call without apply first.')
+      if (fingerprint !== made.plan.fingerprint) return fail('The library changed since it was shown (or the changes differ): show it again (without apply), then ask again.')
+      await replaceLibrary(env.DB, made.next, `mcp: ${caller}`)
+      console.log(JSON.stringify({ message: 'MCP: tag library updated', caller, diff: made.plan.diff }))
+      return json({ applied: true, diff: made.plan.diff, stillUnknown: made.plan.stillUnknown, undo: 'Tags → ⋯ → Restore the library before the last import… in the admin' })
     },
   )
 
@@ -122,7 +157,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
       const wanted = which?.trim().toLowerCase()
       const post = wanted ? own.find((entry) => entry.label.toLowerCase() === wanted || entry.remoteUrl?.toLowerCase() === wanted) : own.at(-1)
       if (!post && wanted && own.length > 0) return fail(`"${found.title}" has no ${platform} post "${which}"; its posts: ${own.map((entry) => entry.label || entry.remoteUrl).join(', ')}.`)
-      if (!post) return fail(`"${found.title}" has no ${platform} link in the app. If the song's package lists it, use load_package_links; an X post: add_post_link.`)
+      if (!post) return fail(`"${found.title}" has no ${platform} link in the app. If the song's package lists it, use load_package_links; an X or Kling post: add_post_link.`)
       const page = await checkPage(env, post)
       console.log(JSON.stringify({ message: 'MCP: link page checked', caller, song: found.title, platform, state: page.state }))
       return json({ song: found.title, ...page, songsJson: await registryAfter(env, isLocal, caller) })
@@ -133,16 +168,16 @@ function server(env: Env, caller: string, isLocal: boolean) {
     'add_post_link',
     {
       description:
-        "Adds a song's post or page made outside the app, by its link, as + Platform → (a link) does in the admin: X — call it right after posting a song's clip on X, one call per post, with the clip's label; HyperFollow / SoundCloud — one page per song (better listed in the package, then load_package_links). The post is checked at once (there or not), shown in the song's tab, and songs.json is written. The same link twice is reported, not added again; a song's HyperFollow or SoundCloud page that is there already is never replaced (Eugene changes it in the app).",
+        "Adds a song's post or page made outside the app, by its link, as + Platform → (a link) does in the admin: X / Kling — call it right after posting a song's clip there, one call per post, with the clip's label (a Kling post is kept as given, never checked: Kling cannot be asked); HyperFollow / SoundCloud — one page per song (better listed in the package, then load_package_links). The post is checked at once (there or not), shown in the song's tab, and songs.json is written. The same link twice is reported, not added again; a song's HyperFollow or SoundCloud page that is there already is never replaced (Eugene changes it in the app).",
       inputSchema: {
         song: z.string().describe("The song's title"),
-        platform: z.enum(LINK_PLATFORMS.map((spec) => spec.id) as [string, ...string[]]).describe('x for a post on X'),
-        url: z.string().describe('The post\'s link: https://x.com/<account>/status/<id> (twitter.com is taken too)'),
+        platform: z.enum(LINK_PLATFORMS.map((spec) => spec.id) as [string, ...string[]]).describe('x for a post on X, kling for a short on Kling'),
+        url: z.string().describe('The post\'s link: https://x.com/<account>/status/<id> (twitter.com is taken too); https://kling.ai/app/ai-shorts-video/ai-shorts-video/<id> (the share link as Kling gives it)'),
         label: z
           .string()
           .max(POST_LABEL_MAX)
           .optional()
-          .describe("Which clip the post is (as the song's other posts name it: Teaser, Full clip…), to tell its posts apart; X only"),
+          .describe("Which clip the post is (as the song's other posts name it: Teaser, Full clip…), to tell its posts apart; X and Kling only"),
       },
     },
     async ({ song, platform, url, label }) => {

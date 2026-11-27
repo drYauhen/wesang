@@ -18,8 +18,9 @@ Worker `admin` (workspace `admin/`) at `admin.wesang.workers.dev`. Only Eugene u
 - **Tools** (each reuses the route's code):
   - `list_songs`; `song_status` — a song's `songs.json` record as of now.
   - `list_tags` — the tag library as `tags.json` ([tags.md](tags.md)); reads only.
+  - `update_tag_library` — tags added, edited or removed one by one (`planTagChanges`, the rest and the categories kept): without `apply` the diff, `stillUnknown` and a fingerprint; with `apply` + the fingerprint (after Eugene's yes) the library is replaced by the result, the one before kept as a version (Restore undoes it).
   - `check_link_page` — re-reads a HyperFollow / SoundCloud page or an X post (`post`: its label or link), as its tab does.
-  - `add_post_link` — + Platform → (a link) / + X post (`addNewLink`): an agent hands over a post it made (X: right after posting, with the clip's label; source `agent`); checked at once. The same link twice, or a second page of a one-page platform, is only reported.
+  - `add_post_link` — + Platform → (a link) / + X post (`addNewLink`): an agent hands over a post it made (X, Kling: right after posting, with the clip's label; source `agent`); checked at once (Kling: never). The same link twice, or a second page of a one-page platform, is only reported.
   - `load_package` — Load from the package + Refresh drafts (`admin/worker/drive/package-load.ts`): without `apply` shows the changes (fields, drafts with `handEdited`, new links) and a `fingerprint`; with `apply` + that fingerprint writes them, refused when the plan changed since. Drafts only (hand-edited too, unless `keepDrafts`); the title only reported.
   - `load_package_links` — Load from the package → Links (`applyPackageLinks`): new links added and read; a changed one is only reported.
   - `sync_posts` — each post's check (`checkAndRecord`) for the posts that went out, of a song and/or a platform: visibility now, a sent post found posted; differences reported, never written. `SYNC_PER_CALL` (8) a call, then `remaining` + `after` to go on.

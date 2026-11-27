@@ -9,7 +9,7 @@ import { rootId, SERVICE_FOLDER } from './songs.ts'
 // Eugene made the file and shared it as Editor.
 
 const NOTE =
-  'Written by the We Sang app from its database; do not edit (it is overwritten). To add a link made outside the app, list it in the song package (links), or add a post on X with MCP add_post_link — see app/contract.md.'
+  'Written by the We Sang app from its database; do not edit (it is overwritten). To add a link made outside the app, list it in the song package (links), or add a post on X or Kling with MCP add_post_link — see app/contract.md.'
 
 interface SongRow {
   id: string

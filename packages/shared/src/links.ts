@@ -17,8 +17,9 @@ export interface LinkPlatformSpec {
    * How the Worker asks whether the page is there:
    *   oembed — the platform's own oEmbed, which answers 404 for a missing page (the page itself answers 200 either way)
    *   page   — the page, redirects not followed: 200 = there, a redirect to the home page or a 404 = gone
+   *   none   — nothing to ask (Kling: the page is an app shell, 200 for any id; no oEmbed): kept as pasted, never checked
    */
-  check: 'oembed' | 'page'
+  check: 'oembed' | 'page' | 'none'
   /** The oEmbed endpoint, when it is not `https://<hosts[0]>/oembed`. */
   oembed?: string
   /** The path a post's link must have; only the matched part is kept (X: `/<handle>/status/<id>`, not `/photo/1` after it). */
@@ -153,6 +154,18 @@ export const LINK_PLATFORMS: LinkPlatformSpec[] = [
     // 200 for a post that is there, 404 for one deleted or never there (publish.twitter.com only redirects here).
     check: 'oembed',
     oembed: 'https://publish.x.com/oembed',
+    multiple: true,
+  },
+  {
+    id: 'kling',
+    label: 'Kling',
+    // Shorts posted on Kling (a finished clip tied to a Kling generation), by hand: a post per clip. Kling has no API for
+    // them, and its share page is the same app shell for any id, so the link is kept, never checked.
+    hosts: ['kling.ai', 'www.kling.ai', 'klingai.com', 'www.klingai.com', 'app.klingai.com'],
+    pathParts: 4,
+    path: /^\/app\/ai-shorts-video\/[a-z-]+\/\d+/,
+    linkExample: 'https://kling.ai/app/ai-shorts-video/ai-shorts-video/…',
+    check: 'none',
     multiple: true,
   },
 ]
