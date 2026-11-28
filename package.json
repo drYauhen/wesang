@@ -11,7 +11,7 @@
     "tokens": "npm run build:tokens -w @wesang/ui",
     "dev": "npm run tokens && vite",
     "build": "npm run tokens && tsc -b && npm run typecheck -w @wesang/ui && vite build",
-    "lint": "oxlint && stylelint \"**/*.css\" && npm run registry:check --silent",
+    "lint": "oxlint && stylelint \"**/*.css\" && npm run registry:check --silent && npm run profiles:check --silent",
     "preview": "npm run build && vite preview",
     "deploy": "npm run build && wrangler deploy",
     "cf-typegen": "wrangler types",
@@ -19,6 +19,7 @@
     "db:migrate:remote": "wrangler d1 migrations apply wesang --remote",
     "db:seed:local": "wrangler d1 execute wesang --local --file db/seed.sql",
     "registry:check": "node packages/shared/scripts/check-registry.ts",
+    "profiles:check": "node packages/shared/scripts/check-profiles.ts",
     "media-kit:sync": "node scripts/sync-media-kit.mjs"
   },
   "dependencies": {

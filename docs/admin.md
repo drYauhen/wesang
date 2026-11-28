@@ -17,6 +17,7 @@ Worker `admin` (workspace `admin/`) at `admin.wesang.workers.dev`. Only Eugene u
   - an **Access service token** (`wesang-agents`; the Access application has a Service Auth policy): its JWT's `common_name` must be in the secret `ADMIN_SERVICE_TOKENS`. `requireAdmin` wants an email, so the token opens nothing else. Clients send `CF-Access-Client-Id` / `CF-Access-Client-Secret` from Eugene's environment (`WESANG_ACCESS_CLIENT_ID`, `WESANG_ACCESS_CLIENT_SECRET`); Claude Code: `.mcp.json`.
 - **Tools** (each reuses the route's code):
   - `list_songs`; `song_status` — a song's `songs.json` record as of now.
+  - `list_profiles` — the folder profiles registry ([profiles.md](profiles.md)); reads only.
   - `list_tags` — the tag library as `tags.json` ([tags.md](tags.md)); reads only.
   - `update_tag_library` — tags added, edited or removed one by one (`planTagChanges`, the rest and the categories kept): without `apply` the diff, `stillUnknown` and a fingerprint; with `apply` + the fingerprint (after Eugene's yes) the library is replaced by the result, the one before kept as a version (Restore undoes it).
   - `check_link_page` — re-reads a HyperFollow / SoundCloud page or an X post (`post`: its label or link), as its tab does.

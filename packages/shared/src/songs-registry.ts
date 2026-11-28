@@ -58,6 +58,8 @@ export interface RegistrySong {
   folder: string | null
   /** Shown on the site. */
   onSite: boolean
+  /** What the folder is: its profile id (profiles.json next to this file; the default when its package names none). */
+  profile: string
   /** null = no ISRC or UPC yet. */
   release: RegistryRelease | null
   /** Published posts, then the site links no post holds. */

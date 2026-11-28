@@ -90,6 +90,11 @@
             "minLength": 1,
             "maxLength": 2000
           }
+        },
+        "profile": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "What the folder is: a profile id from profiles.json (the registry next to this schema), e.g. song, video-with-score. Chosen with Eugene; its writing rules say what the texts and tags describe. Left out: the folder keeps its profile (a new one: the registry's default, song)."
         }
       }
     },

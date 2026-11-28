@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { z } from 'zod'
-import { DISTRIBUTION_PLATFORMS, LINK_PLATFORMS, pageReading, POST_LABEL_MAX, postVisibility, songSlug, tagKey, toTagLibraryFile, type Post } from '@wesang/shared'
+import { DISTRIBUTION_PLATFORMS, LINK_PLATFORMS, PROFILE_REGISTRY, pageReading, POST_LABEL_MAX, postVisibility, songSlug, tagKey, toTagLibraryFile, type Post } from '@wesang/shared'
 import { requireAgent, type AgentVariables } from './access.ts'
 import { songsRegistry } from './drive/songs-registry.ts'
 import { coverFromFolder, createSongFromFolder, songFolderReport } from './drive/new-song.ts'
@@ -85,6 +85,16 @@ function server(env: Env, caller: string, isLocal: boolean) {
         onSongs: [...onSongs].map(([key, { tag, songs }]) => ({ tag, inLibrary: known.has(key), songs })),
       })
     },
+  )
+
+  server.registerTool(
+    'list_profiles',
+    {
+      description:
+        "The folder profiles: what a folder (a song's package) can be — a song that leads, a video with an unreleased song, a video with a score, a video alone… — and what follows from each: lead (what the texts, tags and hooks describe), music, release, the platforms that do not apply, and writing rules for the package's description, tags and hooks. Choose a folder's profile with Eugene (the one that fits what the folder holds), write it as song.profile in its package, then write the texts by its rules. The registry is the app's (a copy: _WeSang/app/profiles.json): to change it, propose it to Eugene; never edit the copy.",
+      annotations: { readOnlyHint: true },
+    },
+    async () => json(PROFILE_REGISTRY),
   )
 
   server.registerTool(
@@ -272,7 +282,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
     'load_package',
     {
       description:
-        "Loads the song's package (<Song>.json) into the app, as Load from the package then Refresh drafts do in the admin: the song's description, tags, languages, hooks, texts for videos (videoTexts) and first comments (comments: Eugene's to post, never into a draft's text; fields the package leaves out stay), then every draft whose text the new song changes (each from the text its video takes) — drafts edited by hand too (marked handEdited: the write replaces those edits). Sent and published posts are never touched; the title is only reported (titleInPackage: Eugene renames in the app); the package's new links are added, as load_package_links does. Two steps: without apply it only shows the changes (from → to) and a fingerprint — show them to Eugene; with apply and that fingerprint (after his yes) it writes them, refusing if anything changed since. keepDrafts leaves drafts as they are (a platform, a draft's name or post id). Answers the old values too. A draft open in the admin with unsaved edits would overwrite this on its Save: say so.",
+        "Loads the song's package (<Song>.json) into the app, as Load from the package then Refresh drafts do in the admin: the song's description, tags, languages, hooks, texts for videos (videoTexts) first comments (comments: Eugene's to post, never into a draft's text) and the folder's profile (profile: list_profiles; fields the package leaves out stay), then every draft whose text the new song changes (each from the text its video takes) — drafts edited by hand too (marked handEdited: the write replaces those edits). Sent and published posts are never touched; the title is only reported (titleInPackage: Eugene renames in the app); the package's new links are added, as load_package_links does. Two steps: without apply it only shows the changes (from → to) and a fingerprint — show them to Eugene; with apply and that fingerprint (after his yes) it writes them, refusing if anything changed since. keepDrafts leaves drafts as they are (a platform, a draft's name or post id). Answers the old values too. A draft open in the admin with unsaved edits would overwrite this on its Save: say so.",
       inputSchema: {
         song: z.string().describe("The song's title"),
         apply: z.boolean().optional().describe('Write what was shown (needs fingerprint). Default: only show.'),

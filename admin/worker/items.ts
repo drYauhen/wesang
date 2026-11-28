@@ -40,6 +40,7 @@ interface ItemRow {
   hooks: string | null
   video_texts: string | null
   comments: string | null
+  profile: string | null
   release_check: string | null
   release_submitted_on: string | null
   sort_order: number
@@ -55,7 +56,7 @@ interface LinkRow {
 }
 
 const ITEM_COLUMNS =
-  'id, kind, is_published, title, description, thumbnail_key, cover_small_key, cover_width, cover_height, frame_keys, preview_video_key, published_at, tags, language, audio_language, isrc, upc, youtube_track, hooks, video_texts, comments, release_check, release_submitted_on, sort_order, created_at, updated_at'
+  'id, kind, is_published, title, description, thumbnail_key, cover_small_key, cover_width, cover_height, frame_keys, preview_video_key, published_at, tags, language, audio_language, isrc, upc, youtube_track, hooks, video_texts, comments, profile, release_check, release_submitted_on, sort_order, created_at, updated_at'
 
 // Same effective order as the public API: per-item override, then global priority.
 const linksSql = (where: string) => `
@@ -83,6 +84,7 @@ function toAdminItem(row: ItemRow, links: LinkRow[]): AdminItem {
     hooks: row.hooks ? (JSON.parse(row.hooks) as SongHook[]) : [],
     videoTexts: row.video_texts ? (JSON.parse(row.video_texts) as VideoText[]) : [],
     comments: parseComments(row.comments),
+    profile: row.profile,
     releaseCheck: row.release_check ? (JSON.parse(row.release_check) as AdminItem['releaseCheck']) : null,
     releaseSubmittedOn: row.release_submitted_on,
     links: links.map(({ platform, url, sort_order }) => ({ platform, url, sortOrder: sort_order })),
@@ -205,8 +207,8 @@ export async function createItem(db: D1Database, input: ItemInput): Promise<stri
   await db.batch([
     db
       .prepare(
-        `INSERT INTO items (id, kind, is_published, title, description, published_at, tags, language, audio_language, isrc, upc, youtube_track, hooks, video_texts, comments, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM items WHERE kind = ?))`,
+        `INSERT INTO items (id, kind, is_published, title, description, published_at, tags, language, audio_language, isrc, upc, youtube_track, hooks, video_texts, comments, profile, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM items WHERE kind = ?))`,
       )
       .bind(
         id,
@@ -224,6 +226,7 @@ export async function createItem(db: D1Database, input: ItemInput): Promise<stri
         input.hooks?.length ? JSON.stringify(input.hooks) : null,
         input.videoTexts?.length ? JSON.stringify(input.videoTexts) : null,
         input.comments?.length ? JSON.stringify(input.comments) : null,
+        input.profile ?? null,
         input.kind,
       ),
     ...insertLinks(db, id, input.links),
@@ -261,7 +264,7 @@ items.put('/:id', async (c) => {
            isrc = CASE WHEN ? THEN ? ELSE isrc END, upc = CASE WHEN ? THEN ? ELSE upc END,
            youtube_track = CASE WHEN ? THEN ? ELSE youtube_track END,
            hooks = CASE WHEN ? THEN ? ELSE hooks END, video_texts = CASE WHEN ? THEN ? ELSE video_texts END,
-           comments = CASE WHEN ? THEN ? ELSE comments END, updated_at = ${NOW}
+           comments = CASE WHEN ? THEN ? ELSE comments END, profile = CASE WHEN ? THEN ? ELSE profile END, updated_at = ${NOW}
          WHERE id = ?`,
       )
       // Languages and release codes left out of the input stay as stored; new codes drop the last check (it was about the old ones).
@@ -292,6 +295,8 @@ items.put('/:id', async (c) => {
         input.videoTexts?.length ? JSON.stringify(input.videoTexts) : null,
         input.comments !== undefined ? 1 : 0,
         input.comments?.length ? JSON.stringify(input.comments) : null,
+        input.profile !== undefined ? 1 : 0,
+        input.profile ?? null,
         id,
       ),
     db.prepare('DELETE FROM item_links WHERE item_id = ?').bind(id),

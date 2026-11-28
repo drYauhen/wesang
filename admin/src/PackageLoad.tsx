@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Checkbox, Modal, TruncatedText } from '@wesang/ui'
-import { commentPreview, fromPackage, linkPlatform, type PackageLinkChange, type Post, type SongFields, type SongPackageResponse } from '@wesang/shared'
+import { commentPreview, fromPackage, linkPlatform, profileIdOf, type PackageLinkChange, type Post, type SongFields, type SongPackageResponse } from '@wesang/shared'
 import { hookLabel } from './hookKinds'
 import { api } from './api'
 
@@ -133,6 +133,7 @@ function LoadDialog({
           `Hooks: ${next.hooks.map((hook) => hookLabel(hook, loaded?.hookKinds ?? null)).join(' · ') || '(none)'}`,
         JSON.stringify(next.videoTexts) !== JSON.stringify(current.videoTexts) &&
           `Texts for videos: ${next.videoTexts.map((text) => `${text.label} (${text.marks.join(', ') || 'every video'})`).join(' · ') || '(none)'}`,
+        next.profile !== current.profile && `Profile: ${profileIdOf(current.profile)} → ${profileIdOf(next.profile)}`,
         !sameList(next.comments, current.comments) && `Comments: ${next.comments.map((comment) => `“${commentPreview(comment, 5)}”`).join(' · ') || '(none)'}`,
       ].filter((line): line is string => Boolean(line))
     : []

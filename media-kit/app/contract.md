@@ -54,6 +54,7 @@ The contract between the media library (`WeSang_Media`) and the We Sang app: the
 | `song.language` | | BCP-47 of the title and text (`en`) |
 | `song.audioLanguage` | | BCP-47 of what is sung, if it differs |
 | `song.hooks` | | additions to the title for the platforms, `{ "kind", "text" }`, **the first is the default** — see [Hooks](#hooks) |
+| `song.profile` | | **what the folder is**: a profile id from [`profiles.json`](profiles.json) (`song`, `video-with-song`, `video-with-score`, `video`…). Chosen with Eugene; its `writing` rules say what the description, tags and hooks describe — see [Profiles](#profiles). Left out: the folder keeps its profile (a new one: `song`) |
 | `song.comments` | | **first comments** for the song's posts, as many as it needs (usually 1–5, at most 20): plain texts, lived remarks, not marketing ([content-guide.md](../docs/content-guide.md#comments)). **Discussed with Eugene and written only once he approved them**: never added or rewritten on an agent's own, not even while changing the description or hooks. Each post picks one in the app; Eugene posts and pins it — see [Comments](#comments) |
 | `videoTexts` | | texts for the song's videos when a clip tells a story of its own: `{ "label", "marks", "description"?, "tags"?, "hooks"? }`, at most 10 — see [Texts for videos](#texts-for-videos) |
 | `links` | | the song's pages on **link platforms** — made by hand or by an agent, outside the app — `{ "platform", "url", "addedBy"?, "addedAt"? }`, at most one per platform — see [Links](#links) |
@@ -158,6 +159,13 @@ Where the song lives that the app does not publish to itself: a page someone mad
 - `attention`: what should have happened by now and did not, `{ kind, message }` (see [workflow.md](workflow.md) → Reading what is still open); absent = nothing.
 - A field with nothing to say is left out. New fields may be added (the same `version`); `version` changes only when a field changes its meaning or goes.
 - Written after the app's daily pass, after an agent's tool changed something (within a minute), and on request in the app — only when something changed.
+
+## Profiles
+
+- [`profiles.json`](profiles.json) (schema [`profile-registry.schema.json`](profile-registry.schema.json); MCP `list_profiles`) lists what a folder can be. Each profile has `when` (when to choose it), `lead` (what the texts describe: the song or the video), `music` (`song`, `score`: made for the video only, `none`), `release` (`expected` / `never`), `platformsOff` and `writing` (the rules for the description, tags and hooks).
+- **Choose with Eugene**: tell him what the folder holds (a video, a score, a song…) and which profile fits; write it as `song.profile`. Then write the texts by its `writing` rules — a `video` lead describes the video's story and look, not the music.
+- **The registry is the app's**; its master is in the app's repo. A case no profile fits, or a profile that needs changing: work it out with Eugene — as a proposal (`_WeSang/docs/agent-recommendations.md`) or, when he asks, as an edit of the copy here. Either way it counts only after Claude Code has checked it and taken it into the app; the next sync then replaces this copy. Meanwhile use the closest existing profile.
+- `songs.json` gives each song's `profile`.
 
 ## Comments
 

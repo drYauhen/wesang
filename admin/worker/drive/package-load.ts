@@ -11,7 +11,7 @@ import { songPackage } from './songs.ts'
 const NOW = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
 
 type Field = Exclude<keyof SongFields, 'title'>
-const FIELDS: Field[] = ['description', 'tags', 'language', 'audioLanguage', 'hooks', 'videoTexts', 'comments']
+const FIELDS: Field[] = ['description', 'tags', 'language', 'audioLanguage', 'hooks', 'videoTexts', 'comments', 'profile']
 
 export interface PackageLoadPlan {
   song: string
@@ -84,6 +84,7 @@ async function plan(env: Env, itemId: string): Promise<{ plan: PackageLoadPlan; 
     hooks: song.hooks ?? [],
     videoTexts: song.videoTexts ?? [],
     comments: song.comments ?? [],
+    profile: song.profile ?? null,
   }
   const fields = { ...fromPackage(read.package, current), title: song.title }
   const nextSong = { ...song, ...fields }
@@ -149,7 +150,7 @@ export async function applyPackageLoad(
   const { fields } = made
   if (made.plan.fields.length > 0) {
     await db
-      .prepare(`UPDATE items SET description = ?, tags = ?, language = ?, audio_language = ?, hooks = ?, video_texts = ?, comments = ?, updated_at = ${NOW} WHERE id = ?`)
+      .prepare(`UPDATE items SET description = ?, tags = ?, language = ?, audio_language = ?, hooks = ?, video_texts = ?, comments = ?, profile = ?, updated_at = ${NOW} WHERE id = ?`)
       .bind(
         fields.description,
         JSON.stringify(fields.tags),
@@ -158,6 +159,7 @@ export async function applyPackageLoad(
         fields.hooks.length > 0 ? JSON.stringify(fields.hooks) : null,
         fields.videoTexts.length > 0 ? JSON.stringify(fields.videoTexts) : null,
         fields.comments.length > 0 ? JSON.stringify(fields.comments) : null,
+        fields.profile,
         itemId,
       )
       .run()

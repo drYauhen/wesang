@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { BrandIcon, Button, Form, MenuItem, MoreMenu, Select, StickyActions, Switch, TextField } from '@wesang/ui'
-import { VIDEO_LANGUAGES, validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, type ItemKind, type LinkInput, type Post } from '@wesang/shared'
+import { folderProfile, VIDEO_LANGUAGES, validateItemInput, youtubeVideoId, type FieldErrors, type ItemInput, type ItemKind, type LinkInput, type Post } from '@wesang/shared'
 import { api, ApiError, PREVIEWABLE_PLATFORMS, type AdminItem, type LinkPreview, type Platform } from './api'
 import { CoverField } from './CoverField'
 import { HoverPreviewField } from './HoverPreviewField'
@@ -66,6 +66,7 @@ function toDraft(item: AdminItem | null, kind: ItemKind): ItemInput {
         hooks: item.hooks,
         videoTexts: item.videoTexts,
         comments: item.comments,
+        profile: item.profile,
       }
     : {
         kind,
@@ -299,9 +300,10 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
               hooks: draft.hooks ?? [],
               videoTexts: draft.videoTexts ?? [],
               comments: draft.comments ?? [],
+              profile: draft.profile ?? null,
             }}
             onFill={(fields) => {
-              update({ title: fields.title, description: fields.description, tags: fields.tags, language: fields.language, audioLanguage: fields.audioLanguage, hooks: fields.hooks, videoTexts: fields.videoTexts, comments: fields.comments })
+              update({ title: fields.title, description: fields.description, tags: fields.tags, language: fields.language, audioLanguage: fields.audioLanguage, hooks: fields.hooks, videoTexts: fields.videoTexts, comments: fields.comments, profile: fields.profile })
             }}
             onLinksApplied={(posts) => onPostsChange?.(posts)}
           />
@@ -326,6 +328,11 @@ export function ItemEditor({ item, defaultKind, platforms, onSaved, onItemChange
           </p>
         )}
       </div>
+      {draft.kind === 'song' && (
+        <p className="editor-hint">
+          Profile: {folderProfile(draft.profile)?.name ?? draft.profile} — what the folder is (its package’s song.profile; the registry: docs/profiles.md).
+        </p>
+      )}
 
       <Switch isSelected={draft.isPublished} onChange={(isPublished) => update({ isPublished })}>
         Published on the site

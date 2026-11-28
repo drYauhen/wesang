@@ -6,7 +6,7 @@ What has to happen in the We Sang app after something is done outside it (by Eug
 - **By itself**: the app picks it up; how long it takes.
 - **Good practice**: not needed, but closes it sooner or more surely.
 
-Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `list_tags`, `update_tag_library`, `add_post_link`, `check_link_page`, `sync_posts`, `load_package`, `load_package_links`, `find_codes`, `take_cover`, `bind_video_covers`, `check_song_folder`, `create_song_from_folder`) does what its tools can instead of asking Eugene to press it — see The app first, below, for when it cannot; the tools that change something have `songs.json` written right after (within a minute; its `updatedAt` tells when). To see what is still open, read `_WeSang/songs.json` (see the end).
+Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `list_profiles`, `list_tags`, `update_tag_library`, `add_post_link`, `check_link_page`, `sync_posts`, `load_package`, `load_package_links`, `find_codes`, `take_cover`, `bind_video_covers`, `check_song_folder`, `create_song_from_folder`) does what its tools can instead of asking Eugene to press it — see The app first, below, for when it cannot; the tools that change something have `songs.json` written right after (within a minute; its `updatedAt` tells when). To see what is still open, read `_WeSang/songs.json` (see the end).
 
 The app's daily pass runs at 06:40 UTC: the due HyperFollow pages are read, new songs' packages are read for the day their release was submitted, the stores are asked about the releases, the songs' missing pages are searched, the codes of released songs without them are looked for, then `songs.json` is written. So whatever the pass picks up is in `songs.json` the same morning.
 
@@ -82,6 +82,12 @@ X and Kling (a short on Kling) are posted by hand or by an agent (the app has no
 - **Eugene posted it:** the song's page → **+ Platform → X / Kling** (the first post) or **+ X post / + Kling post** in its tab, the link and the label.
 - **By itself:** the app checks X posts with the statistics (twice a day); a post deleted on X shows in Attention (`page-gone`). Kling posts are never checked (Kling cannot be asked): a Kling post deleted stays in the app until removed by hand. Nothing finds a post by itself: a post not added is unknown to the app.
 - Not in the package: X and Kling posts are not `links` there.
+
+## A folder's profile chosen (`song.profile`)
+
+- **Required: with Eugene.** From `list_profiles`, the profile that fits what the folder holds (a song that leads; a video with an unreleased song; a video with a score; a video alone); a case none fits: propose a new one to Eugene, use the closest meanwhile ([contract.md](contract.md#profiles)).
+- Write `song.profile` into the package and the texts by the profile's `writing` rules; then the package goes in as any change does (below).
+- Changing later (the song released and leading: `song`): the same, then Load from the package.
 
 ## Comments for a song (`song.comments`)
 

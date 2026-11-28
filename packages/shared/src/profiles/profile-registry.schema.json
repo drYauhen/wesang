@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "profile-registry.schema.json",
+  "title": "We Sang folder profiles",
+  "description": "What a folder (a song's package) is, and what follows from it for the agents and the app. Part of the app: changed only in the repo, after a check (npm run profiles:check); the copy on Drive is read-only. A package names its profile in song.profile (none = default).",
+  "type": "object",
+  "required": ["version", "default", "profiles"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "default": { "type": "string", "description": "The profile of a folder that names none." },
+    "profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/profile" }
+    }
+  },
+  "$defs": {
+    "profile": {
+      "type": "object",
+      "required": ["id", "name", "when", "lead", "music", "release", "platformsOff", "writing"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable: packages name it." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "when": { "type": "string", "minLength": 1, "description": "When to choose it (for Eugene and the agents)." },
+        "lead": { "enum": ["song", "video"], "description": "What the texts, tags and hooks describe." },
+        "music": { "enum": ["song", "score", "none"], "description": "song: ours, may be released; score: made for the video only, never released; none: no music of ours." },
+        "release": { "enum": ["expected", "never"], "description": "expected: the release machinery runs once the release facts are there; never: it does not." },
+        "platformsOff": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string" },
+          "description": "Platform ids (publishing or link platforms) that do not apply to such a folder."
+        },
+        "writing": {
+          "type": "object",
+          "required": ["description", "tags", "hooks"],
+          "additionalProperties": false,
+          "description": "Rules for the agent writing the package.",
+          "properties": {
+            "description": { "type": "string", "minLength": 1 },
+            "tags": { "type": "string", "minLength": 1 },
+            "hooks": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    }
+  }
+}

@@ -205,6 +205,7 @@ export async function createSongFromFolder(env: Env, name: string, by: string): 
     hooks: song?.hooks ?? [],
     videoTexts: read.package?.videoTexts ?? [],
     comments: song?.comments ?? [],
+    profile: song?.profile ?? null,
   })
   if (!input.ok) return `The package's song does not fit the app: ${Object.entries(input.errors).map(([path, error]) => `${path}: ${error}`).join('; ')}.`
 

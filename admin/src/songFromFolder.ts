@@ -39,6 +39,7 @@ export async function songFromFolder(contents: DriveFolderContents): Promise<{ s
     hooks: song?.hooks ?? [],
     videoTexts: cleanVideoTexts(pkg.package?.videoTexts ?? []),
     comments: cleanComments(song?.comments ?? []),
+    profile: song?.profile ?? null,
   })
   if (song) {
     filled.push('title')

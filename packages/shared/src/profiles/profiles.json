@@ -1,0 +1,63 @@
+{
+  "$schema": "./profile-registry.schema.json",
+  "version": 1,
+  "default": "song",
+  "profiles": [
+    {
+      "id": "song",
+      "name": "Song",
+      "when": "A song that leads: it is (or will be) released, and its videos support it. Every folder without a profile is this one.",
+      "lead": "song",
+      "music": "song",
+      "release": "expected",
+      "platformsOff": [],
+      "writing": {
+        "description": "About the song: its story, feeling and sound (the lyrics' world). A clip telling its own story gets a text for videos (videoTexts).",
+        "tags": "The song's genre, mood, themes, relationships, era and style (the library's music categories).",
+        "hooks": "Kinds about the song's style and feeling."
+      }
+    },
+    {
+      "id": "video-with-song",
+      "name": "Video with a song",
+      "when": "A video that leads, with a song of ours as its soundtrack that is not released (maybe later). Released and leading one day: switch to song.",
+      "lead": "video",
+      "music": "song",
+      "release": "never",
+      "platformsOff": ["hyperfollow", "soundcloud"],
+      "writing": {
+        "description": "About the video: its story, characters and look. The song may be named as its soundtrack, never the subject.",
+        "tags": "The video's genre, story and visual style; a music genre only when the song is a reason to watch.",
+        "hooks": "Kinds about the video's story and style."
+      }
+    },
+    {
+      "id": "video-with-score",
+      "name": "Video with a score",
+      "when": "A video that leads, with music made only for it (a score, usually without words), never to be released on its own.",
+      "lead": "video",
+      "music": "score",
+      "release": "never",
+      "platformsOff": ["hyperfollow", "soundcloud"],
+      "writing": {
+        "description": "About the video: its story, characters and look. The score is not described; at most a mention as the soundtrack.",
+        "tags": "The video's genre, story and visual style. No music tags.",
+        "hooks": "Kinds about the video's story and style."
+      }
+    },
+    {
+      "id": "video",
+      "name": "Video",
+      "when": "A video with no music of ours (silent, or sound only).",
+      "lead": "video",
+      "music": "none",
+      "release": "never",
+      "platformsOff": ["hyperfollow", "soundcloud"],
+      "writing": {
+        "description": "About the video: its story, characters and look.",
+        "tags": "The video's genre, story and visual style. No music tags.",
+        "hooks": "Kinds about the video's story and style."
+      }
+    }
+  ]
+}

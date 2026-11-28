@@ -1,4 +1,4 @@
-import { pageReading, SONGS_REGISTRY_FILE, youtubeMusicTrackUrl, youtubeTrackUrl, type RegistryLink, type RegistryRelease, type ReleaseCheck, type ReleaseStore, type AttentionNotice, type SongsRegistry, type SongsRegistryResult } from '@wesang/shared'
+import { pageReading, profileIdOf, SONGS_REGISTRY_FILE, youtubeMusicTrackUrl, youtubeTrackUrl, type RegistryLink, type RegistryRelease, type ReleaseCheck, type ReleaseStore, type AttentionNotice, type SongsRegistry, type SongsRegistryResult } from '@wesang/shared'
 import { childByName, fileText, updateFileText } from './google-drive.ts'
 import { currentAttention } from '../attention.ts'
 import { rootId, SERVICE_FOLDER } from './songs.ts'
@@ -16,6 +16,7 @@ interface SongRow {
   title: string
   drive_folder_name: string | null
   is_published: number
+  profile: string | null
   isrc: string | null
   upc: string | null
   release_check: string | null
@@ -94,7 +95,7 @@ const attentionOf = (notices: AttentionNotice[], songId: string) => {
 /** What the file says now, from the database. */
 export async function songsRegistry(db: D1Database): Promise<SongsRegistry> {
   const [{ results: songs }, { results: posts }, { results: links }] = (await db.batch([
-    db.prepare(`SELECT id, title, drive_folder_name, is_published, isrc, upc, youtube_track, release_check FROM items WHERE kind = 'song' ORDER BY sort_order, created_at`),
+    db.prepare(`SELECT id, title, drive_folder_name, is_published, profile, isrc, upc, youtube_track, release_check FROM items WHERE kind = 'song' ORDER BY sort_order, created_at`),
     db.prepare(
       `SELECT item_id, platform, remote_url, label, visibility, visibility_checked_at, published_at, title, description, tags, hook, options, comment, comment_at
        FROM posts WHERE status = 'published' AND remote_url IS NOT NULL ORDER BY created_at`,
@@ -112,6 +113,7 @@ export async function songsRegistry(db: D1Database): Promise<SongsRegistry> {
         title: song.title,
         folder: song.drive_folder_name,
         onSite: song.is_published === 1,
+        profile: profileIdOf(song.profile),
         release: release(song),
         links: [
           ...own.map(link),
