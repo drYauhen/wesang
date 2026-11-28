@@ -13,6 +13,8 @@ import {
   type TagLibraryResponse,
 } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
+import { childByName, DriveError, fileText } from './drive/google-drive.ts'
+import { rootId, SERVICE_FOLDER } from './drive/songs.ts'
 
 // The tag library (docs/tags.md): read and edited here one tag at a time; replaced as a whole by an import of
 // tags.json, the previous library kept for undo (tag_library_versions, the newest few).
@@ -253,9 +255,52 @@ export async function planTagChanges(db: D1Database, changes: TagChange[], remov
   }
   if (errors.length > 0) return { ok: false, errors }
   const next: TagLibrary = { categories: current.categories, tags: [...tags.values()].sort((a, b) => a.tag.localeCompare(b.tag)) }
+  return { ok: true, plan: await plan(db, current, next, [changes, remove]), next }
+}
+
+/** What replacing `current` by `next` changes, the song tags `next` lacks, and a fingerprint of both and `asked`. */
+async function plan(db: D1Database, current: TagLibrary, next: TagLibrary, asked: unknown): Promise<TagChangePlan> {
   const known = new Set(next.tags.map((tag) => tagKey(tag.tag)))
   const stillUnknown = [...(await tagsOnSongs(db))].filter(([key]) => !known.has(key)).map(([, { tag }]) => tag)
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([toTagLibraryFile(current), changes, remove])))
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([toTagLibraryFile(current), asked])))
   const fingerprint = [...new Uint8Array(digest).slice(0, 8)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-  return { ok: true, plan: { diff: tagLibraryDiff(current, next), stillUnknown, fingerprint }, next }
+  return { diff: tagLibraryDiff(current, next), stillUnknown, fingerprint }
+}
+
+/** The library folder's tag files: `_WeSang/tags/`. */
+export const TAGS_FOLDER = 'tags'
+/** A tag file's name there: no path, `.json`. */
+const TAG_FILE_NAME = /^[^/\\]+\.json$/i
+
+/**
+ * A whole tags.json from `_WeSang/tags/<name>` (MCP import_tag_library), checked, on top of the library as it is now:
+ * what replacing the library with it would change, and a fingerprint of the library and the file, so applying writes
+ * only what was shown.
+ */
+export async function planTagImport(env: Env, name: string): Promise<{ ok: true; plan: TagChangePlan; next: TagLibrary } | { ok: false; errors: string[] }> {
+  const where = `${SERVICE_FOLDER}/${TAGS_FOLDER}/${name}`
+  if (!TAG_FILE_NAME.test(name)) return { ok: false, errors: [`"${name}": a file name in ${SERVICE_FOLDER}/${TAGS_FOLDER}/ ending in .json, no path (e.g. tags-2026-11-27.json).`] }
+  const root = await rootId(env.DB)
+  if (!root) return { ok: false, errors: ['The Google Drive root folder is not set in the app (Settings).'] }
+  let text: string
+  try {
+    const service = await childByName(env, root, SERVICE_FOLDER, true)
+    const folder = service && (await childByName(env, service.id, TAGS_FOLDER, true))
+    const file = folder && (await childByName(env, folder.id, name))
+    if (!file) return { ok: false, errors: [`${where} not found (just written? Drive takes about 30 seconds to upload it: try again).`] }
+    text = await fileText(env, file.id, 1024 * 1024)
+  } catch (error) {
+    if (error instanceof DriveError) return { ok: false, errors: [`${where}: ${error.message}`] }
+    throw error
+  }
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch (error) {
+    return { ok: false, errors: [`${where} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`] }
+  }
+  const parsed = parseTagLibraryFile(raw)
+  if (!parsed.ok) return { ok: false, errors: parsed.errors.slice(0, 50).map((message) => `${where}: ${message}`) }
+  const current = await readTagLibrary(env.DB)
+  return { ok: true, plan: await plan(env.DB, current, parsed.value, toTagLibraryFile(parsed.value)), next: parsed.value }
 }

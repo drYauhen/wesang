@@ -11,7 +11,7 @@ import { applyPackageLinks, bindVideoCoversByName } from './drive/songs.ts'
 import { queueFindCodes, queueFindTracks, queueSongsRegistry } from './jobs.ts'
 import { addNewLink, checkAndRecord, postsOut, songLinkPosts } from './posts.ts'
 import { findMissingCodes, findMissingTracks } from './release.ts'
-import { planTagChanges, readTagLibrary, replaceLibrary, tagsOnSongs, TAG_CHANGES_MAX } from './tags.ts'
+import { planTagChanges, planTagImport, readTagLibrary, replaceLibrary, tagsOnSongs, TAG_CHANGES_MAX } from './tags.ts'
 
 /**
  * The agents' way into the admin (MCP, Streamable HTTP, stateless: a server per request, JSON answers): the same
@@ -74,7 +74,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
     'list_tags',
     {
       description:
-        "The app's tag library and the tags on its songs (rules: _WeSang/app/tags.md). `library`: tags.json (schema _WeSang/app/tag-library.schema.json), by category. `onSongs`: every tag on a song (its own or a text for videos'), the songs carrying it, and whether the library has it — the ones it lacks are its gaps. Choose a song's tags (the package's song.tags, videoTexts tags) from the library; a tag not in it is allowed (marked unknown in the app), so coin one only when nothing fits. To change the library: tags Eugene approved go in with update_tag_library; categories (new, renamed, removed) only by a whole new tags.json he imports in the admin (Tags → Import tags.json…).",
+        "The app's tag library and the tags on its songs (rules: _WeSang/app/tags.md). `library`: tags.json (schema _WeSang/app/tag-library.schema.json), by category. `onSongs`: every tag on a song (its own or a text for videos'), the songs carrying it, and whether the library has it — the ones it lacks are its gaps. Choose a song's tags (the package's song.tags, videoTexts tags) from the library; a tag not in it is allowed (marked unknown in the app), so coin one only when nothing fits. To change the library: tags Eugene approved go in with update_tag_library; categories (new, renamed, removed) or a re-sort by a whole new tags.json in _WeSang/tags/, imported with import_tag_library after Eugene's yes (or by him in the admin: Tags → Import tags.json…).",
       annotations: { readOnlyHint: true },
     },
     async () => {
@@ -101,7 +101,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
     'update_tag_library',
     {
       description:
-        "Adds, edits or removes tags in the app's tag library one by one (rules: _WeSang/app/tags.md), the rest of the library kept; categories are not changed here (a whole tags.json Eugene imports does that). Only tags Eugene approved. Two steps: without apply it only shows what would change (added, removed, moved to another category, changed: spelling, aliases, note), the song tags the library would still lack (stillUnknown) and a fingerprint — show them to Eugene; with apply and that fingerprint (after his yes) it writes them, refusing if the library changed since. A tag's fields left out keep its own (a new tag: Uncategorised, no aliases, no note). Songs and posts are never touched: their tags are text. Undo: the library before is kept (Tags → ⋯ → Restore the library before the last import…).",
+        "Adds, edits or removes tags in the app's tag library one by one (rules: _WeSang/app/tags.md), the rest of the library kept; categories are not changed here (a whole tags.json does that: import_tag_library). Only tags Eugene approved. Two steps: without apply it only shows what would change (added, removed, moved to another category, changed: spelling, aliases, note), the song tags the library would still lack (stillUnknown) and a fingerprint — show them to Eugene; with apply and that fingerprint (after his yes) it writes them, refusing if the library changed since. A tag's fields left out keep its own (a new tag: Uncategorised, no aliases, no note). Songs and posts are never touched: their tags are text. Undo: the library before is kept (Tags → ⋯ → Restore the library before the last import…).",
       inputSchema: {
         tags: z
           .array(
@@ -129,6 +129,30 @@ function server(env: Env, caller: string, isLocal: boolean) {
       await replaceLibrary(env.DB, made.next, `mcp: ${caller}`)
       console.log(JSON.stringify({ message: 'MCP: tag library updated', caller, diff: made.plan.diff }))
       return json({ applied: true, diff: made.plan.diff, stillUnknown: made.plan.stillUnknown, undo: 'Tags → ⋯ → Restore the library before the last import… in the admin' })
+    },
+  )
+
+  server.registerTool(
+    'import_tag_library',
+    {
+      description:
+        "Replaces the app's whole tag library with a tags.json written in _WeSang/tags/ (rules: _WeSang/app/tags.md → Improving the library; schema _WeSang/app/tag-library.schema.json): categories added, renamed or removed, tags re-sorted. What the file leaves out leaves the library. Two steps: without apply it reads the file and only shows what would change (categories added / removed / renamed; tags added, removed, moved, changed), the song tags the library would then lack (stillUnknown) and a fingerprint — show them to Eugene; with apply and that fingerprint (after his yes) it imports the file, refusing if the library or the file changed since. Just written: wait about 30 seconds for Drive. Songs and posts are never touched: their tags are text. Undo: Tags → ⋯ → Restore the library before the last import… in the admin.",
+      inputSchema: {
+        file: z.string().describe('The file name in _WeSang/tags/, e.g. tags-2026-11-27.json'),
+        apply: z.boolean().optional().describe('Import what was shown (needs fingerprint). Default: only show.'),
+        fingerprint: z.string().optional().describe('From the answer that showed the changes'),
+      },
+    },
+    async ({ file, apply, fingerprint }) => {
+      const made = await planTagImport(env, file.trim())
+      if (!made.ok) return fail(made.errors.join('\n'))
+      const counts = { categories: made.next.categories.length, tags: made.next.tags.length }
+      if (!apply) return json({ applied: false, file, ...counts, ...made.plan })
+      if (!fingerprint) return fail('apply needs the fingerprint of the answer that showed the changes: call without apply first.')
+      if (fingerprint !== made.plan.fingerprint) return fail('The library or the file changed since it was shown: show it again (without apply), then ask again.')
+      await replaceLibrary(env.DB, made.next, `mcp: ${caller} (${file})`)
+      console.log(JSON.stringify({ message: 'MCP: tag library imported', caller, file, ...counts }))
+      return json({ applied: true, file, ...counts, diff: made.plan.diff, stillUnknown: made.plan.stillUnknown, undo: 'Tags → ⋯ → Restore the library before the last import… in the admin' })
     },
   )
 

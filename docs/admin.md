@@ -20,6 +20,7 @@ Worker `admin` (workspace `admin/`) at `admin.wesang.workers.dev`. Only Eugene u
   - `list_profiles` — the folder profiles registry ([profiles.md](profiles.md)); reads only.
   - `list_tags` — the tag library as `tags.json` ([tags.md](tags.md)); reads only.
   - `update_tag_library` — tags added, edited or removed one by one (`planTagChanges`, the rest and the categories kept): without `apply` the diff, `stillUnknown` and a fingerprint; with `apply` + the fingerprint (after Eugene's yes) the library is replaced by the result, the one before kept as a version (Restore undoes it).
+  - `import_tag_library` — a whole `tags.json` from `_WeSang/tags/<file>` (`planTagImport`), the same two steps and write as `update_tag_library`; categories change this way.
   - `check_link_page` — re-reads a HyperFollow / SoundCloud page or an X post (`post`: its label or link), as its tab does.
   - `add_post_link` — + Platform → (a link) / + X post (`addNewLink`): an agent hands over a post it made (X, Kling: right after posting, with the clip's label; source `agent`); checked at once (Kling: never). The same link twice, or a second page of a one-page platform, is only reported.
   - `load_package` — Load from the package + Refresh drafts (`admin/worker/drive/package-load.ts`): without `apply` shows the changes (fields, drafts with `handEdited`, new links) and a `fingerprint`; with `apply` + that fingerprint writes them, refused when the plan changed since. Drafts only (hand-edited too, unless `keepDrafts`); the title only reported.

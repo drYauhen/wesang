@@ -6,7 +6,7 @@ What has to happen in the We Sang app after something is done outside it (by Eug
 - **By itself**: the app picks it up; how long it takes.
 - **Good practice**: not needed, but closes it sooner or more surely.
 
-Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `list_profiles`, `list_tags`, `update_tag_library`, `add_post_link`, `check_link_page`, `sync_posts`, `load_package`, `load_package_links`, `find_codes`, `take_cover`, `bind_video_covers`, `check_song_folder`, `create_song_from_folder`) does what its tools can instead of asking Eugene to press it — see The app first, below, for when it cannot; the tools that change something have `songs.json` written right after (within a minute; its `updatedAt` tells when). To see what is still open, read `_WeSang/songs.json` (see the end).
+Asked "what now?" after one of these steps, answer from here. An agent connected to the app (the MCP server `we-sang`: `list_songs`, `song_status`, `list_profiles`, `list_tags`, `update_tag_library`, `import_tag_library`, `add_post_link`, `check_link_page`, `sync_posts`, `load_package`, `load_package_links`, `find_codes`, `take_cover`, `bind_video_covers`, `check_song_folder`, `create_song_from_folder`) does what its tools can instead of asking Eugene to press it — see The app first, below, for when it cannot; the tools that change something have `songs.json` written right after (within a minute; its `updatedAt` tells when). To see what is still open, read `_WeSang/songs.json` (see the end).
 
 The app's daily pass runs at 06:40 UTC: the due HyperFollow pages are read, new songs' packages are read for the day their release was submitted, the stores are asked about the releases, the songs' missing pages are searched, the codes of released songs without them are looked for, then `songs.json` is written. So whatever the pass picks up is in `songs.json` the same morning.
 
@@ -127,8 +127,8 @@ X and Kling (a short on Kling) are posted by hand or by an agent (the app has no
 
 ## The tag library improved (`tags.json`)
 
-- **Required:** Eugene imports the file: **Tags → Import tags.json…** (shows the changes first). The app never reads it from the library.
-- **An agent:** starts from `list_tags`, writes the whole file, tells Eugene what changed: [tags.md](tags.md). A few approved tags (no category changes) need no file: `update_tag_library`, shown to Eugene first, applied after his yes.
+- **Required: Eugene's yes** to what changes. **An agent:** starts from `list_tags`, writes the whole file into `_WeSang/tags/`, then `import_tag_library`: shows the changes to Eugene, imports after his yes ([tags.md](tags.md)). Without an agent, Eugene imports it: **Tags → Import tags.json…**
+- A few approved tags (no category changes) need no file: `update_tag_library`, the same two steps.
 - **By itself:** after the import every tags field and `list_tags` have the new library; songs keep their tags (one left out of the library shows as unknown).
 
 ## Reading what is still open (`songs.json`)
