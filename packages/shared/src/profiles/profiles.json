@@ -25,7 +25,7 @@
       "lead": "video",
       "music": "song",
       "release": "never",
-      "cover": "none",
+      "cover": "thumb",
       "platformsOff": ["hyperfollow", "soundcloud"],
       "writing": {
         "description": "About the video: its story, characters and look. The song may be named as its soundtrack, never the subject.",
@@ -40,7 +40,7 @@
       "lead": "video",
       "music": "score",
       "release": "never",
-      "cover": "none",
+      "cover": "thumb",
       "platformsOff": ["hyperfollow", "soundcloud"],
       "writing": {
         "description": "About the video: its story, characters and look. The score is not described; at most a mention as the soundtrack.",
@@ -55,7 +55,7 @@
       "lead": "video",
       "music": "none",
       "release": "never",
-      "cover": "none",
+      "cover": "thumb",
       "platformsOff": ["hyperfollow", "soundcloud"],
       "writing": {
         "description": "About the video: its story, characters and look.",

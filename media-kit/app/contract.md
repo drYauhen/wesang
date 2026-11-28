@@ -162,11 +162,11 @@ Where the song lives that the app does not publish to itself: a page someone mad
 
 ## Profiles
 
-- [`profiles.json`](profiles.json) (schema [`profile-registry.schema.json`](profile-registry.schema.json); MCP `list_profiles`) lists what a folder can be. Each profile has `when` (when to choose it), `lead` (what the texts describe: the song or the video), `music` (`song`, `score`: made for the video only, `none`), `release` (`expected` / `never`), `cover` (`expected`: a square `[Cover]`; `none`: no song cover, video covers stay optional), `platformsOff` and `writing` (the rules for the description, tags and hooks).
+- [`profiles.json`](profiles.json) (schema [`profile-registry.schema.json`](profile-registry.schema.json); MCP `list_profiles`) lists what a folder can be. Each profile has `when` (when to choose it), `lead` (what the texts describe: the song or the video), `music` (`song`, `score`: made for the video only, `none`), `release` (`expected` / `never`), `cover` (`expected`: a square `[Cover]`, the release's art; `thumb`: a square `[Cover, Thumb]`, only the app's thumbnail, desirable; `none`: no square picture; video covers stay optional in every case), `platformsOff` and `writing` (the rules for the description, tags and hooks).
 - **Choose with Eugene**: tell him what the folder holds (a video, a score, a song…) and which profile fits; write it as `song.profile`. Then write the texts by its `writing` rules — a `video` lead describes the video's story and look, not the music.
 - **The registry is the app's**; its master is in the app's repo. A case no profile fits, or a profile that needs changing: work it out with Eugene — as a proposal (`_WeSang/docs/agent-recommendations.md`) or, when he asks, as an edit of the copy here. Either way it counts only after Claude Code has checked it and taken it into the app; the next sync then replaces this copy. Meanwhile use the closest existing profile.
 - `songs.json` gives each song's `profile`.
-- **What the app follows so far:** `check_song_folder` asks no `[Cover]` of `cover: none` and no `release.submittedOn` of `release: never`; a `release: never` song has no ISRC / UPC or Art Track looked for (`find_codes` refuses). The rest is planned.
+- **What the app follows so far:** `check_song_folder` lists a missing `[Cover]` for `cover: expected`, a missing thumbnail as desirable for `thumb`, nothing for `none`, and no `release.submittedOn` of `release: never`; a `release: never` song has no ISRC / UPC or Art Track looked for (`find_codes` refuses). The rest is planned.
 - Setting up a folder whose video leads: [video-folder.md](video-folder.md).
 
 ## Comments
@@ -207,7 +207,7 @@ The dictionary:
 
 ## Covers
 
-- **A picture whose role is `Cover`** (`<song> [Cover].jpg`, `<song> [Cover, Square].png`…), anywhere in the song folder up to 2 levels deep (usually `Image/`), is the song's cover (a folder whose profile has `cover: none` needs none): when a song is created from its folder, the app takes it (the first by name if there are several — and says so), brings it to at most 1024 px and stores it. It warns when the picture is not a square of at least 1024 px (2048 × 2048 is the library's standard).
+- **A picture whose role is `Cover`** (`<song> [Cover].jpg`, `<song> [Cover, Square].png`…), anywhere in the song folder up to 2 levels deep (usually `Image/`), is the song's cover (`[Cover, Thumb]` too: a folder whose profile has `cover: thumb` holds only a thumbnail, at least 1024 px; `cover: none`: no picture): when a song is created from its folder, the app takes it (the first by name if there are several — and says so), brings it to at most 1024 px and stores it. It warns when the picture is not a square of at least 1024 px (2048 × 2048 is the library's standard).
 - The same picture is the folder's thumbnail in the app's New song list, before the song exists (Drive's own small picture of it).
 - The role must be exactly `Cover`: `[CoverVideo, 9x16]` is a different role (a video's cover, below), while `[Cover, Video, 9x16]` is a song cover, since the role ends at the first comma.
 - Names starting with `_` or `.` are ignored here too: park an old cover as `_old cover.png`, not as a second `[Cover]`.

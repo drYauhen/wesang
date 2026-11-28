@@ -28,7 +28,7 @@
         "lead": { "enum": ["song", "video"], "description": "What the texts, tags and hooks describe." },
         "music": { "enum": ["song", "score", "none"], "description": "song: ours, may be released; score: made for the video only, never released; none: no music of ours." },
         "release": { "enum": ["expected", "never"], "description": "expected: the release machinery runs once the release facts are there; never: it does not." },
-        "cover": { "enum": ["expected", "none"], "description": "expected: the folder needs a square [Cover] (the release's art); none: no song cover is made or asked for, only optional video covers ([CoverVideo…])." },
+        "cover": { "enum": ["expected", "thumb", "none"], "description": "expected: a square [Cover], the release's art (2048 px, upscaled if needed); thumb: a square picture only for the app's thumbnail, named [Cover, Thumb], no upscale (at least 1024 px), desirable, not required; none: no square picture. Video covers ([CoverVideo…]) stay optional in every case." },
         "platformsOff": {
           "type": "array",
           "uniqueItems": true,

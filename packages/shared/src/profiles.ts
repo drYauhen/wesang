@@ -8,7 +8,7 @@ import registry from './profiles/profiles.json' with { type: 'json' }
 export const PROFILE_LEADS = ['song', 'video'] as const
 export const PROFILE_MUSIC = ['song', 'score', 'none'] as const
 export const PROFILE_RELEASES = ['expected', 'never'] as const
-export const PROFILE_COVERS = ['expected', 'none'] as const
+export const PROFILE_COVERS = ['expected', 'thumb', 'none'] as const
 
 export interface FolderProfile {
   id: string
@@ -19,7 +19,7 @@ export interface FolderProfile {
   lead: (typeof PROFILE_LEADS)[number]
   music: (typeof PROFILE_MUSIC)[number]
   release: (typeof PROFILE_RELEASES)[number]
-  /** Whether the folder needs a square [Cover] (a release's art); video covers stay optional either way. */
+  /** The folder's square picture: expected = a [Cover], the release's art; thumb = a [Cover, Thumb], only the app's thumbnail, desirable; none = no square picture. Video covers stay optional either way. */
   cover: (typeof PROFILE_COVERS)[number]
   /** Platform ids that do not apply. */
   platformsOff: string[]

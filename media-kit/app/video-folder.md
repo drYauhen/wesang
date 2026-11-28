@@ -12,7 +12,7 @@ How to set up a folder whose video leads: a video with an unreleased song, a vid
 
 ## 2. The folder
 
-- Laid out as a song's folder (`../docs/song-folder.md`): the package, `Video/` (`<title> [Video, Original, 9x16].mp4`…), `Image/` with video covers (`[CoverVideo, 9x16]`) if there are any — optional and rare; **no `[Cover]`**: the square cover belongs to a release (the profile's `cover: none`), `[Notes].md` for what the agent should know.
+- Laid out as a song's folder (`../docs/song-folder.md`): the package, `Video/` (`<title> [Video, Original, 9x16].mp4`…), `Image/` with video covers (`[CoverVideo, 9x16]`) if there are any — optional and rare; a square **thumbnail** for the app, desirable (the profile's `cover: thumb`): `<title> [Cover, Thumb].jpg`, at least 1024 px, no upscale to 2048 (a square crop of a frame is fine) — not a release cover ([images.md](../docs/images.md)), `[Notes].md` for what the agent should know.
 - `Audio/`, `[Lyrics]`, `[Style]` only when there is a song (`video-with-song`).
 
 ## 3. The package
@@ -31,7 +31,7 @@ Start from [`Song.json`](Song.json); `song.profile` is the profile's id. Then wr
 ## 4. Into the app
 
 - **The chain is shorter**: the folder → the song in the app → the posts. No DistroKid, no HyperFollow, no SoundCloud (the profile's `platformsOff`): do not prepare, upload or ask about them.
-- `check_song_folder` (it follows the profile: no cover or `release.submittedOn` asked of a video folder), then (Eugene's yes) `create_song_from_folder` (no codes looked for); wait for Drive after writing ([workflow.md → Waiting for Google Drive](workflow.md#waiting-for-google-drive-eugene-2026-11-06)). A package changed later: `load_package`.
+- `check_song_folder` (it follows the profile: no `release.submittedOn` asked of a video folder, a missing thumbnail listed as desirable only), then (Eugene's yes) `create_song_from_folder` (no codes looked for); wait for Drive after writing ([workflow.md → Waiting for Google Drive](workflow.md#waiting-for-google-drive-eugene-2026-11-06)). A package changed later: `load_package`.
 - Then Eugene publishes from the app (TikTok, YouTube, Instagram, Facebook as he chooses).
 
 ## What the app does not do yet

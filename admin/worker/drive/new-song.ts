@@ -75,7 +75,7 @@ async function inspect(env: Env, name: string): Promise<Folder | string> {
   // What the folder's profile expects (a video folder: no release, no song cover); an unknown id is the package's error.
   const profile = folderProfile(pkg?.song.profile)
   const wantsRelease = profile?.release !== 'never'
-  const wantsCover = profile?.cover !== 'none'
+  const coverRule = profile?.cover ?? 'expected'
   const missing: string[] = []
   const notes: string[] = []
   if (!read.file) missing.push(`no package (${folder.name}.json): the title would be the folder's name, nothing else filled`)
@@ -86,10 +86,11 @@ async function inspect(env: Env, name: string): Promise<Folder | string> {
     if (wantsRelease && !pkg.release?.submittedOn) missing.push('no release.submittedOn (write it once the release is submitted to DistroKid)')
   }
   if (videos.length === 0) missing.push('no video in the folder')
-  if (wantsCover && !cover) missing.push(`no cover (a picture named "${folder.name} [Cover]…")`)
+  if (coverRule === 'expected' && !cover) missing.push(`no cover (a picture named "${folder.name} [Cover]…")`)
+  if (coverRule === 'thumb' && !cover) missing.push(`no thumbnail (desirable, not required: a square picture of at least ${COVER_MIN} px named "${folder.name} [Cover, Thumb]…", so the folder is easy to tell apart in the app)`)
   if (covers.length > 1) notes.push(`${plural(covers.length, 'cover')}: "${cover?.name}" would be taken (${covers.map((image) => image.name).join(', ')})`)
-  if (!wantsCover && cover) notes.push(`profile ${profile?.id} needs no song cover, but "${cover.name}" would be taken as the song's cover (rename it with _ to leave it out)`)
-  if (wantsCover && cover?.width && cover.height && (cover.width !== cover.height || cover.width < COVER_MIN)) notes.push(`the cover is ${cover.width} × ${cover.height}: not a square of at least ${COVER_MIN} px`)
+  if (coverRule === 'none' && cover) notes.push(`profile ${profile?.id} needs no song cover, but "${cover.name}" would be taken as the song's cover (rename it with _ to leave it out)`)
+  if (coverRule !== 'none' && cover?.width && cover.height && (cover.width !== cover.height || cover.width < COVER_MIN)) notes.push(`the cover is ${cover.width} × ${cover.height}: not a square of at least ${COVER_MIN} px`)
   const named = coversByName(videos, videoCovers)
   const used = new Set(Object.values(named).flat())
   const orphans = videoCovers.filter((image) => !used.has(image.fileId))
