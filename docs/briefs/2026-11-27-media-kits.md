@@ -1,6 +1,6 @@
 # Folder profiles: what a folder is, and what follows from it
 
-Status: **agreed** (2026-11-27, Claude Code with Eugene). Built (2026-11-27): step 1.1–1.3 — [profiles.md](../profiles.md). Open: step 1.4 (Vivienne, with an agent), step 2. Started from Codex's `_WeSang/docs/video-first-media-proposal.md` (discussion draft on Drive).
+Status: **agreed** (2026-11-27, Claude Code with Eugene). Built (2026-11-27): step 1.1–1.3 — [profiles.md](../profiles.md). Step 2 begun: the folder check and the release lookups follow `release` / `cover` (2026-11-27). Open: step 1.4 (Vivienne, with an agent), the rest of step 2. Started from Codex's `_WeSang/docs/video-first-media-proposal.md` (discussion draft on Drive).
 
 ## Eugene's position
 
@@ -18,6 +18,7 @@ Status: **agreed** (2026-11-27, Claude Code with Eugene). Built (2026-11-27): st
   - `lead`: `song` / `video` — what the texts, tags and hooks describe;
   - `music`: `song` / `score` / `none`;
   - `release`: `expected` / `never`;
+  - `cover`: `expected` / `none` — a square `[Cover]` belongs to a release (added 2026-11-27 from the library's `profile-changes.md`);
   - `platforms`: the ones that do not apply (`off`: e.g. `soundcloud`, `hyperfollow`);
   - `writing`: short rules for the agent (the description, tags — which categories, none of the music ones —, hooks).
 - First profiles: `song` (the default: every folder today), `video-with-song` (a song not released, as a video's soundtrack), `video-with-score` (music made for the video only — Vivienne), `video` (no music).
@@ -35,7 +36,8 @@ Status: **agreed** (2026-11-27, Claude Code with Eugene). Built (2026-11-27): st
 What each field switches when the app follows it (today the app behaves the same for every song; only missing data keeps some of it quiet):
 
 - `platforms` off: not offered as a tab or in + Platform, not in Refresh drafts or the publishing reminder; a link platform not searched by title, not checked, not expected in Attention.
-- `release: never`: no codes, store check, Art Track search, release Attention, Release block.
+- `release: never`: no codes, store check, Art Track search, release Attention, Release block (built: codes and Art Track search, `submittedOn` not asked by the folder check).
+- `cover: none`: no cover asked (built: the folder check).
 - `lead: video`: video clip kinds and closing lines, no `{song}` line, its long videos not in Music videos.
 
 ## Open

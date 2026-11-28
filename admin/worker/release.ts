@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { askApple, isOverdue, missingStore, normalizeIsrc, normalizeUpc, sameTitle, settingsFromRows, songSlug, type AdminItemResponse, type ErrorResponse, type ReleaseCandidate, type ReleaseCandidatesResponse, type ReleaseCheck, type ReleaseStore, withFirstSeen } from '@wesang/shared'
+import { askApple, folderProfile, isOverdue, missingStore, normalizeIsrc, normalizeUpc, sameTitle, settingsFromRows, songSlug, type AdminItemResponse, type ErrorResponse, type ReleaseCandidate, type ReleaseCandidatesResponse, type ReleaseCheck, type ReleaseStore, withFirstSeen } from '@wesang/shared'
 import type { AccessVariables } from './access.ts'
 import { attentionSettings } from './attention.ts'
 import { NotConnectedError, youtubeAccessToken } from './distribute/google.ts'
@@ -211,6 +211,9 @@ export interface CodesFound {
  * stores are asked, as Check the stores does. `ids`: only these songs, out or not (asked for by name: an agent's
  * find_codes, a song just created).
  */
+/** A song whose profile expects a release (a video folder's never comes: no codes, no Art Track to look for). */
+const isReleased = (song: { profile: string | null }) => folderProfile(song.profile)?.release !== 'never'
+
 export async function findMissingCodes(env: Env, ids?: string[]): Promise<CodesFound> {
   const result: CodesFound = { found: [], ambiguous: [], notYet: [] }
   const { results: settingRows } = await env.DB.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()
@@ -218,9 +221,9 @@ export async function findMissingCodes(env: Env, ids?: string[]): Promise<CodesF
   if (!artist) return result
   const out = ids ? '' : `AND (i.release_submitted_on IS NOT NULL OR EXISTS (SELECT 1 FROM posts p WHERE p.item_id = i.id AND p.platform = 'hyperfollow'))`
   const { results } = await env.DB
-    .prepare(`SELECT i.id, i.title FROM items i WHERE i.kind = 'song' AND COALESCE(i.isrc, '') = '' AND COALESCE(i.upc, '') = '' ${out} ORDER BY i.created_at DESC`)
-    .all<{ id: string; title: string }>()
-  const songs = ids ? results.filter((song) => ids.includes(song.id)) : results
+    .prepare(`SELECT i.id, i.title, i.profile FROM items i WHERE i.kind = 'song' AND COALESCE(i.isrc, '') = '' AND COALESCE(i.upc, '') = '' ${out} ORDER BY i.created_at DESC`)
+    .all<{ id: string; title: string; profile: string | null }>()
+  const songs = (ids ? results.filter((song) => ids.includes(song.id)) : results).filter(isReleased)
   if (songs.length === 0) return result
   const albums = await artistAlbums(artist)
   for (const song of songs) {
@@ -297,9 +300,9 @@ export async function findMissingTracks(env: Env, ids?: string[]): Promise<Track
   if (!channelId) return result
   const out = ids ? '' : `AND (i.release_submitted_on IS NOT NULL OR EXISTS (SELECT 1 FROM posts p WHERE p.item_id = i.id AND p.platform = 'hyperfollow'))`
   const { results } = await env.DB
-    .prepare(`SELECT i.id, i.title FROM items i WHERE i.kind = 'song' AND COALESCE(i.youtube_track, '') = '' AND i.title <> '' ${out} ORDER BY i.created_at DESC`)
-    .all<{ id: string; title: string }>()
-  const songs = (ids ? results.filter((song) => ids.includes(song.id)) : results).slice(0, TRACKS_PER_RUN)
+    .prepare(`SELECT i.id, i.title, i.profile FROM items i WHERE i.kind = 'song' AND COALESCE(i.youtube_track, '') = '' AND i.title <> '' ${out} ORDER BY i.created_at DESC`)
+    .all<{ id: string; title: string; profile: string | null }>()
+  const songs = (ids ? results.filter((song) => ids.includes(song.id)) : results).filter(isReleased).slice(0, TRACKS_PER_RUN)
   for (const song of songs) {
     let videos: Awaited<ReturnType<typeof youtubeSearch>>
     try {

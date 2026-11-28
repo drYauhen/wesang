@@ -19,7 +19,7 @@
   "$defs": {
     "profile": {
       "type": "object",
-      "required": ["id", "name", "when", "lead", "music", "release", "platformsOff", "writing"],
+      "required": ["id", "name", "when", "lead", "music", "release", "cover", "platformsOff", "writing"],
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Stable: packages name it." },
@@ -28,6 +28,7 @@
         "lead": { "enum": ["song", "video"], "description": "What the texts, tags and hooks describe." },
         "music": { "enum": ["song", "score", "none"], "description": "song: ours, may be released; score: made for the video only, never released; none: no music of ours." },
         "release": { "enum": ["expected", "never"], "description": "expected: the release machinery runs once the release facts are there; never: it does not." },
+        "cover": { "enum": ["expected", "none"], "description": "expected: the folder needs a square [Cover] (the release's art); none: no song cover is made or asked for, only optional video covers ([CoverVideo…])." },
         "platformsOff": {
           "type": "array",
           "uniqueItems": true,

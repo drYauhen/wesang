@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { z } from 'zod'
-import { DISTRIBUTION_PLATFORMS, LINK_PLATFORMS, PROFILE_REGISTRY, pageReading, POST_LABEL_MAX, postVisibility, songSlug, tagKey, toTagLibraryFile, type Post } from '@wesang/shared'
+import { DISTRIBUTION_PLATFORMS, folderProfile, LINK_PLATFORMS, PROFILE_REGISTRY, pageReading, POST_LABEL_MAX, postVisibility, songSlug, tagKey, toTagLibraryFile, type Post } from '@wesang/shared'
 import { requireAgent, type AgentVariables } from './access.ts'
 import { songsRegistry } from './drive/songs-registry.ts'
 import { coverFromFolder, createSongFromFolder, songFolderReport } from './drive/new-song.ts'
@@ -24,11 +24,11 @@ export const mcp = new Hono<{ Bindings: Env; Variables: AgentVariables }>()
 
 mcp.use('*', requireAgent)
 
-type Song = { id: string; title: string }
+type Song = { id: string; title: string; profile: string | null }
 
 /** A song by its id, or its title as a page name would spell it (case, accents and punctuation aside). */
 async function findSong(db: D1Database, song: string): Promise<Song | string> {
-  const { results } = await db.prepare(`SELECT id, title FROM items WHERE kind = 'song' ORDER BY sort_order, created_at`).all<Song>()
+  const { results } = await db.prepare(`SELECT id, title, profile FROM items WHERE kind = 'song' ORDER BY sort_order, created_at`).all<Song>()
   const slug = songSlug(song)
   const found = results.find((row) => row.id === song) ?? results.find((row) => slug !== '' && songSlug(row.title) === slug)
   return found ?? `No song "${song}". Songs: ${results.map((row) => row.title || '(untitled)').join('; ')}.`
@@ -375,6 +375,8 @@ function server(env: Env, caller: string, isLocal: boolean) {
     async ({ song }) => {
       const found = await findSong(env.DB, song)
       if (typeof found === 'string') return fail(found)
+      const profile = folderProfile(found.profile)
+      if (profile?.release === 'never') return fail(`"${found.title}" is a ${profile.name.toLowerCase()} (profile ${profile.id}): never released, so it has no codes and no Art Track to look for. Released one day: its profile becomes song first.`)
       const result = await findMissingCodes(env, [found.id])
       const track = await findMissingTracks(env, [found.id])
       const youtubeSong = track.found.length > 0
@@ -435,7 +437,7 @@ function server(env: Env, caller: string, isLocal: boolean) {
     'create_song_from_folder',
     {
       description:
-        "Creates the song in the app from its media library folder, as New song → From a Drive folder does: hidden from the site, filled from the package (title, description, tags, languages, hooks, videoTexts, comments, release.submittedOn), bound to the folder with all its videos, each with the video covers named for it ([CoverVideo…], optional), its [Cover] as the cover, the package's links taken in and their pages read; then its ISRC and UPC looked for on Deezer (queued). Nothing is published. Refused when the song is already in the app or the package cannot be used. Check the folder first (check_song_folder) and tell Eugene what is missing. Then writes songs.json.",
+        "Creates the song in the app from its media library folder, as New song → From a Drive folder does: hidden from the site, filled from the package (title, description, tags, languages, hooks, videoTexts, comments, release.submittedOn), bound to the folder with all its videos, each with the video covers named for it ([CoverVideo…], optional), its [Cover] as the cover (if any), the package's links taken in and their pages read; then its ISRC and UPC looked for on Deezer (queued; not for a profile that is never released). Nothing is published. Refused when the song is already in the app or the package cannot be used. Check the folder first (check_song_folder) and tell Eugene what is missing. Then writes songs.json.",
       inputSchema: { folder: z.string().describe("The song folder's name in WeSang_Media") },
     },
     async ({ folder }) => {

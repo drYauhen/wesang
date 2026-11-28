@@ -10,6 +10,7 @@
       "lead": "song",
       "music": "song",
       "release": "expected",
+      "cover": "expected",
       "platformsOff": [],
       "writing": {
         "description": "About the song: its story, feeling and sound (the lyrics' world). A clip telling its own story gets a text for videos (videoTexts).",
@@ -24,6 +25,7 @@
       "lead": "video",
       "music": "song",
       "release": "never",
+      "cover": "none",
       "platformsOff": ["hyperfollow", "soundcloud"],
       "writing": {
         "description": "About the video: its story, characters and look. The song may be named as its soundtrack, never the subject.",
@@ -38,6 +40,7 @@
       "lead": "video",
       "music": "score",
       "release": "never",
+      "cover": "none",
       "platformsOff": ["hyperfollow", "soundcloud"],
       "writing": {
         "description": "About the video: its story, characters and look. The score is not described; at most a mention as the soundtrack.",
@@ -52,6 +55,7 @@
       "lead": "video",
       "music": "none",
       "release": "never",
+      "cover": "none",
       "platformsOff": ["hyperfollow", "soundcloud"],
       "writing": {
         "description": "About the video: its story, characters and look.",

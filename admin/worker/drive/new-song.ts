@@ -1,4 +1,4 @@
-import { coversByName, songSlug, validateItemInput, type DriveImage, type DriveVideo, type Post, type SongPackageResponse } from '@wesang/shared'
+import { coversByName, folderProfile, profileIdOf, songSlug, validateItemInput, type DriveImage, type DriveVideo, type Post, type SongPackageResponse } from '@wesang/shared'
 import { shrinkCoverBytes, storeCover } from '../covers.ts'
 import { createItem } from '../items.ts'
 import { driveStream, folderVideos, rootFolders } from './google-drive.ts'
@@ -31,6 +31,8 @@ export interface SongFolderReport {
     submittedOn: string | null
     links: string[]
   }
+  /** The package's profile (none = the default): what `missing` expects follows it. */
+  profile: string
   /** Good practice not met yet: not required, but worth finishing before the song is created. */
   missing: string[]
   /** Choices the app would make without asking (several covers or videos, a small cover). */
@@ -70,6 +72,10 @@ async function inspect(env: Env, name: string): Promise<Folder | string> {
   const inApp = bound ? { id: bound.id, title: bound.title, bound: true } : same ? { id: same.id, title: same.title, bound: false } : null
 
   const cover = covers[0] ?? null
+  // What the folder's profile expects (a video folder: no release, no song cover); an unknown id is the package's error.
+  const profile = folderProfile(pkg?.song.profile)
+  const wantsRelease = profile?.release !== 'never'
+  const wantsCover = profile?.cover !== 'none'
   const missing: string[] = []
   const notes: string[] = []
   if (!read.file) missing.push(`no package (${folder.name}.json): the title would be the folder's name, nothing else filled`)
@@ -77,12 +83,13 @@ async function inspect(env: Env, name: string): Promise<Folder | string> {
     if (!pkg.song.description?.trim()) missing.push('no description in the package')
     if (!pkg.song.tags?.length) missing.push('no tags in the package')
     if (!pkg.song.hooks?.length) missing.push('no hooks in the package (optional: titles go without one)')
-    if (!pkg.release?.submittedOn) missing.push('no release.submittedOn (write it once the release is submitted to DistroKid)')
+    if (wantsRelease && !pkg.release?.submittedOn) missing.push('no release.submittedOn (write it once the release is submitted to DistroKid)')
   }
   if (videos.length === 0) missing.push('no video in the folder')
-  if (!cover) missing.push(`no cover (a picture named "${folder.name} [Cover]…")`)
+  if (wantsCover && !cover) missing.push(`no cover (a picture named "${folder.name} [Cover]…")`)
   if (covers.length > 1) notes.push(`${plural(covers.length, 'cover')}: "${cover?.name}" would be taken (${covers.map((image) => image.name).join(', ')})`)
-  if (cover?.width && cover.height && (cover.width !== cover.height || cover.width < COVER_MIN)) notes.push(`the cover is ${cover.width} × ${cover.height}: not a square of at least ${COVER_MIN} px`)
+  if (!wantsCover && cover) notes.push(`profile ${profile?.id} needs no song cover, but "${cover.name}" would be taken as the song's cover (rename it with _ to leave it out)`)
+  if (wantsCover && cover?.width && cover.height && (cover.width !== cover.height || cover.width < COVER_MIN)) notes.push(`the cover is ${cover.width} × ${cover.height}: not a square of at least ${COVER_MIN} px`)
   const named = coversByName(videos, videoCovers)
   const used = new Set(Object.values(named).flat())
   const orphans = videoCovers.filter((image) => !used.has(image.fileId))
@@ -99,6 +106,7 @@ async function inspect(env: Env, name: string): Promise<Folder | string> {
       inApp,
       package: { file: read.file?.name ?? null, errors: read.errors },
       title,
+      profile: profileIdOf(pkg?.song.profile),
       has: {
         description: Boolean(pkg?.song.description?.trim()),
         tags: pkg?.song.tags?.length ?? 0,

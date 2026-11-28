@@ -47,7 +47,7 @@ The automation works best when a song moves along one chain, each link before th
 ## A song's folder ready (package, video, cover)
 
 - **Required:** the song is created in the app: **New song → From a Drive folder** in the admin, or **an agent connected to the app:** `create_song_from_folder` with the folder's name. Hidden from the site, nothing published; it takes the package, binds all the folder's videos, takes the `[Cover]`, the package's links. Until the song exists, the app knows nothing of it: no page is looked for, no store is asked, no clock runs, and `songs.json` does not list it.
-- **Good practice:** finish the folder first — a description and tags in the package, a cover, at least one video (hooks are optional). **An agent calls `check_song_folder` first** and tells Eugene what its `missing` lists before creating; it is not a condition: if Eugene says go, the song is created as it is and filled later (Load from the package, Edit files…, Cover).
+- **Good practice:** finish the folder first — a description and tags in the package, a cover (not for a video folder: [video-folder.md](video-folder.md)), at least one video (hooks are optional). **An agent calls `check_song_folder` first** and tells Eugene what its `missing` lists before creating; it is not a condition: if Eugene says go, the song is created as it is and filled later (Load from the package, Edit files…, Cover).
 - **By itself:** nothing; the app does not create songs on its own.
 - **Refused:** a song with that title or that folder already in the app (no duplicates), or a package that cannot be used (fix it first: the error says where).
 
