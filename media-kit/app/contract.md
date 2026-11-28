@@ -166,6 +166,7 @@ Where the song lives that the app does not publish to itself: a page someone mad
 - **Choose with Eugene**: tell him what the folder holds (a video, a score, a song…) and which profile fits; write it as `song.profile`. Then write the texts by its `writing` rules — a `video` lead describes the video's story and look, not the music.
 - **The registry is the app's**; its master is in the app's repo. A case no profile fits, or a profile that needs changing: work it out with Eugene — as a proposal (`_WeSang/docs/agent-recommendations.md`) or, when he asks, as an edit of the copy here. Either way it counts only after Claude Code has checked it and taken it into the app; the next sync then replaces this copy. Meanwhile use the closest existing profile.
 - `songs.json` gives each song's `profile`.
+- Setting up a folder whose video leads: [video-folder.md](video-folder.md).
 
 ## Comments
 

@@ -88,6 +88,7 @@ X and Kling (a short on Kling) are posted by hand or by an agent (the app has no
 - **Required: with Eugene.** From `list_profiles`, the profile that fits what the folder holds (a song that leads; a video with an unreleased song; a video with a score; a video alone); a case none fits: propose a new one to Eugene, use the closest meanwhile ([contract.md](contract.md#profiles)).
 - Write `song.profile` into the package and the texts by the profile's `writing` rules; then the package goes in as any change does (below).
 - Changing later (the song released and leading: `song`): the same, then Load from the package.
+- **A folder whose video leads**, step by step: [video-folder.md](video-folder.md).
 
 ## Comments for a song (`song.comments`)
 

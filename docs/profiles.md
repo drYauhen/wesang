@@ -17,5 +17,5 @@ What a folder (a song's package) is — a song that leads, a video with an unrel
 
 ## What follows
 
-- **Now: the agents.** The profile's `writing` rules say what the package's description, tags and hooks are about (contract → Profiles).
+- **Now: the agents.** The profile's `writing` rules say what the package's description, tags and hooks are about (contract → Profiles); a video folder step by step for an agent: [media-kit/app/video-folder.md](../media-kit/app/video-folder.md) (synced to Drive). Keep it true when step 2 changes the app.
 - **Not yet: the app's behaviour.** The app treats every song the same; only missing data keeps some of it quiet. What each field will switch, area by area: [the brief](briefs/2026-11-27-media-kits.md) → Step 2.
