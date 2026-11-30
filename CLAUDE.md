@@ -8,7 +8,7 @@ One place for all links: YouTube, TikTok, Suno and other profiles, plus songs (e
 This is a for-fun project to play with technology. Low traffic expected. No deadlines.
 The page should be expressive and playful, not a plain link list.
 
-URL: `hi.wesang.workers.dev` (Worker name `hi`, account workers.dev subdomain `wesang` — "hi, we sang"). `sang` is taken by another account. Custom domain maybe later.
+URL: `https://wesang.app` (custom domain, Cloudflare Registrar, route in `wrangler.jsonc`) and `hi.wesang.workers.dev` (Worker name `hi`, account workers.dev subdomain `wesang` — "hi, we sang"; still enabled). `sang` is taken by another account. Static pages without JS: `/privacy`, `/terms`, `/wepin` (WePin, the owner's read-only Pinterest desktop app — used for its Pinterest developer app registration).
 
 Rule: **never hardcode the host.** Use relative URLs in the app and derive the origin from `request.url` in the Worker, so a custom domain can be added without code changes.
 

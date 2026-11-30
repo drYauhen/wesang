@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>WePin · We Sang</title>
+    <meta name="description" content="WePin is a personal macOS app that keeps a local, searchable copy of the owner's own Pinterest boards and pins." />
+    <style>
+      :root {
+        color-scheme: dark;
+        background: #0d0b14;
+        color: #ece8f5;
+        font: 16px/1.6 system-ui, 'Segoe UI', Roboto, sans-serif;
+      }
+      body {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 48px 16px;
+      }
+      h1 {
+        color: #ff3d9a;
+      }
+      a {
+        color: #2de2e6;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>WePin</h1>
+    <p>
+      WePin is a personal macOS desktop app made by We Sang, an AI music and video project. It is used only by the
+      owner of the project, with the owner's own Pinterest account. It is not distributed to other people.
+    </p>
+
+    <h2>What it does</h2>
+    <p>
+      WePin keeps a local image library on the owner's Mac in a small floating window. With the owner's consent it
+      connects to the owner's Pinterest account through Pinterest OAuth and copies the owner's own boards, board sections
+      and pins into that library, so the owner can browse and search them and drag saved images into other desktop apps
+      (editors, chats, design tools).
+    </p>
+
+    <h2>Read-only</h2>
+    <p>
+      WePin only reads (<code>user_accounts:read</code>, <code>boards:read</code>, <code>boards:read_secret</code>,
+      <code>pins:read</code>, <code>pins:read_secret</code>). It never creates, edits or deletes anything on Pinterest
+      and never accesses other people's data.
+    </p>
+
+    <h2>Data</h2>
+    <p>
+      All data stays on the owner's computer. WePin has no server. Access tokens are stored in the macOS Keychain.
+      Nothing is shared, sold or used for advertising. Details: <a href="/privacy">Privacy Policy</a>.
+    </p>
+
+    <h2>Contact</h2>
+    <p>4eugene@gmail.com</p>
+  </body>
+</html>

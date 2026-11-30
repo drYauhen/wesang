@@ -5,6 +5,9 @@
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "hi",
 	"main": "worker/index.ts",
+	// Custom domain (bought 2026-11-30 in Cloudflare Registrar). workers.dev stays enabled.
+	"routes": [{ "pattern": "wesang.app", "custom_domain": true }],
+	"workers_dev": true,
 	"compatibility_date": "2026-10-06",
 	"assets": {
 		"not_found_handling": "single-page-application",
