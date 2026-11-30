@@ -10,7 +10,7 @@ Worker `admin` (workspace `admin/`) at `admin.wesang.workers.dev`. Only Eugene u
 
 ## Agents (MCP)
 
-`/mcp` (`admin/worker/mcp.ts`; MCP SDK `WebStandardStreamableHTTPServerTransport`, stateless, JSON answers) lets agents press the admin's buttons. Why and what next: [the brief](briefs/2026-11-02-agents-talk-to-the-app.md); how agents use it: [workflow.md](../media-kit/app/workflow.md).
+`/mcp` (`admin/worker/mcp.ts`; MCP SDK `WebStandardStreamableHTTPServerTransport`, stateless, JSON answers) lets agents press the admin's buttons. Why and what next: [the brief](briefs/2026-11-02-agents-talk-to-the-app.md); how agents use it: [workflow.md](../media-kit/app/workflow.md); how they connect: [mcp.md](../media-kit/app/mcp.md).
 
 - **Who gets in** (`requireAgent` in `access.ts`, `/mcp` only):
   - the admin's email — the **Claude desktop app's** connector signs in so, by OAuth through Access (Eugene logs in once in the browser; its calls are logged as his);
