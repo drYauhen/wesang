@@ -3,6 +3,8 @@
 // a cloud session reaches it through the app. No dependencies: Node 24 runs this file as is.
 //   node packages/local-mcp/server.ts        (setup and tools: README.md next to this file)
 // Narrow on purpose: every tool does one known job inside the media library — no free shell.
+// It also passes on the cloud server `we-sang` (the admin's /mcp) with an Access service token, so a session keeps the
+// app's tools when the Claude apps' own login to that connector has expired (README: "The app's tools through here").
 // The root: $WESANG_MEDIA, else the one ~/Library/CloudStorage/GoogleDrive-*/My Drive/WeSang_Media
 // (same rule as scripts/sync-media-kit.mjs).
 import { execFile } from 'node:child_process'
@@ -14,7 +16,12 @@ import { createInterface } from 'node:readline'
 import { promisify } from 'node:util'
 
 const exec = promisify(execFile)
-const SERVER = { name: 'wesang-local', version: '0.1.0' }
+const SERVER = { name: 'wesang-local', version: '0.2.0' }
+const REMOTE_URL = process.env.WESANG_MCP_URL ?? 'https://admin.wesang.workers.dev/mcp'
+/** Keychain items (service names; account: the macOS user) holding the Access service token, when not in the env. */
+const KEYCHAIN = { id: 'wesang-access-client-id', secret: 'wesang-access-client-secret' }
+const SECURITY = '/usr/bin/security'
+const REMOTE_TIMEOUT = 5 * 60_000
 const UPSCAYL = process.env.UPSCAYL_APP ?? '/Applications/Upscayl.app'
 const UPSCAYL_BIN = join(UPSCAYL, 'Contents/Resources/bin/upscayl-bin')
 const UPSCAYL_MODELS = join(UPSCAYL, 'Contents/Resources/models')
@@ -132,6 +139,10 @@ async function doctor(): Promise<string> {
   }
   lines.push(`Upscayl: ${existsSync(UPSCAYL_BIN) ? UPSCAYL : `NOT FOUND at ${UPSCAYL} — brew install --cask upscayl`}`)
   lines.push(`sips: ${existsSync(SIPS) ? SIPS : 'NOT FOUND (macOS only)'}`)
+  const token = await credentials()
+  lines.push(`we-sang token: ${token ? `from the ${token.from}` : `NOT FOUND — env WESANG_ACCESS_CLIENT_ID / _SECRET or Keychain ${KEYCHAIN.id} / ${KEYCHAIN.secret}`}`)
+  await refreshRemoteTools()
+  lines.push(`we-sang (${REMOTE_URL}): ${remoteState}`)
   return lines.join('\n')
 }
 
@@ -166,6 +177,70 @@ const TOOLS: Tool[] = [
   },
 ]
 
+// The cloud server `we-sang`: its tools are listed and called through here. The token comes from the env
+// (WESANG_ACCESS_CLIENT_ID / _SECRET, as Claude Code's .mcp.json), else from the Keychain: the desktop app starts this
+// server without the shell's env. Never logged, never returned.
+type Credentials = { id: string; secret: string; from: string }
+
+async function keychain(service: string): Promise<string | null> {
+  try {
+    return (await exec(SECURITY, ['find-generic-password', '-s', service, '-w'])).stdout.trim() || null
+  } catch {
+    return null
+  }
+}
+
+async function credentials(): Promise<Credentials | null> {
+  const { WESANG_ACCESS_CLIENT_ID: id, WESANG_ACCESS_CLIENT_SECRET: secret } = process.env
+  if (id && secret) return { id, secret, from: 'environment' }
+  const [kid, ksecret] = await Promise.all([keychain(KEYCHAIN.id), keychain(KEYCHAIN.secret)])
+  return kid && ksecret ? { id: kid, secret: ksecret, from: 'Keychain' } : null
+}
+
+/** One JSON-RPC call to the cloud server (stateless Streamable HTTP: JSON, or SSE with one answer). */
+async function remote(method: string, params: object = {}): Promise<any> {
+  const token = await credentials()
+  if (!token) {
+    throw new ToolError(`No Access service token for ${REMOTE_URL}: set WESANG_ACCESS_CLIENT_ID / WESANG_ACCESS_CLIENT_SECRET, or the Keychain items ${KEYCHAIN.id} / ${KEYCHAIN.secret} (README).`)
+  }
+  const response = await fetch(REMOTE_URL, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'CF-Access-Client-Id': token.id,
+      'CF-Access-Client-Secret': token.secret,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    redirect: 'manual',
+    signal: AbortSignal.timeout(REMOTE_TIMEOUT),
+  })
+  if (!response.ok) throw new ToolError(`${REMOTE_URL} answered ${response.status} ${response.statusText} to ${method} (token from ${token.from}).`)
+  const body = await response.text()
+  const json = (response.headers.get('content-type') ?? '').includes('text/event-stream')
+    ? body.split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim()).at(-1) ?? ''
+    : body
+  const message = JSON.parse(json)
+  if (message.error) throw new ToolError(`${REMOTE_URL}: ${message.error.message ?? JSON.stringify(message.error)}`)
+  return message.result
+}
+
+type RemoteTool = { name: string; [key: string]: unknown }
+let remoteTools: RemoteTool[] = []
+let remoteState = 'not read yet'
+
+/** Reads the cloud server's tool list; on failure keeps the last one (the local tools work either way). */
+async function refreshRemoteTools(): Promise<void> {
+  try {
+    const tools = ((await remote('tools/list')).tools ?? []) as RemoteTool[]
+    remoteTools = tools.filter((tool) => !TOOLS.some((local) => local.name === tool.name))
+    remoteState = `${remoteTools.length} tools`
+  } catch (error) {
+    remoteState = `NOT REACHED — ${(error as Error).message}`
+    console.error(`we-sang tools not listed: ${(error as Error).message}`)
+  }
+}
+
 // MCP over stdio: newline-delimited JSON-RPC 2.0. stdout is the protocol; logs go to stderr.
 type Message = { jsonrpc: '2.0'; id?: string | number | null; method?: string; params?: Record<string, any> }
 
@@ -182,10 +257,18 @@ async function handle(message: Message): Promise<void> {
     case 'ping':
       return send({ id, result: {} })
     case 'tools/list':
-      return send({ id, result: { tools: TOOLS.map(({ run: _run, ...tool }) => tool) } })
+      await remoteReady
+      return send({ id, result: { tools: [...TOOLS.map(({ run: _run, ...tool }) => tool), ...remoteTools] } })
     case 'tools/call': {
       const tool = TOOLS.find((entry) => entry.name === params?.name)
-      if (!tool) return send({ id, error: { code: -32602, message: `Unknown tool: ${params?.name}` } })
+      if (!tool) {
+        // Not ours: the cloud server's (even if its list was not read at start), its answer passed on as is.
+        try {
+          return send({ id, result: await remote('tools/call', { name: params?.name, arguments: params?.arguments ?? {} }) })
+        } catch (error) {
+          return send({ id, result: { content: [{ type: 'text', text: `we-sang: ${(error as Error).message}` }], isError: true } })
+        }
+      }
       try {
         const text = await tool.run(params?.arguments ?? {})
         return send({ id, result: { content: [{ type: 'text', text }] } })
@@ -199,6 +282,9 @@ async function handle(message: Message): Promise<void> {
       return send({ id, error: { code: -32601, message: `Method not found: ${method}` } })
   }
 }
+
+// Read once at start, so the first tools/list has them (it waits for this, a few seconds at most).
+const remoteReady = Promise.race([refreshRemoteTools(), new Promise((resolve) => setTimeout(resolve, 10_000))])
 
 createInterface({ input: process.stdin }).on('line', (line) => {
   if (!line.trim()) return

@@ -9,7 +9,7 @@ How an agent gets the app's tools: which servers exist, how each client connects
 | Server | Where it runs | What for | Reached by |
 | --- | --- | --- | --- |
 | **`we-sang`** | The app's admin, on Cloudflare: `https://admin.wesang.workers.dev/mcp` (HTTP, stateless) | Pressing the admin's buttons: songs, posts, link pages, packages, codes, covers, tags | Any client on the internet, through Cloudflare Access (below) |
-| **`wesang-local`** | Eugene's Mac, started by the Claude desktop app (stdio) | Library jobs that need macOS apps: `upscale_cover` (Upscayl + `sips`), `media_doctor` | Only sessions of the Claude desktop app on that Mac |
+| **`wesang-local`** | Eugene's Mac, started by the Claude desktop app (stdio) | Library jobs that need macOS apps: `upscale_cover` (Upscayl + `sips`), `media_doctor`; **plus all of `we-sang`'s tools**, passed on with the service token (from the Keychain) | Only sessions of the Claude desktop app on that Mac |
 
 `we-sang`'s tools: `list_songs`, `song_status`, `list_profiles`, `list_tags`, `update_tag_library`, `import_tag_library`, `check_link_page`, `add_post_link`, `load_package`, `load_package_links`, `sync_posts`, `find_codes`, `check_song_folder`, `create_song_from_folder`, `bind_video_covers`, `take_cover`. Each tool's description says what it does; [workflow.md](workflow.md) says when.
 
@@ -74,6 +74,7 @@ In `~/Library/Application Support/Claude/claude_desktop_config.json`, under `mcp
 - Add `"env": { "WESANG_MEDIA": "…/WeSang_Media" }` only when the library folder is not found by itself (it looks for the one `~/Library/CloudStorage/GoogleDrive-*/My Drive/WeSang_Media`).
 - Upscayl installed (`brew install --cask upscayl`). Quit and reopen the desktop app; then `media_doctor` checks everything.
 - Nothing to install or build: no dependencies, Node runs the `.ts` file as it is.
+- It passes on `we-sang`'s tools (`mcp__wesang-local__load_package` and so on) with the service token from the Keychain items `wesang-access-client-id` / `wesang-access-client-secret` (setup: [its README](../../packages/local-mcp/README.md)). Not a login of its own, so it does not expire with the connector's: when `we-sang` is gone from a desktop session, use these.
 
 ### Cloud sessions
 
@@ -96,6 +97,8 @@ A Claude plugin can carry the connection so a new setup gets it at once:
 | 401 with the token set | The token is not allowed: not in the Access application's Service Auth policy, or its id not in the app's allowed list | Eugene's (below) |
 | A tool named in the docs is missing | The session holds an old tool list | A new chat, or reconnect the connector (Claude Code: restart it) |
 | The answer shows an old file right after a write in the library | Google Drive for desktop has not uploaded it yet | Wait ~30 s and call again ([workflow.md → Waiting for Google Drive](workflow.md#waiting-for-google-drive-eugene-2026-11-06)) |
+| `we-sang` gone from a desktop session (its login expired) | The connector's OAuth login ran out | Use the same tools through `wesang-local`; reconnect the connector later |
+| `wesang-local` has only its own two tools | No token in the Keychain, or the admin not reached at start | `media_doctor` says which; then a new chat |
 | `wesang-local` tools missing | Not in the desktop app's config, a wrong node path, or the app not restarted | Check the config's full paths; reopen the app; `media_doctor` |
 
 Whatever fails, do not work around it: say which server, which tool, and the error as given, so it can be fixed ([workflow.md → The app first](workflow.md#the-app-first-eugene-2026-11-04)).

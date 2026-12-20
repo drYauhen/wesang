@@ -1,6 +1,6 @@
 {
   "name": "@wesang/local-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Local MCP server on Eugene's Mac: media library tools that need macOS apps (Upscayl, sips). No dependencies.",
